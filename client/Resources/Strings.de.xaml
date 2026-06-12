@@ -144,6 +144,10 @@
     <!-- Schaltflächen Allgemein -->
     <sys:String x:Key="BtnSaveClose">Speichern &amp; Schließen</sys:String>
     <sys:String x:Key="BtnBrowse">Durchsuchen...</sys:String>
+    <sys:String x:Key="MsgAutoDetectSuccess">Star Citizen Game.log erfolgreich erkannt!</sys:String>
+    <sys:String x:Key="MsgAutoDetectFail">Der Pfad zu Star Citizen Game.log konnte nicht automatisch ermittelt werden. Bitte wählen Sie ihn manuell aus.</sys:String>
+    <sys:String x:Key="BtnAutoDetect">Erkennen</sys:String>
+
 
     <!-- Stummschaltungsstatus -->
     <sys:String x:Key="MsgMicProximityMuted">Mikrofon Näherungschat: STUMMGESCHALTET</sys:String>
@@ -262,4 +266,5 @@
     <sys:String x:Key="LblPacketLoss">Paketverlust</sys:String>
     <sys:String x:Key="LblHudTheme">HUD- &amp; App-Design</sys:String>
 </ResourceDictionary>
+
 

@@ -212,7 +212,7 @@ graph TB
 ### 3. 💨 Simulação atmosférica de capacete e EVA
 * **EVA Muting:** Silencia automaticamente as comunicações de voz de proximidade em zonas espaciais ou de vácuo (EVA), forçando os jogadores a usar canais de rádio para se comunicar.
 * **Sobreposição do respirador da viseira:** Simula a pressão do ar quando a viseira está abaixada. Sintetiza um ruído respiratório de baixa frequência e um zumbido do ventilador de ventilação de dupla frequência (50 Hz + 100 Hz) na alimentação do microfone capturada.
-* **Sincronização automática da viseira:** Lê registros de anexos em `Game.log` para detectar automaticamente quando um capacete é equipado/removido e atualiza o estado da viseira em tempo real.
+* **Sincronização automática da viseira:** Lê registros de anexos em `Game.log` para detectar automaticamente quando um capacete é equipado/removido e atualiza o estado da viseira em tempo real. Um utilitário de **detecção automática** nas configurações gerais resolve automaticamente o diretório de instalação e registro do Star Citizen.
 
 ### 4. 🎙️ Trocador de voz de ficção científica e moduladores de traje
 * **Filtros DSP em tempo real :** Mudança de tom no domínio do tempo, flanger, modulação em anel, saturação soft-tanh e bitcrushing de 8 bits.

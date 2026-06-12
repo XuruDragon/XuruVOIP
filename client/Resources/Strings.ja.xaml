@@ -144,6 +144,10 @@
     <!-- Buttons General -->
     <sys:String x:Key="BtnSaveClose">保存して閉じる</sys:String>
     <sys:String x:Key="BtnBrowse">参照...</sys:String>
+    <sys:String x:Key="MsgAutoDetectSuccess">Star Citizen Game.log が正常に検出されました！</sys:String>
+    <sys:String x:Key="MsgAutoDetectFail">Star Citizen Game.log のパスを自動検出できませんでした。手動で選択してください。</sys:String>
+    <sys:String x:Key="BtnAutoDetect">自動検出</sys:String>
+
 
     <!-- Hotkey Mute Toggles Status -->
     <sys:String x:Key="MsgMicProximityMuted">近接マイク: ミュート</sys:String>
@@ -262,4 +266,5 @@
     <sys:String x:Key="LblPacketLoss">パケット損失</sys:String>
     <sys:String x:Key="LblHudTheme">HUD &amp; アプリのテーマ</sys:String>
 </ResourceDictionary>
+
 

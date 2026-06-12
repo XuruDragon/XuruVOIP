@@ -281,12 +281,17 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="8"/>
                                     <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBox x:Name="TxGameLogPath" Grid.Column="0" Text="{Binding Config.CustomGameLogPath, UpdateSourceTrigger=PropertyChanged}"
                                          Style="{StaticResource InputStyle}"/>
                                 <Button Grid.Column="2" Content="{DynamicResource BtnBrowse}"
                                         Style="{StaticResource GhostButton}" Padding="12,6"
                                         Click="BrowseLogPath_Click"/>
+                                <Button Grid.Column="4" Content="{DynamicResource BtnAutoDetect}"
+                                        Style="{StaticResource GhostButton}" Padding="12,6"
+                                        Click="AutoDetectLogPath_Click"/>
                             </Grid>
 
                             <CheckBox Content="{DynamicResource LblEnableLogging}"

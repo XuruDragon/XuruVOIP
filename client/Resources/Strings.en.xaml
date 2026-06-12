@@ -144,6 +144,10 @@
     <!-- Buttons General -->
     <sys:String x:Key="BtnSaveClose">Save &amp; Close</sys:String>
     <sys:String x:Key="BtnBrowse">Browse...</sys:String>
+    <sys:String x:Key="MsgAutoDetectSuccess">Star Citizen Game.log successfully detected!</sys:String>
+    <sys:String x:Key="MsgAutoDetectFail">Could not automatically detect Star Citizen Game.log path. Please browse for it manually.</sys:String>
+    <sys:String x:Key="BtnAutoDetect">Auto-Detect</sys:String>
+
 
     <!-- Hotkey Mute Toggles Status -->
     <sys:String x:Key="MsgMicProximityMuted">Microphone Proximity: MUTED</sys:String>
@@ -262,5 +266,6 @@
     <sys:String x:Key="LblPacketLoss">Packet Loss</sys:String>
     <sys:String x:Key="LblHudTheme">HUD &amp; App Theme</sys:String>
 </ResourceDictionary>
+
 
 

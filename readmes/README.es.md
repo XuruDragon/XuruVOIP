@@ -212,7 +212,7 @@ graph TB
 ### 3. 💨 Simulación atmosférica de casco y EVA
 * **Silenciamiento de EVA:** Silencia automáticamente las comunicaciones de voz de proximidad en el espacio o zonas de vacío (EVA), lo que obliga a los jugadores a utilizar canales de radio para comunicarse.
 * **Superposición del respirador con visera:** Simula la presión del aire cuando la visera está bajada. Sintetiza un silbido de respiración de baja frecuencia y un zumbido de ventilador de traje de doble frecuencia (50 Hz + 100 Hz) en la alimentación del micrófono capturado.
-* **Sincronización automática de la visera:** Lee los registros adjuntos en `Game.log` para detectar automáticamente cuándo se coloca o se quita un casco y actualiza el estado de la visera en tiempo real.
+* **Sincronización automática de la visera:** Lee los registros adjuntos en `Game.log` para detectar automáticamente cuándo se coloca o se quita un casco y actualiza el estado de la visera en tiempo real. Una utilidad de **detección automática** en la configuración general resuelve automáticamente su directorio de instalación y registro de Star Citizen. Una utilidad de **detección automática** en la configuración general resuelve automáticamente su directorio de instalación y registro de Star Citizen.
 
 ### 4. 🎙️ Cambiador de voz y moduladores de traje de ciencia ficción
 * **Filtros DSP en tiempo réel :** Cambio de tono en el dominio del tiempo, flanger, modulación en anillo, saturación soft-tanh y bitcrushing de 8 bits.

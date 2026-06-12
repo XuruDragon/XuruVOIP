@@ -5,6 +5,7 @@ using Microsoft.Win32;
 using NAudio.Wave;
 using XuruVoipClient.Models;
 using XuruVoipClient.ViewModels;
+using XuruVoipClient.Services;
 
 namespace XuruVoipClient.Views;
 
@@ -447,6 +448,30 @@ public partial class SettingsWindow : Window
             TxGameLogPath.Text = dialog.FileName;
             var binding = TxGameLogPath.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty);
             binding?.UpdateSource();
+        }
+    }
+
+    private void AutoDetectLogPath_Click(object sender, RoutedEventArgs e)
+    {
+        string? path = StarCitizenDetector.DetectGameLogPath();
+        if (!string.IsNullOrEmpty(path))
+        {
+            TxGameLogPath.Text = path;
+            var binding = TxGameLogPath.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty);
+            binding?.UpdateSource();
+            System.Windows.MessageBox.Show(
+                System.Windows.Application.Current.TryFindResource("MsgAutoDetectSuccess") as string ?? "Star Citizen Game.log successfully detected!",
+                "Auto-Detect",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        else
+        {
+            System.Windows.MessageBox.Show(
+                System.Windows.Application.Current.TryFindResource("MsgAutoDetectFail") as string ?? "Could not automatically detect Star Citizen Game.log path. Please browse for it manually.",
+                "Auto-Detect",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
         }
     }
 

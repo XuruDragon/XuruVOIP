@@ -140,7 +140,7 @@ XuruVOIP includes special features that make voice communication match your game
 * **What it does:** Dynamically scales your proximity voice range and muffles outgoing audio based on the atmospheric density of the planet or moon you are currently on. Thin atmospheres like Cellin result in quick voice decay and muffling, while pressurized ship cabins or space stations bypass this simulation automatically.
 * **How to configure it:**
   1. This system works automatically in the background by reading coordinate and environmental logs.
-  2. Ensure your Star Citizen installation path is set correctly in settings so `Game.log` can be parsed.
+  2. Ensure your Star Citizen installation path is set correctly in settings so `Game.log` can be parsed (you can use the **Auto-Detect** button next to the path box to find it automatically).
 
 ### 🎧 11. Binaural HRTF Spatial Audio
 * **What it does:** Simulates the physical shape of human ears and head shadow effects (ITD/ILD low-pass attenuation) to provide rich, immersive 3D spatial cues over ordinary stereo headphones.
@@ -227,7 +227,7 @@ For players with custom cockpit simulator setups (sim-pits) or external displays
 * If using **VAD**, try increasing the **VAD Sensitivity** so it triggers more easily.
 
 ### The space suit helmet mode does not toggle automatically.
-* Verify that your game directory path is set correctly in settings. The app needs access to Star Citizen's `Game.log` file to detect helmet actions automatically.
+* Verify that your game directory path is set correctly in settings. You can click **Auto-Detect** to find it automatically. The app needs access to Star Citizen's `Game.log` file to detect helmet actions automatically.
 
 ### The overlay is blocking my clicks in the game.
 * The HUD overlay is designed to be completely click-through, but make sure Star Citizen is running in **Borderless Windowed** mode (not Exclusive Fullscreen) for the best results.

@@ -144,6 +144,10 @@
     <!-- Buttons General -->
     <sys:String x:Key="BtnSaveClose">Guardar e Fechar</sys:String>
     <sys:String x:Key="BtnBrowse">Procurar...</sys:String>
+    <sys:String x:Key="MsgAutoDetectSuccess">Game.log do Star Citizen detetado com sucesso!</sys:String>
+    <sys:String x:Key="MsgAutoDetectFail">Não foi possível detetar automaticamente o caminho do Game.log do Star Citizen. Selecione-o manualmente.</sys:String>
+    <sys:String x:Key="BtnAutoDetect">Detectar</sys:String>
+
 
     <!-- Hotkey Mute Toggles Status -->
     <sys:String x:Key="MsgMicProximityMuted">Microfone de Proximidade: SEM SOM</sys:String>
@@ -262,4 +266,5 @@
     <sys:String x:Key="LblPacketLoss">Perda de pacotes</sys:String>
     <sys:String x:Key="LblHudTheme">Tema do HUD e Aplicativo</sys:String>
 </ResourceDictionary>
+
 

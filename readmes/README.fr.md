@@ -212,7 +212,7 @@ graph TB
 ### 3. 💨 Simulation atmosphérique casque et EVA
 * **EVA Muting :** Coupe automatiquement le son des communications vocales de proximité dans l'espace ou dans les zones de vide (EVA), obligeant les joueurs à utiliser les canaux radio pour communiquer.
 * **Superposition du respirateur à visière :** Simule la pression de l'air lorsque la visière est abaissée. Synthétise un sifflement respiratoire à basse fréquence et un bourdonnement de ventilateur de ventilation à double fréquence (50 Hz + 100 Hz) sur le flux du micro capturé.
-* **Synchronisation automatique de la visière :** Lit les journaux de pièces jointes dans `Game.log` pour détecter automatiquement lorsqu'un casque est équipé/retiré et met à jour l'état de la visière en temps réel.
+* **Synchronisation automatique de la visière :** Lit les journaux de pièces jointes dans `Game.log` pour détecter automatiquement lorsqu'un casque est équipé/retiré et met à jour l'état de la visière en temps réel. Un utilitaire de **détection automatique** dans les paramètres généraux résout automatiquement votre répertoire d'installation et de journal de Star Citizen.
 
 ### 4. 🎙️ Changeur de voix et modulateurs de combinaison de science-fiction
 * **Filtres DSP en temps réel :** Changement de hauteur dans le domaine temporel, flanger, modulation en anneau, saturation soft-tanh et bitcrushing 8 bits.

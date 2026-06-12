@@ -144,6 +144,10 @@
     <!-- Boutons Généraux -->
     <sys:String x:Key="BtnSaveClose">Sauvegarder &amp; Fermer</sys:String>
     <sys:String x:Key="BtnBrowse">Parcourir...</sys:String>
+    <sys:String x:Key="MsgAutoDetectSuccess">Game.log de Star Citizen détecté avec succès !</sys:String>
+    <sys:String x:Key="MsgAutoDetectFail">Impossible de détecter automatiquement le chemin de Game.log. Veuillez le parcourir manuellement.</sys:String>
+    <sys:String x:Key="BtnAutoDetect">Détecter</sys:String>
+
 
     <!-- États des raccourcis de sourdine -->
     <sys:String x:Key="MsgMicProximityMuted">Microphone Proximité : MUET</sys:String>
@@ -262,4 +266,5 @@
     <sys:String x:Key="LblPacketLoss">Pertes de paquets</sys:String>
     <sys:String x:Key="LblHudTheme">Thème HUD &amp; Application</sys:String>
 </ResourceDictionary>
+
 

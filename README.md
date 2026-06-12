@@ -215,7 +215,7 @@ graph TB
 ### 3. 💨 Helmet & EVA Atmospheric Simulation
 * **EVA Muting:** Automatically mutes proximity voice communications in space or vacuum zones (EVA), forcing players to use radio channels to communicate.
 * **Visor Respirator Overlay:** Simulates air pressure when the visor is down. Synthesizes a low-frequency breathing whoosh and a dual-frequency (50Hz + 100Hz) suit vent fan hum onto the captured mic feed.
-* **Auto Visor Synchronization:** Reads attachment logs in `Game.log` to automatically detect when a helmet is equipped/removed and updates the visor state in real-time.
+* **Auto Visor Synchronization:** Reads attachment logs in `Game.log` to automatically detect when a helmet is equipped/removed and updates the visor state in real-time. An **Auto-Detect** utility in General settings automatically resolves your Star Citizen installation and log directory.
 
 ### 4. 🎙️ Sci-Fi Voice Changer & Suit Modulators
 * **Real-Time DSP Filters:** Time-domain pitch shifting, flanging, ring modulation, soft-tanh saturation, and 8-bit bitcrushing.
@@ -757,3 +757,4 @@ For each action you drag onto a key, click on it and configure the settings in t
 ## 👥 Credits
 
 Developed by **[@XuruDragon](https://github.com/XuruDragon)** in collaboration with **Antigravity IDE**.
+

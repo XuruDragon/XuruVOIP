@@ -144,6 +144,10 @@
     <!-- Buttons General -->
     <sys:String x:Key="BtnSaveClose">保存并关闭</sys:String>
     <sys:String x:Key="BtnBrowse">浏览...</sys:String>
+    <sys:String x:Key="MsgAutoDetectSuccess">成功检测到 Star Citizen Game.log！</sys:String>
+    <sys:String x:Key="MsgAutoDetectFail">无法自动检测到 Star Citizen Game.log 路径。请手动浏览选择。</sys:String>
+    <sys:String x:Key="BtnAutoDetect">自动检测</sys:String>
+
 
     <!-- Hotkey Mute Toggles Status -->
     <sys:String x:Key="MsgMicProximityMuted">麦克风近空: 已静音</sys:String>
@@ -262,4 +266,5 @@
     <sys:String x:Key="LblPacketLoss">丢包率</sys:String>
     <sys:String x:Key="LblHudTheme">HUD 与应用主题</sys:String>
 </ResourceDictionary>
+
 
