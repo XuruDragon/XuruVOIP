@@ -36,6 +36,7 @@ Use the summary table below to navigate between the various features implemented
 | **22** | [📊 Visor HUD 3D Spectrogram](#22-visor-hud-3d-spectrogram) | Real-time speaker frequency overlay | Overlay |
 | **23** | [🎙️ Voice-Activated Ship Controls](#23-voice-activated-ship-controls) | Simulated keystrokes via speech | Hotkeys / Settings |
 | **24** | [🛰️ Server-Side AAR 3D Playback](#24-server-side-aar-3d-playback) | Synchronized path replay Canvas | *Web Portal* |
+| **25** | [💬 In-App Speech Caption Logs Viewer](#25-in-app-speech-caption-logs-viewer) | History of speech captions & commands | General |
 
 ---
 
@@ -518,5 +519,23 @@ Integrates real-time player coordinates logging and spatial 3D visualization wit
 1. Log into the Admin Web Portal.
 2. Under the **Aar Archives** tab, click **▶ 3D Replay** on any recorded segment.
 3. The 3D Playback modal will open, displaying the player's path and speaking pulses in interactive 3D. Drag to rotate, right-click to pan, and scroll to zoom.
+
+---
+
+## 💬 25. In-App Speech Caption Logs Viewer
+
+### Description
+Exposes a scrolling history of speech transcription captions (such as incoming HUD subtitles) and user-issued voice commands inside the desktop client UI itself, making it easy to track past comms.
+
+### How It Works
+* **WPF TabControl Integration:** Replaces the static Console panel with a styled, sci-fi tab control. Users can toggle between the **System Console** (application errors, diagnostic logs) and **Speech Captions**.
+* **Automatic Queue Management:** The View-Model subscribes to caption events and inserts new entries at the top of the collection (newest first). The history is kept lightweight by capping the list to the last 30 entries.
+* **Timestamp & Sender Meta:** Each entry is formatted with the current system time, the player name, and the channel type (e.g. Proximity, Radio, Profile, or Command).
+
+### How to Use
+1. Start the client and ensure Whisper transcription or Voice Commands are enabled.
+2. Select the **Speech Captions** tab on the main console panel in the lower section of the main window.
+3. As voices are transcribed or commands are issued, they will appear chronologically in a scrolling list.
+
 
 

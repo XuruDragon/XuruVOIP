@@ -379,6 +379,9 @@ graph TB
 * **Coordinates Logging:** Server logs player coordinates and zones to a `<session_id>_positions.jsonl` file every 500ms.
 * **Synchronized WebGL 3D Replay:** Visualizes the player's 3D path and speaking pulse rings on an interactive Three.js WebGL 3D map with mouse panning, zooming, and rotating, fully synchronized with the recorded Ogg/Opus audio.
 
+### 24. 💬 In-App Speech Caption Logs Viewer
+* **WPF TabControl Console:** Replaces the static application console panel with a styled, sci-fi tab control.
+* **Captions History:** Exposes a chronological list of up to 30 past speech-to-text translation captions and offline voice commands with timestamps and sender metadata.
 
 ---
 

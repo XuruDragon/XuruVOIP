@@ -373,6 +373,11 @@ graph TB
 * **Journalisation des coordonnées :** Le serveur enregistre les coordonnées et les zones du joueur dans un fichier `<session_id>_positions.jsonl` toutes les 500 ms.
 * **Relecture WebGL 3D synchronisée :** Visualise la trajectoire 3D du joueur et les anneaux d'impulsion de parole sur une carte interactive Three.js WebGL 3D avec panoramique, zoom et rotation à la souris, entièrement synchronisée avec l'audio Ogg/Opus enregistré.
 
+### 24. 💬 Visionneuse de journaux de sous-titres audio intégrée
+* **Console WPF TabControl :** Remplace le panneau de console d'application statique par un contrôle d'onglet élégant et de style science-fiction.
+* **Historique des sous-titres :** Affiche une liste chronologique des 30 derniers sous-titres de transcription vocale et commandes vocales hors ligne avec horodatage et métadonnées de l'expéditeur.
+
+
 ---
 
 ## 🎮 Répartition de l'onglet Paramètres du client XuruVoip
@@ -717,6 +722,7 @@ Pour chaque action que vous faites glisser sur une touche, cliquez dessus et con
 ## 👥 Crédits
 
 Développé par **[@XuruDragon](https://github.com/XuruDragon)** en collaboration avec **Antigravity IDE**.
+
 
 
 

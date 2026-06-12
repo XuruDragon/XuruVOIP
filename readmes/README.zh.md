@@ -377,6 +377,11 @@ graph TB
 * **坐标记录：** 服务器每 500 毫秒将玩家坐标和区域记录到 `<session_id>_positions.jsonl` 文件中。
 * **同步 WebGL 3D 回放：** 在交互式 Three.js WebGL 3D 地图上可视化玩家的 3D 轨迹和发言脉冲环（支持鼠标旋转、平移和缩放），与录制的 Ogg/Opus 音频完全同步。
 
+### 24. 💬 应用内语音字幕日志查看器
+* **WPF 选项卡式控制台：** 将静态应用控制台面板替换为美观且具有科幻风格的选项卡控件。
+* **字幕历史记录：** 按时间顺序显示多达 30 条历史语音转文字字幕和离线语音命令，并包含时间戳和发送者元数据。
+
+
 ---
 
 ## 🎮 XuruVoip 客户端设置选项卡细分
@@ -731,5 +736,6 @@ XuruVOIP 包括内置的 Companion App Web 服务和官方 Stream Deck 插件，
 ## 👥 制作人员
 
 由 **[@XuruDragon](https://github.com/XuruDragon)** 与 **Antigravity IDE** 合作开发。
+
 
 

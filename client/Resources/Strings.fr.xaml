@@ -267,6 +267,7 @@
     <sys:String x:Key="HeaderMuteHotkeys">Raccourcis de sourdine</sys:String>
     <!-- System Console Panel -->
     <sys:String x:Key="PanelConsoleLog">CONSOLE SYSTÈME</sys:String>
+    <sys:String x:Key="TabSpeechCaptions">SOUS-TITRES AUDIO</sys:String>
 
     <!-- Connection Diagnostics Panel -->
     <sys:String x:Key="PanelDiagnostics">QUALITÉ DE CONNEXION</sys:String>
@@ -275,6 +276,7 @@
     <sys:String x:Key="LblPacketLoss">Pertes de paquets</sys:String>
     <sys:String x:Key="LblHudTheme">Thème HUD &amp; Application</sys:String>
 </ResourceDictionary>
+
 
 
 

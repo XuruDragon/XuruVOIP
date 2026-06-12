@@ -111,4 +111,34 @@ public class UiTests
         Assert.Equal(Color.FromRgb(0xFF, 0x73, 0x00), (Color)Application.Current.Resources["AccentColor"]);
         Assert.Equal(Color.FromRgb(0x0F, 0x0D, 0x0C), (Color)Application.Current.Resources["BgDeepColor"]);
     }
+
+    [StaFact]
+    public async Task MainViewModel_SubtitleLogs_ShouldPopulateCorrectly()
+    {
+        // GIVEN
+        await using var vm = new MainViewModel();
+        vm.DisableDispatcherRouting = true;
+
+        // WHEN
+        vm.AddSubtitleLog("Player1", "Hello there");
+        vm.AddSubtitleLog("Player2", "General Kenobi");
+
+        // THEN
+        Assert.Equal(2, vm.SubtitleLogs.Count);
+        Assert.Contains("Player2: General Kenobi", vm.SubtitleLogs[0]);
+        Assert.Contains("Player1: Hello there", vm.SubtitleLogs[1]);
+
+        // WHEN (Add more than 30 logs)
+        for (int i = 0; i < 40; i++)
+        {
+            vm.AddSubtitleLog($"Player{i}", $"Message {i}");
+        }
+
+        // THEN
+        Assert.Equal(30, vm.SubtitleLogs.Count);
+        Assert.Contains("Player39: Message 39", vm.SubtitleLogs[0]);
+    }
 }
+
+
+

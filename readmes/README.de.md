@@ -373,6 +373,11 @@ graph TB
 * **Koordinatenprotokollierung:** Der Server protokolliert Spielerkoordinaten und Zonen alle 500 ms in einer `<session_id>_positions.jsonl`-Datei.
 * **Synchronisierte WebGL-3D-Wiedergabe:** Visualisiert den 3D-Pfad des Spielers und Sprech-Pulsringe auf einer interaktiven Three.js WebGL-3D-Karte mit Maus-Schwenken, -Zoomen und -Drehen, die vollständig mit der aufgezeichneten Ogg/Opus-Audiodatei synchronisiert ist.
 
+### 24. 💬 In-App-Verlauf für Sprachuntertitel
+* **WPF TabControl-Konsole:** Ersetzt das statische Konsolenfeld der Anwendung durch ein stilvolles Sci-Fi-TabControl.
+* **Untertitelliste:** Zeigt einen chronologischen Verlauf der letzten 30 Sprachaufzeichnungen und Offline-Sprachbefehle mit Zeitstempeln und Absendermetadaten.
+
+
 ---
 
 ## 🎮 Aufschlüsselung der Registerkarte „XuruVoip-Client-Einstellungen“.
@@ -717,6 +722,7 @@ Klicken Sie für jede Aktion, die Sie auf eine Taste ziehen, darauf und konfigur
 ## 👥 Credits
 
 Entwickelt von **[@XuruDragon](https://github.com/XuruDragon)** in Zusammenarbeit mit **Antigravity IDE**.
+
 
 
 

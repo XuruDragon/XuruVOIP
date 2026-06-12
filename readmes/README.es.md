@@ -371,6 +371,11 @@ graph TB
 * **Registro de coordenadas:** El servidor registra las coordenadas y zonas de los jugadores en un archivo `<session_id>_positions.jsonl` cada 500 ms.
 * **Reproducción WebGL 3D sincronizada:** Visualiza la ruta 3D del jugador y los anillos de pulso de habla en un mapa interactivo Three.js WebGL 3D con desplazamiento, zoom y rotación de mouse, totalmente sincronizado con el audio Ogg/Opus grabado.
 
+### 24. 💬 Visor de registro de subtítulos de voz en la aplicación
+* **Consola WPF TabControl:** Reemplaza el panel de consola estático de la aplicación por un control de pestañas elegante y de estilo ciencia ficción.
+* **Historial de subtítulos:** Muestra una lista cronológica de los últimos 30 subtítulos de transcripción de voz y comandos de voz sin conexión con marcas de tiempo y metadatos del remitente.
+
+
 ---
 
 ## 🎮 Desglose de la pestaña Configuración del cliente XuruVoip
@@ -715,6 +720,7 @@ Para cada acción que arrastre a una tecla, haga clic en ella y configure las op
 ## 👥 Créditos
 
 Desarrollado por **[@XuruDragon](https://github.com/XuruDragon)** en colaboración con **Antigravity IDE**.
+
 
 
 

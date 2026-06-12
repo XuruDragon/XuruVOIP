@@ -197,6 +197,11 @@ XuruVOIP includes special features that make voice communication match your game
 * **What it does:** Upgrades the tactical mini-radar to show whether speaking players are located above or below your vertical position.
 * **How to configure it:** This works automatically when coordinate tracking is enabled. If a player speaking is 2 meters or more above or below your vertical position, an arrow (`▲` or `▼`) and the height difference in meters will append next to their blip label (e.g. `Bob (▲ 12m)`).
 
+### 💬 18. In-App Speech Caption Logs Viewer
+* **What it does:** Displays a scrolling history of decoded proximity, radio, and profile channel captions, as well as offline voice commands, in a dedicated **Speech Captions** tab on the main window.
+* **How to configure it:** This works automatically. Ensure translation subtitles or voice commands are active, then select the **Speech Captions** tab on the main client console window to view the history (up to 30 past captions with timestamps and sender names).
+
+
 ---
 
 ## 📱 Using the Companion App

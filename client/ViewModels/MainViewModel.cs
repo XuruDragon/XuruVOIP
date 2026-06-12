@@ -102,6 +102,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public GameDetectionService GameDetector => _gameDetector;
     private CompanionAppService? _companionApp;
     private TelemetryService? _telemetry;
+    public bool DisableDispatcherRouting { get; set; }
 
     public PlayerPosition LastSentPos => _lastSentPos;
     public Dictionary<string, PlayerPosition> RemotePositions => _remotePositions;
@@ -192,6 +193,11 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     public void AddEventLog(string category, string message)
     {
+        if (DisableDispatcherRouting)
+        {
+            InsertEvent(category, message);
+            return;
+        }
         var dispatcher = Application.Current?.Dispatcher;
         if (dispatcher != null && !dispatcher.HasShutdownStarted)
         {
@@ -225,6 +231,52 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         while (_eventLogs.Count > 15)
         {
             _eventLogs.RemoveAt(_eventLogs.Count - 1);
+        }
+    }
+
+    private readonly System.Collections.ObjectModel.ObservableCollection<string> _subtitleLogs = new();
+    public System.Collections.ObjectModel.ObservableCollection<string> SubtitleLogs => _subtitleLogs;
+
+    public void AddSubtitleLog(string playerName, string text)
+    {
+        if (DisableDispatcherRouting)
+        {
+            InsertSubtitle(playerName, text);
+            return;
+        }
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher != null && !dispatcher.HasShutdownStarted)
+        {
+            if (dispatcher.CheckAccess())
+            {
+                InsertSubtitle(playerName, text);
+            }
+            else
+            {
+                try
+                {
+                    dispatcher.BeginInvoke(new Action(() => InsertSubtitle(playerName, text)));
+                }
+                catch (Exception)
+                {
+                    InsertSubtitle(playerName, text);
+                }
+            }
+        }
+        else
+        {
+            InsertSubtitle(playerName, text);
+        }
+    }
+
+    private void InsertSubtitle(string playerName, string text)
+    {
+        string timeStr = DateTime.Now.ToString("HH:mm:ss");
+        string entry = $"[{timeStr}] {playerName}: {text}";
+        _subtitleLogs.Insert(0, entry);
+        while (_subtitleLogs.Count > 30) // Allow up to 30 captions
+        {
+            _subtitleLogs.RemoveAt(_subtitleLogs.Count - 1);
         }
     }
 
@@ -2105,6 +2157,19 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         if (playerName == "LocalPlayerCommand" && channelType == 255)
         {
             ProcessVoiceCommand(text);
+            AddSubtitleLog("Me (Command)", text);
+        }
+        else
+        {
+            string channelLabel = channelType switch
+            {
+                0x00 => "Proximity",
+                0x01 => "Radio",
+                0x02 => "Profile",
+                0x03 => "PA",
+                _ => "Unknown"
+            };
+            AddSubtitleLog($"{playerName} ({channelLabel})", text);
         }
     }
 

@@ -181,31 +181,68 @@
                                 Click="Disconnect_Click"/>
                     </Grid>
 
-                    <!-- System Console Panel -->
-                    <Border Background="{DynamicResource BgDeep}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1"
-                            CornerRadius="12" Padding="14,12" Margin="0,14,0,0" Height="181">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <!-- Panel Header -->
-                            <TextBlock Grid.Row="0" Text="{DynamicResource PanelConsoleLog}" Foreground="{StaticResource TextSecondary}"
-                                       FontSize="11" FontWeight="Bold" Margin="0,0,0,8"/>
+                    <!-- Console/Captions Tab Control -->
+                    <TabControl Margin="0,14,0,0" Height="181" Background="Transparent" BorderThickness="0">
+                        <TabControl.Resources>
+                            <!-- Clean sci-fi style for TabItem -->
+                            <Style TargetType="TabItem">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="TabItem">
+                                            <Border x:Name="Border" Padding="12,6" Margin="0,0,4,0" CornerRadius="6,6,0,0"
+                                                    Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2">
+                                                <ContentPresenter x:Name="ContentSite" ContentSource="Header" RecognizesAccessKey="True" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="False">
+                                                    <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Border" Property="Background" Value="#10FFFFFF"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </TabControl.Resources>
 
-                            <!-- Scrolling list of log events -->
-                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <ItemsControl ItemsSource="{Binding EventLogs}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="10" 
-                                                       Foreground="{StaticResource Green}" Margin="0,0,0,4" TextWrapping="Wrap"/>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </Grid>
-                    </Border>
+                        <TabItem Header="{DynamicResource PanelConsoleLog}">
+                            <Border Background="{DynamicResource BgDeep}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1"
+                                    CornerRadius="0,12,12,12" Padding="14,12">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl ItemsSource="{Binding EventLogs}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="10" 
+                                                           Foreground="{StaticResource Green}" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                        </TabItem>
+
+                        <TabItem Header="{DynamicResource TabSpeechCaptions}">
+                            <Border Background="{DynamicResource BgDeep}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1"
+                                    CornerRadius="0,12,12,12" Padding="14,12">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl ItemsSource="{Binding SubtitleLogs}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="10" 
+                                                           Foreground="{DynamicResource Accent}" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                        </TabItem>
+                    </TabControl>
                 </StackPanel>
 
 
