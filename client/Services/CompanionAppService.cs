@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -38,16 +39,46 @@ public class CompanionAppService : IDisposable
         _listener = new HttpListener();
         _listener.Prefixes.Add($"http://localhost:{port}/");
         _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        try
+        {
+            string localIp = GetLocalIPAddress();
+            if (!string.IsNullOrEmpty(localIp) && localIp != "127.0.0.1")
+            {
+                _listener.Prefixes.Add($"http://{localIp}:{port}/");
+            }
+        }
+        catch { }
 
         try
         {
             _listener.Start();
-            LogService.Info($"Companion HTTP API Server started on http://localhost:{port}/");
-            Task.Run(() => ListenAsync(_cts.Token));
+            string localIp = GetLocalIPAddress();
+            LogService.Info($"Companion HTTP API Server started on http://localhost:{port}/ and http://{localIp}:{port}/");
+        }
+        catch (HttpListenerException)
+        {
+            // If it failed (likely due to access denied on local IP prefix), remove the local IP prefix and try again
+            _listener = new HttpListener();
+            _listener.Prefixes.Add($"http://localhost:{port}/");
+            _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+            try
+            {
+                _listener.Start();
+                LogService.Info($"Companion HTTP API Server started (localhost fallback) on http://localhost:{port}/");
+            }
+            catch (Exception ex)
+            {
+                LogService.Error("Failed to start Companion HTTP API Server on localhost fallback", ex);
+            }
         }
         catch (Exception ex)
         {
             LogService.Error("Failed to start Companion HTTP API Server", ex);
+        }
+
+        if (_listener != null && _listener.IsListening)
+        {
+            Task.Run(() => ListenAsync(_cts.Token));
         }
     }
 
@@ -481,6 +512,35 @@ public class CompanionAppService : IDisposable
                     _viewModel.ApplySettings();
                 }
                 break;
+        }
+    }
+
+    public static string GetLocalIPAddress()
+    {
+        try
+        {
+            using (var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0))
+            {
+                socket.Connect("8.8.8.8", 65530);
+                var endPoint = socket.LocalEndPoint as IPEndPoint;
+                return endPoint?.Address.ToString() ?? "127.0.0.1";
+            }
+        }
+        catch
+        {
+            try
+            {
+                var host = Dns.GetHostEntry(Dns.GetHostName());
+                foreach (var ip in host.AddressList)
+                {
+                    if (ip.AddressFamily == AddressFamily.InterNetwork)
+                    {
+                        return ip.ToString();
+                    }
+                }
+            }
+            catch { }
+            return "127.0.0.1";
         }
     }
 

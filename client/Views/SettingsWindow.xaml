@@ -800,9 +800,19 @@
 
                             <StackPanel x:Name="CompanionPortPanel" Margin="16,4,0,0">
                                 <TextBlock Text="{DynamicResource LblCompanionAppPort}" Style="{StaticResource LabelStyle}"/>
-                                <TextBox x:Name="TxCompanionPort"
-                                         Text="{Binding Config.CompanionAppPort, UpdateSourceTrigger=PropertyChanged}"
-                                         Style="{StaticResource InputStyle}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="TxCompanionPort" Grid.Column="0"
+                                             Text="{Binding Config.CompanionAppPort, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource InputStyle}"/>
+                                    <Button x:Name="BtnShowQrCode" Grid.Column="2" Content="{DynamicResource BtnShowQrCode}"
+                                            Style="{StaticResource GhostButton}" Padding="12,6"
+                                            Click="ShowQrCode_Click"/>
+                                </Grid>
                             </StackPanel>
 
                             <CheckBox x:Name="CbEnableCompanionMap"

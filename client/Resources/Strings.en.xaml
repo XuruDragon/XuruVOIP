@@ -147,6 +147,11 @@
     <sys:String x:Key="MsgAutoDetectSuccess">Star Citizen Game.log successfully detected!</sys:String>
     <sys:String x:Key="MsgAutoDetectFail">Could not automatically detect Star Citizen Game.log path. Please browse for it manually.</sys:String>
     <sys:String x:Key="BtnAutoDetect">Auto-Detect</sys:String>
+    <sys:String x:Key="TxtQrModalDesc">Scan the QR code below with your phone or tablet on the same local network to open the companion app remote controller.</sys:String>
+    <sys:String x:Key="BtnCopyLink">Copy Link</sys:String>
+    <sys:String x:Key="HeaderQrModal">Companion Web-GUI Connection</sys:String>
+    <sys:String x:Key="BtnShowQrCode">Show QR</sys:String>
+
 
 
     <!-- Hotkey Mute Toggles Status -->
@@ -266,6 +271,7 @@
     <sys:String x:Key="LblPacketLoss">Packet Loss</sys:String>
     <sys:String x:Key="LblHudTheme">HUD &amp; App Theme</sys:String>
 </ResourceDictionary>
+
 
 
 

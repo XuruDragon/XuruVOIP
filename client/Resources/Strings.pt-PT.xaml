@@ -147,6 +147,11 @@
     <sys:String x:Key="MsgAutoDetectSuccess">Game.log do Star Citizen detetado com sucesso!</sys:String>
     <sys:String x:Key="MsgAutoDetectFail">Não foi possível detetar automaticamente o caminho do Game.log do Star Citizen. Selecione-o manualmente.</sys:String>
     <sys:String x:Key="BtnAutoDetect">Detectar</sys:String>
+    <sys:String x:Key="TxtQrModalDesc">Digitalize o código QR abaixo com o seu telemóvel ou tablet na mesma rede local para abrir o controlo remoto da aplicação companion.</sys:String>
+    <sys:String x:Key="BtnCopyLink">Copiar hiperligação</sys:String>
+    <sys:String x:Key="HeaderQrModal">Ligação Companion Web-GUI</sys:String>
+    <sys:String x:Key="BtnShowQrCode">Mostrar QR</sys:String>
+
 
 
     <!-- Hotkey Mute Toggles Status -->
@@ -266,5 +271,6 @@
     <sys:String x:Key="LblPacketLoss">Perda de pacotes</sys:String>
     <sys:String x:Key="LblHudTheme">Tema do HUD e Aplicativo</sys:String>
 </ResourceDictionary>
+
 
 

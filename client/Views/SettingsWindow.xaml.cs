@@ -599,6 +599,32 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void ShowQrCode_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string localIp = CompanionAppService.GetLocalIPAddress();
+            int port = 8891;
+            if (int.TryParse(TxCompanionPort.Text, out int parsedPort))
+            {
+                port = parsedPort;
+            }
+            else if (Cfg != null)
+            {
+                port = Cfg.CompanionAppPort;
+            }
+
+            string url = $"http://{localIp}:{port}/";
+            var qrWindow = new QrCodeWindow(url);
+            qrWindow.Owner = this;
+            qrWindow.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show($"Could not show QR Code window: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void Telemetry_ToggleChanged(object sender, RoutedEventArgs e)
     {
         if (Cfg == null || TelemetryPortPanel == null) return;

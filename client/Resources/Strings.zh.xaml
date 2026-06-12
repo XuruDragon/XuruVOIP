@@ -147,6 +147,11 @@
     <sys:String x:Key="MsgAutoDetectSuccess">成功检测到 Star Citizen Game.log！</sys:String>
     <sys:String x:Key="MsgAutoDetectFail">无法自动检测到 Star Citizen Game.log 路径。请手动浏览选择。</sys:String>
     <sys:String x:Key="BtnAutoDetect">自动检测</sys:String>
+    <sys:String x:Key="TxtQrModalDesc">使用同一局域网内的手机或平板电脑扫描下方二维码，以打开 Companion 移动端控制器。</sys:String>
+    <sys:String x:Key="BtnCopyLink">复制链接</sys:String>
+    <sys:String x:Key="HeaderQrModal">Companion Web-GUI 连接</sys:String>
+    <sys:String x:Key="BtnShowQrCode">显示二维码</sys:String>
+
 
 
     <!-- Hotkey Mute Toggles Status -->
@@ -266,5 +271,6 @@
     <sys:String x:Key="LblPacketLoss">丢包率</sys:String>
     <sys:String x:Key="LblHudTheme">HUD 与应用主题</sys:String>
 </ResourceDictionary>
+
 
 

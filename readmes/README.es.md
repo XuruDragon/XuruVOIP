@@ -668,7 +668,7 @@ De forma predeterminada, el servidor HTTP local de la aplicación complementaria
 2. En la pestaña **General**, marque la casilla **Habilitar servidor HTTP complementario** (puerto predeterminado: `8891`).
 3. Para habilitar la pantalla de radar, marque la casilla de verificación anidada **Habilitar mapa táctico de copiloto (MFD)**.
 4. Haga clic en **Guardar y cerrar** para aplicar.
-5. Acceder al panel de control: Abra `http://localhost:8891` en cualquier navegador de su PC, tableta o teléfono móvil. Si el modo de mapa está habilitado, estará disponible una nueva pestaña **🗺️ Mapa táctico**, que muestra una pantalla de radar HUD basada en Canvas que rastrea la posición en tiempo real de su personaje, el rumbo, los contactos de la tripulación en la misma zona y los indicadores de actividad del altavoz.
+5. Acceder al panel de control: Abra `http://localhost:8891` en cualquier navegador de su PC, tableta o teléfono móvil. Si el modo de mapa está habilitado, estará disponible una nueva pestaña **🗺️ Mapa táctico**, que muestra una pantalla de radar HUD basada en Canvas que rastrea la posición en tiempo real de su personaje, el rumbo, los contactos de la tripulación en la misma zona y los indicadores de actividad del altavoz. Puede hacer clic en el botón **Mostrar QR** junto al campo del puerto companion en la configuración para generar un código QR de conexión y copiar el enlace de conexión, lo que le permitirá escanear y conectarse fácilmente desde sus dispositivos móviles en la misma red local.
 
 ---
 
@@ -715,3 +715,4 @@ Para cada acción que arrastre a una tecla, haga clic en ella y configure las op
 ## 👥 Créditos
 
 Desarrollado por **[@XuruDragon](https://github.com/XuruDragon)** en colaboración con **Antigravity IDE**.
+

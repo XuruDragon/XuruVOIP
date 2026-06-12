@@ -219,4 +219,23 @@ public class CompanionAppTests
             }
         }
     }
+
+    [Fact]
+    public void TestGetLocalIPAddress()
+    {
+        string ip = CompanionAppService.GetLocalIPAddress();
+        Assert.NotNull(ip);
+        Assert.NotEmpty(ip);
+        
+        if (ip != "127.0.0.1")
+        {
+            var parts = ip.Split('.');
+            Assert.Equal(4, parts.Length);
+            foreach (var part in parts)
+            {
+                Assert.True(int.TryParse(part, out int val));
+                Assert.True(val >= 0 && val <= 255);
+            }
+        }
+    }
 }

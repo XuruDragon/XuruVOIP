@@ -147,6 +147,11 @@
     <sys:String x:Key="MsgAutoDetectSuccess">Star Citizen Game.log erfolgreich erkannt!</sys:String>
     <sys:String x:Key="MsgAutoDetectFail">Der Pfad zu Star Citizen Game.log konnte nicht automatisch ermittelt werden. Bitte wählen Sie ihn manuell aus.</sys:String>
     <sys:String x:Key="BtnAutoDetect">Erkennen</sys:String>
+    <sys:String x:Key="TxtQrModalDesc">Scannen Sie den folgenden QR-Code mit Ihrem Telefon oder Tablet im selben lokalen Netzwerk, um die Fernbedienung der Begleit-App zu öffnen.</sys:String>
+    <sys:String x:Key="BtnCopyLink">Link kopieren</sys:String>
+    <sys:String x:Key="HeaderQrModal">Begleit-App Web-GUI Verbindung</sys:String>
+    <sys:String x:Key="BtnShowQrCode">QR zeigen</sys:String>
+
 
 
     <!-- Stummschaltungsstatus -->
@@ -266,5 +271,6 @@
     <sys:String x:Key="LblPacketLoss">Paketverlust</sys:String>
     <sys:String x:Key="LblHudTheme">HUD- &amp; App-Design</sys:String>
 </ResourceDictionary>
+
 
 

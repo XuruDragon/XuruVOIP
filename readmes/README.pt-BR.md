@@ -668,7 +668,7 @@ Por padrão, o servidor HTTP local do Companion App e o modo do mapa tático est
 2. Na guia **Geral**, marque a caixa **Habilitar servidor HTTP Companion** (porta padrão: `8891`).
 3. Para habilitar a exibição do radar, marque a caixa de seleção aninhada **Habilitar mapa tático do copiloto (MFD)**.
 4. Clique em **Salvar e Fechar** para aplicar.
-5. Acesse o painel: Você pode abrir `http://localhost:8891` em qualquer navegador em seu PC, tablet ou celular. Se o modo de mapa estiver habilitado, uma nova guia **🗺️ Mapa Tático** estará disponível, exibindo uma tela de radar HUD baseada em Canvas que rastreia a posição em tempo real do seu personagem, rumo, contatos da tripulação na mesma zona e indicadores de fala ativa.
+5. Acesse o painel: Você pode abrir `http://localhost:8891` em qualquer navegador em seu PC, tablet ou celular. Se o modo de mapa estiver habilitado, uma nova guia **🗺️ Mapa Tático** estará disponível, exibindo uma tela de radar HUD baseada em Canvas que rastreia a posição em tempo real do seu personagem, rumo, contatos da tripulação na mesma zona e indicadores de fala ativa. Você pode clicar no botão **Mostrar QR** ao lado do campo da porta companion nas configurações para gerar um código QR de conexão e copiar o link de conexão, permitindo que você escaneie e se conecte facilmente a partir de seus dispositivos móveis na mesma rede local.
 
 ---
 
@@ -715,3 +715,4 @@ Para cada ação arrastada para uma tecla, clique nela e configure as opções n
 ## 👥 Créditos
 
 Desenvolvido por **[@XuruDragon](https://github.com/XuruDragon)** em colaboração com **Antigravity IDE**.
+
