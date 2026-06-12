@@ -138,7 +138,35 @@ public class UiTests
         Assert.Equal(30, vm.SubtitleLogs.Count);
         Assert.Contains("Player39: Message 39", vm.SubtitleLogs[0]);
     }
+
+    [StaFact]
+    public async Task MainViewModel_CalibrationMode_ShouldPopulateCalibrationProperties_AndSuppressSimulation()
+    {
+        // GIVEN
+        await using var vm = new MainViewModel();
+        vm.DisableDispatcherRouting = true;
+        vm.IsCalibrationActive = true;
+
+        // Ensure helmet is currently OFF
+        vm.IsHelmetOn = false;
+
+        // WHEN
+        vm.ProcessVoiceCommand("computer, toggle visor");
+
+        // THEN
+        Assert.Equal("computer, toggle visor", vm.CalibrationDetectedText);
+        Assert.Equal("Helmet Toggle Key", vm.CalibrationMatchedAction);
+        Assert.True(vm.CalibrationConfidence > 0);
+        
+        // Verify action suppression (helmet should still be OFF)
+        Assert.False(vm.IsHelmetOn);
+
+        // WHEN (Stop calibration)
+        vm.IsCalibrationActive = false;
+        Assert.False(InputSimulator.BypassInputSimulation);
+    }
 }
+
 
 
 

@@ -377,6 +377,9 @@ graph TB
 * **WPF TabControl-Konsole:** Ersetzt das statische Konsolenfeld der Anwendung durch ein stilvolles Sci-Fi-TabControl.
 * **Untertitelliste:** Zeigt einen chronologischen Verlauf der letzten 30 Sprachaufzeichnungen und Offline-Sprachbefehle mit Zeitstempeln und Absendermetadaten.
 
+### 25. 🎙️ Whisper Sprachbefehl-Kalibrierungsassistent
+* **Unterdrückte Simulation:** Die Aktivierung des Kalibrierungsmodus blockiert simulierte Tastenanschläge und C#-ViewModel-Aktionen, sodass Sie Sprachbefehle sicher testen können.
+* **Echtzeit-Treffer:** Zeigt den transkribierten Text, den Konfidenz-Prozentsatz und die übereinstimmende Aktion direkt auf der Einstellungsseite an, während Sie sprechen.
 
 ---
 

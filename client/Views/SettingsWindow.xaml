@@ -815,6 +815,67 @@
                                         TickFrequency="0.05" IsSnapToTickEnabled="True"
                                         Foreground="{DynamicResource Accent}"
                                         ValueChanged="SlVoiceCommandConfidence_Changed" Margin="0,0,0,12"/>
+
+                                <!-- Calibration Wizard Panel -->
+                                <Border x:Name="CalibrationPanel" 
+                                        DataContext="{Binding ViewModel, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        Background="{DynamicResource BgDeep}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,4,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource LblCalibrationTitle}" Foreground="{DynamicResource Accent}" FontWeight="Bold" FontSize="11" Margin="0,0,0,6"/>
+                                        
+                                        <TextBlock Text="{DynamicResource LblCalibrationDesc}" Foreground="{StaticResource TextSecondary}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                        
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            
+                                            <!-- VU Meter -->
+                                            <ProgressBar Value="{Binding InputLevel}" Minimum="0" Maximum="1.0" Height="10" Foreground="{DynamicResource Accent}" Background="#15FFFFFF" BorderThickness="0" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            
+                                            <Button x:Name="BtnToggleCalibration" Grid.Column="1"
+                                                    Click="ToggleCalibration_Click"
+                                                    Padding="14,6">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource AccentButton}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsCalibrationListening}" Value="True">
+                                                                <Setter Property="Content" Value="{DynamicResource BtnStopCalibration}"/>
+                                                                <Setter Property="Background" Value="#FF1744"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsCalibrationListening}" Value="False">
+                                                                <Setter Property="Content" Value="{DynamicResource BtnStartCalibration}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </Grid>
+                                        
+                                        <!-- Results Grid -->
+                                        <Grid x:Name="CalibrationResultsGrid" Margin="0,4,0,0">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource LblCalibrationDetected}" Style="{StaticResource LabelStyle}" Margin="0,2,8,2" FontWeight="SemiBold"/>
+                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding CalibrationDetectedText}" Foreground="{StaticResource TextPrimary}" Margin="0,2,0,2" VerticalAlignment="Center"/>
+                                            
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource LblCalibrationConfidence}" Style="{StaticResource LabelStyle}" Margin="0,2,8,2" FontWeight="SemiBold"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CalibrationConfidence, StringFormat={}{0:P0}}" Foreground="{DynamicResource Accent}" Margin="0,2,0,2" VerticalAlignment="Center"/>
+                                            
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource LblCalibrationMatched}" Style="{StaticResource LabelStyle}" Margin="0,2,8,2" FontWeight="SemiBold"/>
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CalibrationMatchedAction}" Foreground="{DynamicResource Accent}" FontWeight="Bold" Margin="0,2,0,2" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
 
                             <!-- Companion App -->

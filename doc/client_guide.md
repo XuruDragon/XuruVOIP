@@ -201,6 +201,18 @@ XuruVOIP includes special features that make voice communication match your game
 * **What it does:** Displays a scrolling history of decoded proximity, radio, and profile channel captions, as well as offline voice commands, in a dedicated **Speech Captions** tab on the main window.
 * **How to configure it:** This works automatically. Ensure translation subtitles or voice commands are active, then select the **Speech Captions** tab on the main client console window to view the history (up to 30 past captions with timestamps and sender names).
 
+### 🎙️ 19. Whisper Voice Command Calibration Wizard
+* **What it does:** Provides a dedicated testing panel to speak commands and preview transcription matching, confidence scores, and actions in real-time. Crucially, when calibration is active, all simulated game keystrokes are suppressed so you do not trigger ship controls during testing.
+* **How to configure it:**
+  1. Go to **Settings** -> **Voice Commands** tab.
+  2. Find the **Voice Command Calibration Wizard** panel.
+  3. Click **Start Calibration** (the button turns red and reads **Stop Calibration**).
+  4. Speak a command (e.g. *"computer, toggle visor"* or *"open doors"*).
+  5. The panel displays:
+     * **Detected Text:** The transcribed output from the Whisper model.
+     * **Confidence:** The similarity confidence score.
+     * **Matched Action:** The resolved control binding that would ordinarily be triggered in-game.
+  6. Click **Stop Calibration** when done.
 
 ---
 

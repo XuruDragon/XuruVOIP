@@ -383,6 +383,10 @@ graph TB
 * **WPF TabControl Console:** Replaces the static application console panel with a styled, sci-fi tab control.
 * **Captions History:** Exposes a chronological list of up to 30 past speech-to-text translation captions and offline voice commands with timestamps and sender metadata.
 
+### 25. 🎙️ Whisper Voice Command Calibration Wizard
+* **Suppressed Simulation:** Activating calibration mode blocks low-level simulated keystrokes and C# ViewModel actions, ensuring you can test voice commands safely.
+* **Real-Time Matches:** Displays the transcribed text, confidence similarity percentage, and matched game action directly in the settings tab as you speak.
+
 ---
 
 ## 🎮 XuruVoip Client Settings Tab Breakdown

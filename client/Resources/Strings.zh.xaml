@@ -215,6 +215,14 @@
 
     <!-- Voice Commands -->
     <sys:String x:Key="LblEnableVoiceCommands">启用语音命令 (免提 PTT)</sys:String>
+    <sys:String x:Key="LblCalibrationDetected">检测文本：</sys:String>
+    <sys:String x:Key="LblCalibrationConfidence">置信度评分：</sys:String>
+    <sys:String x:Key="LblCalibrationDesc">点击“开始校准”录制测试语音命令。对着麦克风说话，然后点击“停止校准”以分析置信度和匹配命令，而不会触发实际的游戏按键。</sys:String>
+    <sys:String x:Key="LblCalibrationMatched">匹配命令：</sys:String>
+    <sys:String x:Key="BtnStopCalibration">停止校准</sys:String>
+    <sys:String x:Key="BtnStartCalibration">开始校准</sys:String>
+    <sys:String x:Key="LblCalibrationTitle">Whisper 语音校准向导</sys:String>
+
     <sys:String x:Key="LblVoiceCommandHotkey">语音命令按键 (PTT)</sys:String>
     <sys:String x:Key="LblVoiceShipControlsHeader">语音激活飞船控制 (模拟按键)</sys:String>
     <sys:String x:Key="LblVoicePowerKey">语音: 飞船电源开关按键</sys:String>
@@ -276,6 +284,7 @@
     <sys:String x:Key="LblPacketLoss">丢包率</sys:String>
     <sys:String x:Key="LblHudTheme">HUD 与应用主题</sys:String>
 </ResourceDictionary>
+
 
 
 

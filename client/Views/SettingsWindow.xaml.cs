@@ -30,6 +30,8 @@ public partial class SettingsWindow : Window
         {
             _vm.Stt.DownloadCompleted += OnSttDownloadCompleted;
         }
+
+        _vm.IsCalibrationActive = true;
     }
 
     private void LoadLanguages()
@@ -715,6 +717,11 @@ public partial class SettingsWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        if (_vm != null)
+        {
+            _vm.IsCalibrationActive = false;
+            _vm.IsCalibrationListening = false;
+        }
         if (_vm?.Stt != null)
         {
             _vm.Stt.DownloadCompleted -= OnSttDownloadCompleted;
@@ -738,5 +745,13 @@ public partial class SettingsWindow : Window
                 TranslationWarningPanel.Visibility = Visibility.Collapsed;
             }
         });
+    }
+
+    private void ToggleCalibration_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm != null)
+        {
+            _vm.IsCalibrationListening = !_vm.IsCalibrationListening;
+        }
     }
 }

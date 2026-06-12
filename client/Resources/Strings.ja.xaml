@@ -215,6 +215,14 @@
 
     <!-- Voice Commands -->
     <sys:String x:Key="LblEnableVoiceCommands">音声コマンドを有効化 (ハンズフリーPTT)</sys:String>
+    <sys:String x:Key="LblCalibrationDetected">検出テキスト:</sys:String>
+    <sys:String x:Key="LblCalibrationConfidence">信頼度スコア:</sys:String>
+    <sys:String x:Key="LblCalibrationDesc">「調整開始」をクリックしてテスト音声コマンドを録音します。マイクに向かって話し、「調整停止」をクリックして、実際のゲームコントロールをトリガーせずに信頼度スコアとコマンドの一致を分析します。</sys:String>
+    <sys:String x:Key="LblCalibrationMatched">一致したコマンド:</sys:String>
+    <sys:String x:Key="BtnStopCalibration">調整停止</sys:String>
+    <sys:String x:Key="BtnStartCalibration">調整開始</sys:String>
+    <sys:String x:Key="LblCalibrationTitle">Whisperキャリブレーションウィザード</sys:String>
+
     <sys:String x:Key="LblVoiceCommandHotkey">音声コマンドキー (PTT)</sys:String>
     <sys:String x:Key="LblVoiceShipControlsHeader">音声起動式船体制御 (模擬キー)</sys:String>
     <sys:String x:Key="LblVoicePowerKey">音声: 船体電源切替キー</sys:String>
@@ -276,6 +284,7 @@
     <sys:String x:Key="LblPacketLoss">パケット損失</sys:String>
     <sys:String x:Key="LblHudTheme">HUD &amp; アプリのテーマ</sys:String>
 </ResourceDictionary>
+
 
 
 

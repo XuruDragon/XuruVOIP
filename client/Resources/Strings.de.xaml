@@ -215,6 +215,14 @@
 
     <!-- Voice Commands -->
     <sys:String x:Key="LblEnableVoiceCommands">Sprachbefehle aktivieren (Freihand-PTT)</sys:String>
+    <sys:String x:Key="LblCalibrationDetected">Erkannter Text:</sys:String>
+    <sys:String x:Key="LblCalibrationConfidence">Konfidenzwert:</sys:String>
+    <sys:String x:Key="LblCalibrationDesc">Klicken Sie auf Kalibrierung starten, um einen Testbefehl aufzunehmen. Sprechen Sie in Ihr Mikrofon und klicken Sie auf Kalibrierung beenden, um die Konfidenz und Übereinstimmungen zu analysieren, ohne Spielsteuerungen auszulösen.</sys:String>
+    <sys:String x:Key="LblCalibrationMatched">Zugeordneter Befehl:</sys:String>
+    <sys:String x:Key="BtnStopCalibration">Kalibrierung beenden</sys:String>
+    <sys:String x:Key="BtnStartCalibration">Kalibrierung starten</sys:String>
+    <sys:String x:Key="LblCalibrationTitle">Whisper-Kalibrierungsassistent</sys:String>
+
     <sys:String x:Key="LblVoiceCommandHotkey">Sprachbefehl-Taste (PTT)</sys:String>
     <sys:String x:Key="LblVoiceShipControlsHeader">Sprachgesteuerte Schiffskontrollen (Simulierte Tasten)</sys:String>
     <sys:String x:Key="LblVoicePowerKey">Sprache: Schiff-Stromtaste</sys:String>
@@ -276,6 +284,7 @@
     <sys:String x:Key="LblPacketLoss">Paketverlust</sys:String>
     <sys:String x:Key="LblHudTheme">HUD- &amp; App-Design</sys:String>
 </ResourceDictionary>
+
 
 
 

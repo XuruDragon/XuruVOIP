@@ -11,6 +11,8 @@ namespace XuruVoipClient.Services;
 /// </summary>
 public static class InputSimulator
 {
+    public static bool BypassInputSimulation { get; set; } = false;
+
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, int dwExtraInfo);
 
@@ -66,6 +68,8 @@ public static class InputSimulator
     /// </summary>
     public static void SimulateKeyPress(string keyName, string modifierName = "None")
     {
+        if (BypassInputSimulation) return;
+
         byte vk = GetVirtualKey(keyName);
         if (vk == 0) return;
 
@@ -98,6 +102,8 @@ public static class InputSimulator
     /// </summary>
     public static void SimulateHotkey(string hotkeyStr)
     {
+        if (BypassInputSimulation) return;
+
         if (string.IsNullOrWhiteSpace(hotkeyStr) || hotkeyStr.Equals("None", StringComparison.OrdinalIgnoreCase))
             return;
 

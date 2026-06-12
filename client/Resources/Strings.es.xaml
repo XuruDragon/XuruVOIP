@@ -215,6 +215,14 @@
 
     <!-- Voice Commands -->
     <sys:String x:Key="LblEnableVoiceCommands">Activar comandos de voz (PTT manos libres)</sys:String>
+    <sys:String x:Key="LblCalibrationDetected">Texto detectado:</sys:String>
+    <sys:String x:Key="LblCalibrationConfidence">Puntuación de confianza:</sys:String>
+    <sys:String x:Key="LblCalibrationDesc">Haga clic en Iniciar calibración para grabar un comando de voz de prueba. Hable por su micrófono y haga clic en Detener calibración para analizar la confianza y las coincidencias sin activar los controles del juego.</sys:String>
+    <sys:String x:Key="LblCalibrationMatched">Comando coincidente:</sys:String>
+    <sys:String x:Key="BtnStopCalibration">Detener calibración</sys:String>
+    <sys:String x:Key="BtnStartCalibration">Iniciar calibración</sys:String>
+    <sys:String x:Key="LblCalibrationTitle">Asistente de calibración de Whisper</sys:String>
+
     <sys:String x:Key="LblVoiceCommandHotkey">Tecla de comando de voz (PTT)</sys:String>
     <sys:String x:Key="LblVoiceShipControlsHeader">Controles de Nave por Voz (Teclas Simuladas)</sys:String>
     <sys:String x:Key="LblVoicePowerKey">Voz: Tecla de Encendido de Nave</sys:String>
@@ -276,6 +284,7 @@
     <sys:String x:Key="LblPacketLoss">Pérdida de paquetes</sys:String>
     <sys:String x:Key="LblHudTheme">Tema de HUD y aplicación</sys:String>
 </ResourceDictionary>
+
 
 
 

@@ -215,6 +215,14 @@
 
     <!-- Voice Commands -->
     <sys:String x:Key="LblEnableVoiceCommands">Enable Voice Commands (Hands-Free PTT)</sys:String>
+    <sys:String x:Key="LblCalibrationDetected">Detected Text:</sys:String>
+    <sys:String x:Key="LblCalibrationConfidence">Confidence Score:</sys:String>
+    <sys:String x:Key="LblCalibrationDesc">Click Start Calibration to record a test voice command. Speak into your microphone and click Stop Calibration to analyze confidence levels and command matches without triggering active game controls.</sys:String>
+    <sys:String x:Key="LblCalibrationMatched">Matched Command:</sys:String>
+    <sys:String x:Key="BtnStopCalibration">Stop Calibration</sys:String>
+    <sys:String x:Key="BtnStartCalibration">Start Calibration</sys:String>
+    <sys:String x:Key="LblCalibrationTitle">Whisper Calibration Wizard</sys:String>
+
     <sys:String x:Key="LblVoiceCommandHotkey">Voice Command Key (PTT)</sys:String>
     <sys:String x:Key="LblVoiceShipControlsHeader">Voice-Activated Ship Controls (Simulated Keys)</sys:String>
     <sys:String x:Key="LblVoicePowerKey">Voice: Ship Power Toggle Key</sys:String>
@@ -276,6 +284,7 @@
     <sys:String x:Key="LblPacketLoss">Packet Loss</sys:String>
     <sys:String x:Key="LblHudTheme">HUD &amp; App Theme</sys:String>
 </ResourceDictionary>
+
 
 
 

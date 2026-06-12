@@ -215,6 +215,14 @@
 
     <!-- Voice Commands -->
     <sys:String x:Key="LblEnableVoiceCommands">Activer les commandes vocales (PTT mains libres)</sys:String>
+    <sys:String x:Key="LblCalibrationDetected">Texte détecté :</sys:String>
+    <sys:String x:Key="LblCalibrationConfidence">Score de confiance :</sys:String>
+    <sys:String x:Key="LblCalibrationDesc">Cliquez sur Démarrer l'étalonnage pour enregistrer une commande vocale de test. Parlez dans votre micro et cliquez sur Arrêter l'étalonnage pour analyser la confiance et les correspondances sans déclencher les contrôles du jeu.</sys:String>
+    <sys:String x:Key="LblCalibrationMatched">Commande correspondante :</sys:String>
+    <sys:String x:Key="BtnStopCalibration">Arrêter l'étalonnage</sys:String>
+    <sys:String x:Key="BtnStartCalibration">Démarrer l'étalonnage</sys:String>
+    <sys:String x:Key="LblCalibrationTitle">Assistant d'étalonnage Whisper</sys:String>
+
     <sys:String x:Key="LblVoiceCommandHotkey">Touche de commande vocale (PTT)</sys:String>
     <sys:String x:Key="LblVoiceShipControlsHeader">Commandes de Vaisseau par Voix (Touches Simulées)</sys:String>
     <sys:String x:Key="LblVoicePowerKey">Voix : Touche d'Alimentation du Vaisseau</sys:String>
@@ -276,6 +284,7 @@
     <sys:String x:Key="LblPacketLoss">Pertes de paquets</sys:String>
     <sys:String x:Key="LblHudTheme">Thème HUD &amp; Application</sys:String>
 </ResourceDictionary>
+
 
 
 

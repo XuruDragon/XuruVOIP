@@ -37,6 +37,7 @@ Use the summary table below to navigate between the various features implemented
 | **23** | [🎙️ Voice-Activated Ship Controls](#23-voice-activated-ship-controls) | Simulated keystrokes via speech | Hotkeys / Settings |
 | **24** | [🛰️ Server-Side AAR 3D Playback](#24-server-side-aar-3d-playback) | Synchronized path replay Canvas | *Web Portal* |
 | **25** | [💬 In-App Speech Caption Logs Viewer](#25-in-app-speech-caption-logs-viewer) | History of speech captions & commands | General |
+| **26** | [🎙️ Voice Command Calibration Wizard](#26-whisper-voice-command-calibration-wizard) | Real-time speech command testing | Hotkeys / Settings |
 
 ---
 
@@ -536,6 +537,27 @@ Exposes a scrolling history of speech transcription captions (such as incoming H
 1. Start the client and ensure Whisper transcription or Voice Commands are enabled.
 2. Select the **Speech Captions** tab on the main console panel in the lower section of the main window.
 3. As voices are transcribed or commands are issued, they will appear chronologically in a scrolling list.
+
+---
+
+## 🎙️ 26. Whisper Voice Command Calibration Wizard
+
+### Description
+Provides a safe, dedicated testing panel in the client configuration window to speak voice commands and verify that they are correctly recognized by the local Whisper engine, showing confidence similarity scores and matching actions without executing actual keystrokes.
+
+### How It Works
+* **Bypass Input Simulation:** Activating the calibration mode sets `InputSimulator.BypassInputSimulation = true`. This blocks the client from executing low-level `keybd_event` simulated key presses or VM event handlers ( visor toggles, channel changes, voice changer profile changes, mic mutes), preventing unintended controls in Star Citizen while speaking test commands.
+* **Live Calibration Bindings:** The VM listens to transcription updates. When calibration mode is active, it redirects the decoded text, updates the confidence similarity percentage, and resolves what action the recognized command would trigger in English or localized languages, posting it directly to the settings calibration panel.
+* **Interactive VU Level Meter:** Re-routes mic capturing to feed a ProgressBar visual indicator in the UI, helping players verify their mic is active and recording correctly at the required volume.
+
+### How to Use
+1. Open the Client **Settings** window and navigate to the **Voice Commands** sub-tab.
+2. Find the **Voice Command Calibration Wizard** panel.
+3. Click the **Start Calibration** button. The button will turn red and show "Stop Calibration".
+4. Speak a command (e.g., *"computer, toggle visor"*, French *"ouvrir les portes"*).
+5. Review the **Detected Text**, **Confidence**, and **Matched Action** fields. No key actions will be simulated.
+6. Click **Stop Calibration** to return the client to normal operation.
+
 
 
 

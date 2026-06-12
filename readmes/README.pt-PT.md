@@ -377,6 +377,10 @@ graph TB
 * **Console WPF TabControl:** Substitui o painel do console estático do aplicativo por um controle de abas elegante com estilo de ficção científica.
 * **Histórico de legendas:** Exibe uma lista cronológica das últimas 30 legendas de transcrição de voz e comandos de voz offline com carimbos de data/hora e metadados do remetente.
 
+### 25. 🎙️ Assistente de Calibração de Comando de Voz do Whisper
+* **Simulação Suprimida:** Ativar o modo de calibração bloqueia teclas simuladas e ações do ViewModel C#, permitindo testar comandos de voz com segurança.
+* **Correspondências em Tempo Real:** Exibe o texto transcrito, a percentagem de confiança e a ação correspondente diretamente no separador de configurações à medida que fala.
+
 
 ---
 

@@ -104,6 +104,67 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private TelemetryService? _telemetry;
     public bool DisableDispatcherRouting { get; set; }
 
+    private bool _isCalibrationActive;
+    public bool IsCalibrationActive
+    {
+        get => _isCalibrationActive;
+        set
+        {
+            if (Set(ref _isCalibrationActive, value))
+            {
+                InputSimulator.BypassInputSimulation = value;
+                if (value)
+                {
+                    CalibrationDetectedText = "";
+                    CalibrationConfidence = 0.0;
+                    CalibrationMatchedAction = "";
+                }
+            }
+        }
+    }
+
+    private string _calibrationDetectedText = "";
+    public string CalibrationDetectedText { get => _calibrationDetectedText; set => Set(ref _calibrationDetectedText, value); }
+
+    private double _calibrationConfidence = 0.0;
+    public double CalibrationConfidence { get => _calibrationConfidence; set => Set(ref _calibrationConfidence, value); }
+
+    private string _calibrationMatchedAction = "";
+    public string CalibrationMatchedAction { get => _calibrationMatchedAction; set => Set(ref _calibrationMatchedAction, value); }
+
+    private bool _isCalibrationListening;
+    public bool IsCalibrationListening
+    {
+        get => _isCalibrationListening;
+        set
+        {
+            if (Set(ref _isCalibrationListening, value))
+            {
+                if (value)
+                {
+                    IsCalibrationActive = true;
+                    CalibrationDetectedText = "...";
+                    CalibrationConfidence = 0.0;
+                    CalibrationMatchedAction = "...";
+                    _capture.StartCommandRecording();
+                }
+                else
+                {
+                    float[] samples = _capture.StopCommandRecording();
+                    if (samples.Length > 0)
+                    {
+                        _stt.QueueTranscription("LocalPlayerCommand", samples, 255, Config.Config.Language);
+                    }
+                    else
+                    {
+                        CalibrationDetectedText = "";
+                        CalibrationMatchedAction = "";
+                    }
+                }
+            }
+        }
+    }
+
     public PlayerPosition LastSentPos => _lastSentPos;
     public Dictionary<string, PlayerPosition> RemotePositions => _remotePositions;
 
@@ -684,7 +745,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             var cfg = Config.Config;
             if (cfg.AudioMode == AudioMode.PTT)
             {
-                bool anyPttPressed = _isPttProximityDown || _isPttRadioDown || _isPttProfileDown || _isVoiceCommandListening;
+                bool anyPttPressed = _isPttProximityDown || _isPttRadioDown || _isPttProfileDown || _isVoiceCommandListening || IsCalibrationListening;
                 InputLevel = anyPttPressed ? _capture.InputLevel : 0f;
             }
             else // VAD mode
@@ -1076,8 +1137,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         };
 
         // Voice Command Service wiring
-        _voiceCommand.VisorToggleRequested += () => ToggleHelmet();
-        _voiceCommand.ChannelChangeRequested += chan => _ = ChangeRadioChannelAsync(chan);
+        _voiceCommand.VisorToggleRequested += () => { if (!IsCalibrationActive) ToggleHelmet(); };
+        _voiceCommand.ChannelChangeRequested += chan => { if (!IsCalibrationActive) _ = ChangeRadioChannelAsync(chan); };
         _voiceCommand.ShipPowerToggleRequested += () => 
             InputSimulator.SimulateHotkey(Config.Config.VoiceCommandPowerKey);
         _voiceCommand.ShipDoorsToggleRequested += () => 
@@ -1148,6 +1209,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             InputSimulator.SimulateHotkey(Config.Config.VoiceCommandHailTargetKey);
         _voiceCommand.VoiceChangerProfileRequested += profile =>
         {
+            if (IsCalibrationActive) return;
             Config.Config.EnableVoiceChanger = (profile != "None");
             Config.Config.VoiceChangerType = profile;
             SaveConfig();
@@ -1155,6 +1217,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         };
         _voiceCommand.MicStateChangeRequested += action =>
         {
+            if (IsCalibrationActive) return;
             switch (action)
             {
                 case VoiceCommandAction.MicMuteProximity:
@@ -2083,6 +2146,62 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     {
         var result = _voiceCommand.ParseAndExecute(text, Config.Config.Language, _availableChannels, Config.Config.VoiceCommandConfidence);
         
+        if (IsCalibrationActive)
+        {
+            Application.Current?.Dispatcher.Invoke(() =>
+            {
+                CalibrationDetectedText = text;
+                CalibrationConfidence = result.Similarity;
+                if (result.Action != VoiceCommandAction.None)
+                {
+                    string actionLabel = result.Action switch
+                    {
+                        VoiceCommandAction.VisorToggle => Application.Current?.TryFindResource("LblHelmetToggle") as string ?? "Visor Toggle",
+                        VoiceCommandAction.MicMuteProximity => "Mute Proximity",
+                        VoiceCommandAction.MicUnmuteProximity => "Unmute Proximity",
+                        VoiceCommandAction.MicMuteRadio => "Mute Radio",
+                        VoiceCommandAction.MicUnmuteRadio => "Unmute Radio",
+                        VoiceCommandAction.MicMuteProfile => "Mute Profile",
+                        VoiceCommandAction.MicUnmuteProfile => "Unmute Profile",
+                        VoiceCommandAction.MicMuteAll => "Mute All",
+                        VoiceCommandAction.MicUnmuteAll => "Unmute All",
+                        VoiceCommandAction.RadioChannelSwitch => $"Channel: {result.TargetChannel}",
+                        VoiceCommandAction.VoiceChangerProfile => $"Voice Changer: {result.TargetProfile}",
+                        VoiceCommandAction.ShipPowerToggle => "Toggle Ship Power",
+                        VoiceCommandAction.ShipDoorsToggle => "Toggle Ship Doors",
+                        VoiceCommandAction.ShipShieldsFront => "Shields Forward",
+                        VoiceCommandAction.ShipLandingGearToggle => "Toggle Landing Gear",
+                        VoiceCommandAction.ShipEnginesToggle => "Toggle Engines",
+                        VoiceCommandAction.ShipWeaponsToggle => "Toggle Weapons",
+                        VoiceCommandAction.ShipShieldsToggle => "Toggle Shields",
+                        VoiceCommandAction.ShipShieldsReset => "Equalize Shields",
+                        VoiceCommandAction.ShipVtolToggle => "Toggle VTOL",
+                        VoiceCommandAction.ShipQuantumSpool => "Spool Quantum Drive",
+                        VoiceCommandAction.ShipCruiseControl => "Toggle Cruise Control",
+                        VoiceCommandAction.ShipLandingRequest => "Request Landing",
+                        VoiceCommandAction.ShipFlyMode => "Flight Mode",
+                        VoiceCommandAction.ShipScanMode => "Scanning Mode",
+                        VoiceCommandAction.ShipMiningMode => "Mining Mode",
+                        VoiceCommandAction.ShipSalvageMode => "Salvage Mode",
+                        VoiceCommandAction.ShipPowerWeapons => "Power Weapons",
+                        VoiceCommandAction.ShipPowerShields => "Power Shields",
+                        VoiceCommandAction.ShipPowerEngines => "Power Engines",
+                        VoiceCommandAction.ShipPowerReset => "Balance Power",
+                        VoiceCommandAction.ShipDecoy => "Launch Decoy",
+                        VoiceCommandAction.ShipNoise => "Launch Noise",
+                        VoiceCommandAction.ShipLights => "Toggle Lights",
+                        _ => result.Action.ToString()
+                    };
+                    CalibrationMatchedAction = actionLabel;
+                }
+                else
+                {
+                    CalibrationMatchedAction = Application.Current?.TryFindResource("TxtVoiceError") as string ?? "❌ CMD NOT RECOGNIZED";
+                }
+            });
+            return;
+        }
+
         Application.Current?.Dispatcher.Invoke(() =>
         {
             if (result.Action != VoiceCommandAction.None)

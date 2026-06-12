@@ -375,6 +375,10 @@ graph TB
 * **Consola WPF TabControl:** Reemplaza el panel de consola estático de la aplicación por un control de pestañas elegante y de estilo ciencia ficción.
 * **Historial de subtítulos:** Muestra una lista cronológica de los últimos 30 subtítulos de transcripción de voz y comandos de voz sin conexión con marcas de tiempo y metadatos del remitente.
 
+### 25. 🎙️ Asistente de calibración de comandos de voz de Whisper
+* **Simulación suprimida:** Activar el modo de calibración bloquea las pulsaciones de teclas simuladas y las acciones del ViewModel C#, lo que le permite probar los comandos de voz de forma segura.
+* **Coincidencias en tiempo real:** Muestra el texto transcrito, el porcentaje de confianza y la acción coincidente directamente en la pestaña de configuración a medida que habla.
+
 
 ---
 
