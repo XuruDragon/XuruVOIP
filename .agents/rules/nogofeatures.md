@@ -73,3 +73,43 @@ This file tracks features that are proposed but rejected or marked as "no-go". T
 ## 17. Feature 17: Calibrated Binaural HRTF Head-geometry Customization (Head-Geometry HRTF Calibration)
 * **Status:** No-Go
 * **Description:** Providing manual interaural time difference (ITD) spacing sliders in the settings window to calibrate binaural spatialization equations.
+
+## 18. Feature 18: Voice-Keyed Cryptographic Scrambling (Secure Tactical Comms)
+* **Status:** No-Go
+* **Description:** A secure comm mode using a shared private key that scrambles voice streams dynamically so it sounds like digital noise/garble to interceptors.
+
+## 19. Feature 19: Context-Aware Voice Profiles (Speech Profiles)
+* **Status:** No-Go
+* **Description:** Voice command profiles mapping the same vocal triggers to different hotkeys depending on active role/profile (e.g. Flight vs Mining vs Ground combat).
+
+## 20. Feature 20: Companion App Advanced Tactical Dashboard & Telemetry Logs
+* **Status:** No-Go
+* **Description:** Logging client telemetry graphs and coordinate histories in a browser-based visual customizer.
+
+## 21. Feature 21: Interactive Co-Pilot Multi-User Radar Map
+* **Status:** No-Go
+* **Description:** Multi-client LAN linkage allowing co-pilots to view and coordinate spatial maps on separate screens.
+
+## 22. Feature 22: Radio Channel Quick-Binds (Favorites)
+* **Status:** No-Go
+* **Description:** Quick-switching hotkeys/bindings to directly jump to favorite radio frequencies.
+
+## 23. Feature 23: Cockpit Intercom Custom Ringtone & Call Chimes
+* **Status:** No-Go
+* **Description:** Allowing users to upload custom ringtone audio files for incoming hailing calls.
+
+## 24. Feature 24: VAD Auto-Activation in Combat (Hands-Free Combat)
+* **Status:** No-Go
+* **Description:** Auto-switching from PTT to VAD mode upon detecting combat-related keys or triggers.
+
+## 25. Feature 25: Subtitle Overlay Customization (Aesthetics & Typography)
+* **Status:** No-Go
+* **Description:** Adjusting caption font size, font family, colors, and styling in overlay settings.
+
+## 26. Feature 26: Tactical Radar Waypoint Annotations
+* **Status:** No-Go
+* **Description:** Tapping companion app radar map to place coordinates markers/waypoints.
+
+## 27. Feature 27: Companion App Day/Night Dynamic Theme Switching
+* **Status:** No-Go
+* **Description:** Dynamically swapping light/dark web themes depending on planet daylight cycles or telemetry time.
