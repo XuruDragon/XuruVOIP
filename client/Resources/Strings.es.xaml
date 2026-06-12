@@ -88,6 +88,10 @@
     <sys:String x:Key="LblInputGain">Ganancia de entrada: </sys:String>
     <sys:String x:Key="LblOutputDevice">Dispositivo de salida</sys:String>
     <sys:String x:Key="LblOutputVolume">Volumen de salida: </sys:String>
+    <sys:String x:Key="LblProfileVolume">Volumen de Canal de Perfil: </sys:String>
+    <sys:String x:Key="LblRadioVolume">Volumen de Canal de Radio: </sys:String>
+    <sys:String x:Key="LblProximityVolume">Volumen de Canal de Proximidad: </sys:String>
+
     <sys:String x:Key="LblTransMode">Modo de transmisión de proximidad</sys:String>
     <sys:String x:Key="RbPtt">PTT (Push-To-Talk / Pulsar para hablar)</sys:String>
     <sys:String x:Key="RbVad">VAD (Activación por voz)</sys:String>
@@ -271,6 +275,7 @@
     <sys:String x:Key="LblPacketLoss">Pérdida de paquetes</sys:String>
     <sys:String x:Key="LblHudTheme">Tema de HUD y aplicación</sys:String>
 </ResourceDictionary>
+
 
 
 

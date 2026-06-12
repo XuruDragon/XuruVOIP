@@ -96,6 +96,9 @@ public partial class SettingsWindow : Window
         // Sliders
         SlInputGain.Value = Cfg.InputGainDb;
         SlOutputGain.Value = Cfg.OutputGainPercent;
+        SlProximityVolume.Value = Cfg.ProximityVolume;
+        SlRadioVolume.Value = Cfg.RadioVolume;
+        SlProfileVolume.Value = Cfg.ProfileVolume;
         SlVad.Value = Cfg.VadSensitivity;
 
         // Audio mode radio buttons
@@ -105,6 +108,9 @@ public partial class SettingsWindow : Window
         // Gain labels
         InputGainLabel.Text = $"{Cfg.InputGainDb:+0;-0;0} dB";
         OutputGainLabel.Text = $"{Cfg.OutputGainPercent:F0}%";
+        ProximityVolumeLabel.Text = $"{Cfg.ProximityVolume:F0}%";
+        RadioVolumeLabel.Text = $"{Cfg.RadioVolume:F0}%";
+        ProfileVolumeLabel.Text = $"{Cfg.ProfileVolume:F0}%";
 
         // Position Tracking Source
         CbPosSource.Items.Clear();
@@ -370,6 +376,24 @@ public partial class SettingsWindow : Window
     {
         if (OutputGainLabel != null) OutputGainLabel.Text = $"{e.NewValue:F0}%";
         if (Cfg != null) Cfg.OutputGainPercent = e.NewValue;
+    }
+
+    private void SlProximityVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (ProximityVolumeLabel != null) ProximityVolumeLabel.Text = $"{e.NewValue:F0}%";
+        if (Cfg != null) Cfg.ProximityVolume = e.NewValue;
+    }
+
+    private void SlRadioVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (RadioVolumeLabel != null) RadioVolumeLabel.Text = $"{e.NewValue:F0}%";
+        if (Cfg != null) Cfg.RadioVolume = e.NewValue;
+    }
+
+    private void SlProfileVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (ProfileVolumeLabel != null) ProfileVolumeLabel.Text = $"{e.NewValue:F0}%";
+        if (Cfg != null) Cfg.ProfileVolume = e.NewValue;
     }
 
     private void SlVad_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)

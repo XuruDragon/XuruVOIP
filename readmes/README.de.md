@@ -670,7 +670,7 @@ Standardmäßig sind der lokale HTTP-Server der Companion App und der Modus für
 2. Aktivieren Sie auf der Registerkarte **Allgemein** das Kontrollkästchen **Companion HTTP Server aktivieren** (Standardport: `8891`).
 3. Um das Radar-Display zu aktivieren, aktivieren Sie das untergeordnete Kontrollkästchen **Taktische Co-Pilot-Karte (MFD) aktivieren**.
 4. Klicken Sie zum Anwenden auf **Speichern und schließen**.
-5. Zugriff auf das Dashboard: Sie können „http://localhost:8891“ in jedem Browser auf Ihrem PC, Tablet oder Mobiltelefon öffnen. Wenn der Kartenmodus aktiviert ist, steht eine neue Registerkarte **🗺️ Taktische Karte** zur Verfügung. Diese zeigt einen Canvas-basierten HUD-Radarbildschirm an, der die Echtzeitposition Ihres Charakters, die Ausrichtung, Besatzungskontakte in derselben Zone und Anzeigen für aktive Sprecher verfolgt. Sie können auf die Schaltfläche **QR zeigen** neben dem Feld für den Begleit-Port in den Einstellungen klicken, um einen Verbindungs-QR-Code zu erstellen und den Verbindungslink zu kopieren, damit Sie ihn einfach mit Ihren Mobilgeräten im selben lokalen Netzwerk scannen und eine Verbindung herstellen können.
+5. Zugriff auf das Dashboard: Sie können „http://localhost:8891“ in jedem Browser auf Ihrem PC, Tablet oder Mobiltelefon öffnen. Wenn der Kartenmodus aktiviert ist, steht eine neue Registerkarte **🗺️ Taktische Karte** zur Verfügung. Diese zeigt einen Canvas-basierten HUD-Radarbildschirm an, der die Echtzeitposition Ihres Charakters, die Ausrichtung, Besatzungskontakte in derselben Zone und Anzeigen für aktive Sprecher verfolgt. Sie können auf die Schaltfläche **QR zeigen** neben dem Feld für den Begleit-Port in den Einstellungen klicken, um einen Verbindungs-QR-Code zu erstellen und den Verbindungslink zu kopieren, damit Sie ihn einfach mit Ihren Mobilgeräten im selben lokalen Netzwerk scannen und eine Verbindung herstellen können. Die Registerkarte Steuerungen verfügt außerdem über einen **Audio-Mixer**-Bereich, in dem Sie die Lautstärke für Näherung, Funk und Profil in Echtzeit anpassen können. Die Registerkarte Steuerungen verfügt außerdem über einen **Audio-Mixer**-Bereich, in dem Sie die Lautstärke für Näherung, Funk und Profil in Echtzeit anpassen können.
 
 ---
 
@@ -717,4 +717,6 @@ Klicken Sie für jede Aktion, die Sie auf eine Taste ziehen, darauf und konfigur
 ## 👥 Credits
 
 Entwickelt von **[@XuruDragon](https://github.com/XuruDragon)** in Zusammenarbeit mit **Antigravity IDE**.
+
+
 

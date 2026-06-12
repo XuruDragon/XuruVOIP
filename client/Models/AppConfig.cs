@@ -50,6 +50,9 @@ public class AppConfig
     public double InputGainDb { get; set; } = 0.0;   // -20 to +20 dB
     public int OutputDeviceIndex { get; set; } = 0;
     public double OutputGainPercent { get; set; } = 100.0; // 0 to 200
+    public double ProximityVolume { get; set; } = 100.0;  // 0 to 100
+    public double RadioVolume { get; set; } = 100.0;      // 0 to 100
+    public double ProfileVolume { get; set; } = 100.0;    // 0 to 100
 
     // --- Audio Channel ---
     public byte AudioType { get; set; } = 0x00; // 0=Proximity, 1=Radio, 2=Profile

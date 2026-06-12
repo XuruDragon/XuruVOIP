@@ -88,6 +88,10 @@
     <sys:String x:Key="LblInputGain">入力ゲイン: </sys:String>
     <sys:String x:Key="LblOutputDevice">出力デバイス</sys:String>
     <sys:String x:Key="LblOutputVolume">出力音量: </sys:String>
+    <sys:String x:Key="LblProfileVolume">プロファイル音量: </sys:String>
+    <sys:String x:Key="LblRadioVolume">無線音量: </sys:String>
+    <sys:String x:Key="LblProximityVolume">プロキシミティ音量: </sys:String>
+
     <sys:String x:Key="LblTransMode">近接音声送信モード</sys:String>
     <sys:String x:Key="RbPtt">PTT (プッシュ・トゥ・トーク)</sys:String>
     <sys:String x:Key="RbVad">VAD (ボイス・アクティベーション)</sys:String>
@@ -271,6 +275,7 @@
     <sys:String x:Key="LblPacketLoss">パケット損失</sys:String>
     <sys:String x:Key="LblHudTheme">HUD &amp; アプリのテーマ</sys:String>
 </ResourceDictionary>
+
 
 
 

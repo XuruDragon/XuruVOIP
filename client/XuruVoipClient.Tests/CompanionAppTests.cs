@@ -208,6 +208,32 @@ public class CompanionAppTests
             var root4 = doc4.RootElement;
             Assert.Equal("Drake", root4.GetProperty("hudTheme").GetString());
             Assert.Equal(!initialVoiceCommands, root4.GetProperty("voiceCommandsEnabled").GetBoolean());
+
+            // 9. Test POST set_volume
+            var statusResponseVol = await client.GetAsync("http://localhost:8891/api/status");
+            Assert.True(statusResponseVol.IsSuccessStatusCode);
+            string statusJsonVol = await statusResponseVol.Content.ReadAsStringAsync();
+            using (var docVol = JsonDocument.Parse(statusJsonVol))
+            {
+                Assert.Equal(100.0, docVol.RootElement.GetProperty("proximityVolume").GetDouble());
+            }
+
+            var volPayload = new { action = "set_volume", channel = "proximity", volume = 75.0 };
+            var volContent = new StringContent(JsonSerializer.Serialize(volPayload), Encoding.UTF8, "application/json");
+            var volRes = await client.PostAsync("http://localhost:8891/api/action", volContent);
+            Assert.True(volRes.IsSuccessStatusCode);
+
+            await Task.Delay(150);
+
+            Assert.Equal(75.0, vm.Config.Config.ProximityVolume);
+
+            var statusResponseVol2 = await client.GetAsync("http://localhost:8891/api/status");
+            Assert.True(statusResponseVol2.IsSuccessStatusCode);
+            string statusJsonVol2 = await statusResponseVol2.Content.ReadAsStringAsync();
+            using (var docVol2 = JsonDocument.Parse(statusJsonVol2))
+            {
+                Assert.Equal(75.0, docVol2.RootElement.GetProperty("proximityVolume").GetDouble());
+            }
         }
         finally
         {

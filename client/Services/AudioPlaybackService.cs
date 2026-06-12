@@ -121,6 +121,10 @@ public class AudioPlaybackService : IDisposable
     public bool RadioMuted { get; set; } = false;
     public bool ProfileMuted { get; set; } = false;
 
+    public double ProximityVolume { get; set; } = 100.0;
+    public double RadioVolume { get; set; } = 100.0;
+    public double ProfileVolume { get; set; } = 100.0;
+
     // Spatial Audio & Modulation State
     public bool EnableSpatialAudio { get; set; } = true;
     private bool _enableHrtfBinaural = false;
@@ -734,10 +738,24 @@ public class AudioPlaybackService : IDisposable
             }
         }
 
+        double channelVolumeFactor = 1.0;
+        if (track.LastAudioType == 0x00)
+        {
+            channelVolumeFactor = ProximityVolume / 100.0;
+        }
+        else if (track.LastAudioType == 0x01 || track.LastAudioType == 0x03)
+        {
+            channelVolumeFactor = RadioVolume / 100.0;
+        }
+        else if (track.LastAudioType == 0x02)
+        {
+            channelVolumeFactor = ProfileVolume / 100.0;
+        }
+
         var byteBuf = new byte[decoded * 4];
         for (int i = 0; i < decoded; i++)
         {
-            float s = floatBuf[i] * (float)_outputGainLinear * track.VolumeLinear;
+            float s = floatBuf[i] * (float)_outputGainLinear * track.VolumeLinear * (float)channelVolumeFactor;
             BitConverter.TryWriteBytes(byteBuf.AsSpan(i * 4), s);
         }
         track.Buffer.AddSamples(byteBuf, 0, byteBuf.Length);

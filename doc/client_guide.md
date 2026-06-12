@@ -27,6 +27,14 @@ When you open the client for the first time, you need to select your audio devic
 3. **Adjust Volume & Boost:**
    * **Microphone Gain (dB):** If your friends say you are too quiet, drag this slider to the right to boost your voice. If you are too loud, drag it to the left.
    * **Output Volume (%):** Adjusts how loud other players sound in your ears.
+   * **Channel Volumes (%):** Adjust individual playback volume levels for each communication channel:
+     * **Proximity Channel Volume:** Controls the volume of localized 3D voice chats.
+     * **Radio Channel Volume:** Controls the volume of radio communications.
+     * **Profile Channel Volume:** Controls the volume of custom profile channels.
+   * **Channel Volumes (%):** Adjust individual playback volume levels for each communication channel:
+     * **Proximity Channel Volume:** Controls the volume of localized 3D voice chats.
+     * **Radio Channel Volume:** Controls the volume of radio communications.
+     * **Profile Channel Volume:** Controls the volume of custom profile channels.
 
 ---
 
@@ -199,7 +207,7 @@ The Companion App allows you to control XuruVOIP from your smartphone, tablet, o
 2. **Enable Tactical Map Mode (Optional):** Check the box **Enable Tactical Co-Pilot Map (MFD)** (disabled by default) to stream location coordinates and enable the radar screen tab on the companion interface.
 3. **Access it:** Open any web browser on your device and type `http://localhost:8891` (if on the same PC) or `http://[Your-PC-IP-Address]:8891` (if on your phone connected to the same Wi-Fi). Alternatively, you can click the **Show QR** button next to the companion port field in Settings to show a connection QR code and copy the exact connection link, letting you easily connect from any phone or tablet on your network.
 4. **Features & Layout:**
-   * **🎛️ Controls Tab:** Toggle mic/audio mutes, helmet modulation, PA broadcasts, select active radio channels, select voice changer profiles, or mock test G-Force/Exertion stress levels.
+   * **🎛️ Controls Tab:** Toggle mic/audio mutes, helmet modulation, PA broadcasts, adjust channel volumes (Proximity, Radio, Profile), select active radio channels, select voice changer profiles, or mock test G-Force/Exertion stress levels.
    * **🗺️ Tactical Map Tab (MFD):**
      * Displays a sci-fi glassmorphic radar screen tracking your local position.
      * Renders other crew members and players inside your same container/zone.
@@ -231,4 +239,6 @@ For players with custom cockpit simulator setups (sim-pits) or external displays
 
 ### The overlay is blocking my clicks in the game.
 * The HUD overlay is designed to be completely click-through, but make sure Star Citizen is running in **Borderless Windowed** mode (not Exclusive Fullscreen) for the best results.
+
+
 

@@ -434,6 +434,33 @@
                                     Foreground="{DynamicResource Accent}"
                                     ValueChanged="SlOutputGain_Changed" Margin="0,0,0,16"/>
 
+                            <!-- Proximity Volume -->
+                            <TextBlock Style="{StaticResource LabelStyle}">
+                                <Run Text="{DynamicResource LblProximityVolume}"/>
+                                <Run x:Name="ProximityVolumeLabel" Text="100%"/>
+                            </TextBlock>
+                            <Slider x:Name="SlProximityVolume" Minimum="0" Maximum="100"
+                                    Foreground="{DynamicResource Accent}"
+                                    ValueChanged="SlProximityVolume_Changed" Margin="0,0,0,16"/>
+
+                            <!-- Radio Volume -->
+                            <TextBlock Style="{StaticResource LabelStyle}">
+                                <Run Text="{DynamicResource LblRadioVolume}"/>
+                                <Run x:Name="RadioVolumeLabel" Text="100%"/>
+                            </TextBlock>
+                            <Slider x:Name="SlRadioVolume" Minimum="0" Maximum="100"
+                                    Foreground="{DynamicResource Accent}"
+                                    ValueChanged="SlRadioVolume_Changed" Margin="0,0,0,16"/>
+
+                            <!-- Profile Volume -->
+                            <TextBlock Style="{StaticResource LabelStyle}">
+                                <Run Text="{DynamicResource LblProfileVolume}"/>
+                                <Run x:Name="ProfileVolumeLabel" Text="100%"/>
+                            </TextBlock>
+                            <Slider x:Name="SlProfileVolume" Minimum="0" Maximum="100"
+                                    Foreground="{DynamicResource Accent}"
+                                    ValueChanged="SlProfileVolume_Changed" Margin="0,0,0,16"/>
+
                             <!-- Audio mode -->
                             <TextBlock Text="{DynamicResource LblTransMode}" Style="{StaticResource LabelStyle}"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12">

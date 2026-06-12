@@ -670,7 +670,7 @@ Par défaut, le serveur HTTP local de l'application compagnon et le mode carte t
 2. Dans l'onglet **Général**, cochez la case **Activer le serveur HTTP compagnon** (port par défaut : `8891`).
 3. Pour activer l'affichage radar, cochez la case imbriquée **Activer la carte de copilote tactique (MFD)**.
 4. Cliquez sur **Enregistrer et fermer** pour appliquer.
-5. Accéder au tableau de bord : Ouvrez `http://localhost:8891` dans un navigateur sur votre PC, tablette ou téléphone. Si le mode carte est activé, un nouvel onglet **🗺️ Carte tactique** sera disponible, affichant un écran radar HUD basé sur Canvas qui suit la position en temps réel de votre personnage, son cap, les contacts de l'équipage dans la même zone et les indicateurs d'activité du haut-parleur. Vous pouvez cliquer sur le bouton **Afficher QR** à côté du champ du port compagnon dans les paramètres pour générer un code QR de connexion et copier le lien de connexion, vous permettant de scanner et de vous connecter facilement depuis vos appareils mobiles sur le même réseau local.
+5. Accéder au tableau de bord : Ouvrez `http://localhost:8891` dans un navigateur sur votre PC, tablette ou téléphone. Si le mode carte est activé, un nouvel onglet **🗺️ Carte tactique** sera disponible, affichant un écran radar HUD basé sur Canvas qui suit la position en temps réel de votre personnage, son cap, les contacts de l'équipage dans la même zone et les indicateurs d'activité du haut-parleur. Vous pouvez cliquer sur le bouton **Afficher QR** à côté du champ du port compagnon dans les paramètres pour générer un code QR de connexion et copier le lien de connexion, vous permettant de scanner et de vous connecter facilement depuis vos appareils mobiles sur le même réseau local. L'onglet Contrôles comprend également une section **Mélangeur Audio** (Audio Mixer) pour régler en temps réel les volumes individuels de la Proximité, de la Radio et du Profil. L'onglet Contrôles comprend également une section **Mélangeur Audio** (Audio Mixer) pour régler en temps réel les volumes individuels de la Proximité, de la Radio et du Profil.
 
 ---
 
@@ -717,4 +717,6 @@ Pour chaque action que vous faites glisser sur une touche, cliquez dessus et con
 ## 👥 Crédits
 
 Développé par **[@XuruDragon](https://github.com/XuruDragon)** en collaboration avec **Antigravity IDE**.
+
+
 

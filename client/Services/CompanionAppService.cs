@@ -298,7 +298,10 @@ public class CompanionAppService : IDisposable
                     hudShowRadar = _viewModel.Config.Config.HudShowRadar,
                     hudShowActiveSpeakers = _viewModel.Config.Config.HudShowActiveSpeakers,
                     hudShowChannel = _viewModel.Config.Config.HudShowChannel,
-                    pttChimeType = _viewModel.Config.Config.PttChimeType
+                    pttChimeType = _viewModel.Config.Config.PttChimeType,
+                    proximityVolume = _viewModel.Config.Config.ProximityVolume,
+                    radioVolume = _viewModel.Config.Config.RadioVolume,
+                    profileVolume = _viewModel.Config.Config.ProfileVolume
                 };
 
                 string json = JsonSerializer.Serialize(status);
@@ -349,6 +352,27 @@ public class CompanionAppService : IDisposable
     {
         switch (action)
         {
+            case "set_volume":
+                if (root.TryGetProperty("channel", out var volChanProp) && root.TryGetProperty("volume", out var volProp))
+                {
+                    string channel = volChanProp.GetString() ?? "";
+                    double vol = volProp.GetDouble();
+                    if (channel == "proximity")
+                    {
+                        _viewModel.Config.Config.ProximityVolume = vol;
+                    }
+                    else if (channel == "radio")
+                    {
+                        _viewModel.Config.Config.RadioVolume = vol;
+                    }
+                    else if (channel == "profile")
+                    {
+                        _viewModel.Config.Config.ProfileVolume = vol;
+                    }
+                    _viewModel.SaveConfig();
+                    _viewModel.ApplySettings();
+                }
+                break;
             case "toggle_proximity_mute":
                 _viewModel.MicProximityMuted = !_viewModel.MicProximityMuted;
                 break;
@@ -901,6 +925,31 @@ public class CompanionAppService : IDisposable
                 </button>
             </div>
 
+            <div class="section-title">Audio Mixer</div>
+            <div class="controls-list" style="margin-bottom: 24px;">
+                <div class="control-row">
+                    <label style="font-size:12px; color:rgba(255,255,255,0.6); display:flex; justify-content:space-between; margin-bottom:4px;">
+                        <span>Proximity Volume:</span>
+                        <span id="val-vol-prox" style="color:var(--primary); font-weight:600;">100%</span>
+                    </label>
+                    <input type="range" id="slide-vol-prox" min="0" max="100" step="5" value="100" style="width:100%; accent-color:var(--primary); cursor:pointer;" oninput="changeVolume('proximity', this.value)" onchange="changeVolume('proximity', this.value)"/>
+                </div>
+                <div class="control-row">
+                    <label style="font-size:12px; color:rgba(255,255,255,0.6); display:flex; justify-content:space-between; margin-bottom:4px;">
+                        <span>Radio Volume:</span>
+                        <span id="val-vol-radio" style="color:var(--primary); font-weight:600;">100%</span>
+                    </label>
+                    <input type="range" id="slide-vol-radio" min="0" max="100" step="5" value="100" style="width:100%; accent-color:var(--primary); cursor:pointer;" oninput="changeVolume('radio', this.value)" onchange="changeVolume('radio', this.value)"/>
+                </div>
+                <div class="control-row">
+                    <label style="font-size:12px; color:rgba(255,255,255,0.6); display:flex; justify-content:space-between; margin-bottom:4px;">
+                        <span>Profile Volume:</span>
+                        <span id="val-vol-profile" style="color:var(--primary); font-weight:600;">100%</span>
+                    </label>
+                    <input type="range" id="slide-vol-profile" min="0" max="100" step="5" value="100" style="width:100%; accent-color:var(--primary); cursor:pointer;" oninput="changeVolume('profile', this.value)" onchange="changeVolume('profile', this.value)"/>
+                </div>
+            </div>
+
             <div class="section-title">Hardware & Systems</div>
             <div class="grid-toggles">
                 <button class="btn" id="btn-helmet" onclick="postAction('toggle_helmet')">
@@ -1063,6 +1112,9 @@ public class CompanionAppService : IDisposable
     <script>
         let isDraggingGForce = false;
         let isDraggingExertion = false;
+        let isDraggingVolProx = false;
+        let isDraggingVolRadio = false;
+        let isDraggingVolProfile = false;
 
         // Tactical Map state
         let currentRange = 100;
@@ -1281,6 +1333,18 @@ public class CompanionAppService : IDisposable
                     document.getElementById('slide-exertion').value = data.exertion;
                     document.getElementById('val-exertion').textContent = data.exertion.toFixed(2);
                 }
+                if (!isDraggingVolProx) {
+                    document.getElementById('slide-vol-prox').value = data.proximityVolume;
+                    document.getElementById('val-vol-prox').textContent = data.proximityVolume + '%';
+                }
+                if (!isDraggingVolRadio) {
+                    document.getElementById('slide-vol-radio').value = data.radioVolume;
+                    document.getElementById('val-vol-radio').textContent = data.radioVolume + '%';
+                }
+                if (!isDraggingVolProfile) {
+                    document.getElementById('slide-vol-profile').value = data.profileVolume;
+                    document.getElementById('val-vol-profile').textContent = data.profileVolume + '%';
+                }
 
                 // Update Active Speakers
                 const list = document.getElementById('list-speakers');
@@ -1354,6 +1418,11 @@ public class CompanionAppService : IDisposable
             document.getElementById('val-gforce').textContent = (gf * 9.0).toFixed(1) + 'G';
             document.getElementById('val-exertion').textContent = ex.toFixed(2);
             postAction('set_exertion', { gforce: gf, exertion: ex });
+        }
+
+        function changeVolume(channel, val) {
+            document.getElementById('val-vol-' + channel).textContent = val + '%';
+            postAction('set_volume', { channel: channel, volume: parseFloat(val) });
         }
 
         // Radar Canvas drawing loop
@@ -1546,6 +1615,21 @@ public class CompanionAppService : IDisposable
         document.getElementById('slide-exertion').addEventListener('mouseup', () => { isDraggingExertion = false; updateMockExertion(); });
         document.getElementById('slide-exertion').addEventListener('touchstart', () => isDraggingExertion = true);
         document.getElementById('slide-exertion').addEventListener('touchend', () => { isDraggingExertion = false; updateMockExertion(); });
+
+        document.getElementById('slide-vol-prox').addEventListener('mousedown', () => isDraggingVolProx = true);
+        document.getElementById('slide-vol-prox').addEventListener('mouseup', () => isDraggingVolProx = false);
+        document.getElementById('slide-vol-prox').addEventListener('touchstart', () => isDraggingVolProx = true);
+        document.getElementById('slide-vol-prox').addEventListener('touchend', () => isDraggingVolProx = false);
+
+        document.getElementById('slide-vol-radio').addEventListener('mousedown', () => isDraggingVolRadio = true);
+        document.getElementById('slide-vol-radio').addEventListener('mouseup', () => isDraggingVolRadio = false);
+        document.getElementById('slide-vol-radio').addEventListener('touchstart', () => isDraggingVolRadio = true);
+        document.getElementById('slide-vol-radio').addEventListener('touchend', () => isDraggingVolRadio = false);
+
+        document.getElementById('slide-vol-profile').addEventListener('mousedown', () => isDraggingVolProfile = true);
+        document.getElementById('slide-vol-profile').addEventListener('mouseup', () => isDraggingVolProfile = false);
+        document.getElementById('slide-vol-profile').addEventListener('touchstart', () => isDraggingVolProfile = true);
+        document.getElementById('slide-vol-profile').addEventListener('touchend', () => isDraggingVolProfile = false);
 
         // Poll every 500ms
         setInterval(fetchStatus, 500);

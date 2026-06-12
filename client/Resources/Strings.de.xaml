@@ -88,6 +88,10 @@
     <sys:String x:Key="LblInputGain">Eingangsverstärkung: </sys:String>
     <sys:String x:Key="LblOutputDevice">Ausgangsgerät</sys:String>
     <sys:String x:Key="LblOutputVolume">Ausgangslautstärke: </sys:String>
+    <sys:String x:Key="LblProfileVolume">Profilkanal-Lautstärke: </sys:String>
+    <sys:String x:Key="LblRadioVolume">Funkkanal-Lautstärke: </sys:String>
+    <sys:String x:Key="LblProximityVolume">Näherungskanal-Lautstärke: </sys:String>
+
     <sys:String x:Key="LblTransMode">Übertragungsmodus (Nähe)</sys:String>
     <sys:String x:Key="RbPtt">PTT (Push-To-Talk / Taste drücken)</sys:String>
     <sys:String x:Key="RbVad">VAD (Sprachaktivierung)</sys:String>
@@ -271,6 +275,7 @@
     <sys:String x:Key="LblPacketLoss">Paketverlust</sys:String>
     <sys:String x:Key="LblHudTheme">HUD- &amp; App-Design</sys:String>
 </ResourceDictionary>
+
 
 
 

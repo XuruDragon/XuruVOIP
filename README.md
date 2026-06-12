@@ -710,7 +710,7 @@ By default, the Companion App local HTTP server and the Tactical Map mode are di
 2. In the **General** tab, check the box **Enable Companion HTTP Server** (default port: `8891`).
 3. To enable the radar display, check the nested **Enable Tactical Co-Pilot Map (MFD)** checkbox.
 4. Click **Save & Close** to apply.
-5. Access the dashboard: Open `http://localhost:8891` in a browser on your PC, tablet, or phone. If the Map mode is enabled, a new **🗺️ Tactical Map** tab will be available, displaying a canvas-based HUD radar screen tracking your character's real-time position, heading, same-zone crew contacts, and speaker activity indicators. You can click the **Show QR** button next to the companion port field in Settings to generate a connection QR code and copy the connection link, allowing you to easily scan and connect from your mobile devices on the same local network.
+5. Access the dashboard: Open `http://localhost:8891` in a browser on your PC, tablet, or phone. If the Map mode is enabled, a new **🗺️ Tactical Map** tab will be available, displaying a canvas-based HUD radar screen tracking your character's real-time position, heading, same-zone crew contacts, and speaker activity indicators. You can click the **Show QR** button next to the companion port field in Settings to generate a connection QR code and copy the connection link, allowing you to easily scan and connect from your mobile devices on the same local network. The Controls tab also features an **Audio Mixer** section to adjust individual Proximity, Radio, and Profile volume levels in real-time. The Controls tab also features an **Audio Mixer** section to adjust individual Proximity, Radio, and Profile volume levels in real-time.
 
 ---
 
@@ -757,5 +757,7 @@ For each action you drag onto a key, click on it and configure the settings in t
 ## 👥 Credits
 
 Developed by **[@XuruDragon](https://github.com/XuruDragon)** in collaboration with **Antigravity IDE**.
+
+
 
 

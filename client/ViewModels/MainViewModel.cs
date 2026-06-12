@@ -1336,6 +1336,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _playback.EnableShipPa = cfg.EnableShipPa;
         _playback.EnableVisorSpectrogram = cfg.EnableVisorSpectrogram;
         _playback.EnableRadioDelay = cfg.EnableRadioDelay;
+        _playback.ProximityVolume = cfg.ProximityVolume;
+        _playback.RadioVolume = cfg.RadioVolume;
+        _playback.ProfileVolume = cfg.ProfileVolume;
         _playback.Start(cfg.OutputDeviceIndex, cfg.OutputGainPercent);
         
         // Synchronize mute states
@@ -1629,6 +1632,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _playback.EnableShipPa = Config.Config.EnableShipPa;
         _playback.EnableVisorSpectrogram = Config.Config.EnableVisorSpectrogram;
         _playback.EnableRadioDelay = Config.Config.EnableRadioDelay;
+        _playback.ProximityVolume = Config.Config.ProximityVolume;
+        _playback.RadioVolume = Config.Config.RadioVolume;
+        _playback.ProfileVolume = Config.Config.ProfileVolume;
         _playback.EnableIntercomDegradation = Config.Config.EnableIntercomDegradation;
         _playback.IntercomShieldHitsEnabled = Config.Config.IntercomShieldHitsEnabled;
         _playback.IntercomCriticalPowerEnabled = Config.Config.IntercomCriticalPowerEnabled;

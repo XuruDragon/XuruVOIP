@@ -88,6 +88,10 @@
     <sys:String x:Key="LblInputGain">输入增益: </sys:String>
     <sys:String x:Key="LblOutputDevice">输出设备</sys:String>
     <sys:String x:Key="LblOutputVolume">输出音量: </sys:String>
+    <sys:String x:Key="LblProfileVolume">专属通道音量: </sys:String>
+    <sys:String x:Key="LblRadioVolume">电台通道音量: </sys:String>
+    <sys:String x:Key="LblProximityVolume">临近通道音量: </sys:String>
+
     <sys:String x:Key="LblTransMode">近空语音传输模式</sys:String>
     <sys:String x:Key="RbPtt">PTT (按键说话)</sys:String>
     <sys:String x:Key="RbVad">VAD (声控触发)</sys:String>
@@ -271,6 +275,7 @@
     <sys:String x:Key="LblPacketLoss">丢包率</sys:String>
     <sys:String x:Key="LblHudTheme">HUD 与应用主题</sys:String>
 </ResourceDictionary>
+
 
 
 
