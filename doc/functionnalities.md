@@ -55,7 +55,7 @@ Use the summary table below to navigate between the various features implemented
 
 ---
 
-## 🔊 1. Real-Time 3D Spatial Audio
+## 1. Real-Time 3D Spatial Audio
 
 ### Description
 Calculates the spatial relation between players and dynamically applies stereo panning and distance-based volume attenuation. This makes other players sound like they are speaking from their actual in-game locations relative to you.
@@ -75,7 +75,7 @@ It eliminates standard flat VoIP chat limitations. Instead of guessing who is ta
 
 ---
 
-## 🏢 2. Location-Aware Acoustics & Ship/Bunker Occlusion
+## 2. Location-Aware Acoustics & Ship/Bunker Occlusion
 
 ### Description
 Modulates sound waves as they pass through ship hulls, bulkheads, or cave passages. It dynamically dampens and adds environmental reverb depending on where players are standing.
@@ -92,7 +92,7 @@ It provides realistic sound boundaries. You won't hear crew members on the lower
 
 ---
 
-## 💨 3. Helmet & EVA Atmospheric Simulation
+## 3. Helmet & EVA Atmospheric Simulation
 
 ### Description
 Replicates atmospheric sound constraints. Sound cannot travel through the vacuum of space, and wearing a pressurized space suit helmet alters the sound of your own breathing and incoming audio.
@@ -110,7 +110,7 @@ It enforces space survival mechanics. Forgetting to switch to radio before stepp
 
 ---
 
-## 👽 4. Sci-Fi Voice Changer & Suit Modulators
+## 4. Sci-Fi Voice Changer & Suit Modulators
 
 ### Description
 Applies real-time vocal modulations to voice feeds, allowing players to sound like robots, cyborgs, or alien species, or define their own custom parameters.
@@ -138,7 +138,7 @@ Perfect for roleplay organizations, hostile alien scenarios, or simply adding a 
 
 ---
 
-## 📻 5. Immersive Radio Degradation & Chimes
+## 5. Immersive Radio Degradation & Chimes
 
 ### Description
 Simulates analog radio transmissions with bandpass filters, static noise, distance delay, and custom/mechanical chimes.
@@ -160,7 +160,7 @@ Brings military-grade communication realism. The audio cues (chimes and squelch)
 
 ---
 
-## 💬 6. Automatic Ship Intercom System
+## 6. Automatic Ship Intercom System
 
 ### Description
 Automatically groups ship crews into private, localized intercom channels that reflect the ship's physical status (e.g., taking damage or losing power).
@@ -183,7 +183,7 @@ Keeps bridge crew communication organized without manual radio switching. During
 
 ---
 
-## 📡 7. Vulkan-Compatible HUD Overlay & 2D Tactical Radar
+## 7. Vulkan-Compatible HUD Overlay & 2D Tactical Radar
 
 ### Description
 An in-game HUD overlay displaying active channels, speaker states, real-time speech-to-text subtitles, and a 2D tactical radar with vertical elevation metrics.
@@ -204,7 +204,7 @@ Allows players to keep track of communications visually without minimizing the g
 
 ---
 
-## 🎙️ 8. Hands-Free PTT Voice Commands
+## 8. Hands-Free PTT Voice Commands
 
 ### Description
 Allows players to control client and ship states by speaking commands directly into an offline voice recognizer without other players hearing them.
@@ -227,7 +227,7 @@ Provides hands-free utility. You can quickly switch radio frequencies, toggle yo
 
 ---
 
-## 📱 9. Companion App & REST API
+## 9. Companion App & REST API
 
 ### Description
 Hosts a local web server displaying a glassmorphic dashboard to monitor status or trigger client actions remotely.
@@ -247,7 +247,7 @@ Enables secondary screens (tablets or smartphones) to serve as physical ship MFD
 
 ---
 
-## 🎛️ 10. Stream Deck Plugin
+## 10. Stream Deck Plugin
 
 ### Description
 Integrates physical Stream Deck buttons to display status, cycle radio frequencies, trigger voice command macros, broadcast on ship PA, toggle beacon relays, cycle intercom simulation states, and display live GPS telemetry.
@@ -280,7 +280,7 @@ Allows hands-on physical access to communication controls and essential ship tel
 
 ---
 
-## 🔌 11. Discord Voice Bridge
+## 11. Discord Voice Bridge
 
 ### Description
 Connects community members on Discord directly with in-game tactical channels, supporting active frequency mirroring.
@@ -300,7 +300,7 @@ Allows coordinators, command staffs, or community members to participate in oper
 
 ---
 
-## 🤢 12. G-Force & Exertion Voice Distortion
+## 12. G-Force & Exertion Voice Distortion
 
 ### Description
 Modulates outgoing voice and overlays breathing audio based on in-game physical stress.
@@ -317,7 +317,7 @@ Brings physical strain to life. Combat maneuvers or sprint runs will make your c
 
 ---
 
-## 📡 13. Tactical Radio Relay & Multi-Hop Repeater Beacons
+## 13. Tactical Radio Relay & Multi-Hop Repeater Beacons
 
 ### Description
 Enables long-range communications over planetary scales by routing voice traffic through players acting as repeater beacons.
@@ -335,7 +335,7 @@ Allows organizing communication chains across large operational zones. A player 
 
 ---
 
-## 📢 14. Ship Public Address (PA) Broadcast System
+## 14. Ship Public Address (PA) Broadcast System
 
 ### Description
 Enables captains or pilots to make ship-wide announcements that bypass local proximity and radio mutes.
@@ -353,7 +353,7 @@ Allows captains to issue orders (e.g. "Prepare for jump," "Abandon ship") that a
 
 ---
 
-## 🔌 15. External Hardware Telemetry (Sim-Pit UDP Sync)
+## 15. External Hardware Telemetry (Sim-Pit UDP Sync)
 
 ### Description
 Broadcasts client VoIP and helmet states in JSON over UDP to integrate custom sim-pit hardware.
@@ -369,7 +369,7 @@ Enables sim-pit builders to connect physical LEDs, warning lights, or analog met
 
 ---
 
-## 🛡️ 16. Security, Log Rotation & Admin Canvas Radar
+## 16. Security, Log Rotation & Admin Canvas Radar
 
 ### Description
 Provides server administrators with tools for monitoring, log rotation, and real-time visual tracking of players.
@@ -387,7 +387,7 @@ Essential for large gaming events or public servers, allowing admins to moderate
 
 ---
 
-## 🪐 17. Planetary Atmosphere Density Simulation
+## 17. Planetary Atmosphere Density Simulation
 
 ### Description
 Simulates real-time voice range scaling and frequency dampening depending on the local atmospheric density of the moon or planet.
@@ -410,7 +410,7 @@ Reinforces realism during ground operations. Squad members on airless moons will
 
 ---
 
-## 🎙️ 18. Post-Op Voice Recorder & AAR Portal
+## 18. Post-Op Voice Recorder & AAR Portal
 
 ### Description
 An administrative voice recording suite that writes direct Opus frames to browser-playable Ogg container files, integrated with a timeline view on the admin dashboard.
@@ -429,7 +429,7 @@ An administrative voice recording suite that writes direct Opus frames to browse
 
 ---
 
-## 📞 19. Ship-to-Ship Hailing & Calling System
+## 19. Ship-to-Ship Hailing & Calling System
 
 ### Description
 Enables cockpit-to-cockpit private calling between ships with a maximum communication range limit of 5,000 meters.
@@ -448,7 +448,7 @@ Enables cockpit-to-cockpit private calling between ships with a maximum communic
 
 ---
 
-## 🔤 20. Visor HUD Real-Time Translation Subtitles
+## 20. Visor HUD Real-Time Translation Subtitles
 
 ### Description
 Translates incoming foreign-language voice streams in real-time and displays them on your Visor HUD overlay.
@@ -467,7 +467,7 @@ Translates incoming foreign-language voice streams in real-time and displays the
 
 ---
 
-## 🎧 21. Binaural HRTF Spatial Audio
+## 21. Binaural HRTF Spatial Audio
 
 ### Description
 Uses Head-Related Transfer Function (HRTF) algorithms to simulate the physical properties of human hearing. Instead of simple stereo panning, it modifies frequencies and delays to simulate how sound waves bounce off the listener's head and ears.
@@ -484,7 +484,7 @@ Uses Head-Related Transfer Function (HRTF) algorithms to simulate the physical p
 
 ---
 
-## 📊 22. Visor HUD 3D Spectrogram
+## 22. Visor HUD 3D Spectrogram
 
 ### Description
 Renders a real-time, 3D Radix-2 64-point FFT spectral visualizer overlay directly on the in-game HUD next to each active speaker.
@@ -501,7 +501,7 @@ Renders a real-time, 3D Radix-2 64-point FFT spectral visualizer overlay directl
 
 ---
 
-## 🎙️ 23. Voice-Activated Ship Controls
+## 23. Voice-Activated Ship Controls
 
 ### Description
 Simulates keyboard presses in Star Citizen when the player speaks commands like "open doors" or "power up shields".
@@ -519,7 +519,7 @@ Simulates keyboard presses in Star Citizen when the player speaks commands like 
 
 ---
 
-## 🛰️ 24. Server-Side AAR 3D Playback
+## 24. Server-Side AAR 3D Playback
 
 ### Description
 Integrates real-time player coordinates logging and spatial 3D visualization within the After Action Review (AAR) web admin portal.
@@ -537,7 +537,7 @@ Integrates real-time player coordinates logging and spatial 3D visualization wit
 
 ---
 
-## 💬 25. In-App Speech Caption Logs Viewer
+## 25. In-App Speech Caption Logs Viewer
 
 ### Description
 Exposes a scrolling history of speech transcription captions (such as incoming HUD subtitles) and user-issued voice commands inside the desktop client UI itself, making it easy to track past comms.
@@ -554,7 +554,7 @@ Exposes a scrolling history of speech transcription captions (such as incoming H
 
 ---
 
-## 🎙️ 26. Whisper Voice Command Calibration Wizard
+## 26. Whisper Voice Command Calibration Wizard
 
 ### Description
 Provides a safe, dedicated testing panel in the client configuration window to speak voice commands and verify that they are correctly recognized by the local Whisper engine, showing confidence similarity scores and matching actions without executing actual keystrokes.
@@ -574,7 +574,7 @@ Provides a safe, dedicated testing panel in the client configuration window to s
 
 ---
 
-## 🤫 27. Whisper Mode (Stealth Comms) with 10m Proximity Limit
+## 27. Whisper Mode (Stealth Comms) with 10m Proximity Limit
 
 ### Description
 Allows players to engage in tactical stealth communication (whispering) that restricts voice transmission to a short **10-meter** radius and optimizes mic captures for quiet spoken voices.
@@ -590,7 +590,7 @@ Allows players to engage in tactical stealth communication (whispering) that res
 
 ---
 
-## 📸 28. Voice-Triggered In-Game Screenshot Capturer
+## 28. Voice-Triggered In-Game Screenshot Capturer
 
 ### Description
 Allows players to take local screenshots of their active Star Citizen game window hands-free using an offline voice command.
@@ -607,7 +607,7 @@ Allows players to take local screenshots of their active Star Citizen game windo
 
 ---
 
-## 🎙️ 29. Visor HUD Microphone Clipping Indicator
+## 29. Visor HUD Microphone Clipping Indicator
 
 ### Description
 Monitors microphone capture amplitude in real-time to alert the player via a flashing HUD overlay if their voice is clipping or too loud.
@@ -622,7 +622,7 @@ Monitors microphone capture amplitude in real-time to alert the player via a fla
 
 ---
 
-## 📻 30. Custom Radio Squelch & Tone Generator
+## 30. Custom Radio Squelch & Tone Generator
 
 ### Description
 Allows players to customize the tone frequency and duration of PTT chimes and mechanical squelch sounds, restoring individual profile chimes.
@@ -644,7 +644,7 @@ Allows players to customize the tone frequency and duration of PTT chimes and me
 
 ---
 
-## 🎙️ 31. Local Voice Loopback Diagnostic Mode
+## 31. Local Voice Loopback Diagnostic Mode
 
 ### Description
 Allows players to hear their own modulated microphone voice with a realistic transmission delay for testing and configuration.
@@ -659,7 +659,7 @@ Allows players to hear their own modulated microphone voice with a realistic tra
 
 ---
 
-## 📱 32. Companion App OLED High-Contrast Theme
+## 32. Companion App OLED High-Contrast Theme
 
 ### Description
 Provides an absolute flat black theme option in the Companion App to maximize legibility on secondary monitors and reduce battery drain on OLED smartphones.
@@ -674,7 +674,7 @@ Provides an absolute flat black theme option in the Companion App to maximize le
 
 ---
 
-## 🔊 33. Noise Gate DSP
+## 33. Noise Gate DSP
 
 ### Description
 Filters out background noise below a configurable volume threshold by suppressing mic audio.
@@ -693,7 +693,7 @@ Eliminates static hiss, breath sounds, and keyboard clicks from being transmitte
 
 ---
 
-## 🎙️ 34. Push-to-Talk (PTT) Latch Mode
+## 34. Push-to-Talk (PTT) Latch Mode
 
 ### Description
 Allows toggle-style voice transmission rather than holding down a PTT key.
@@ -712,7 +712,7 @@ Provides a hands-free PTT option for long transmissions without needing voice ac
 
 ---
 
-## 🗣️ 35. Text-To-Speech (TTS) Accessibility Relay
+## 35. Text-To-Speech (TTS) Accessibility Relay
 
 ### Description
 Plays incoming text chat exchanges, subtitles, and system warnings locally to the player using Windows Speech Synthesis.
@@ -731,7 +731,7 @@ Improves accessibility for visually impaired players or during high-stress situa
 
 ---
 
-## 🤖 36. Voice Macro Sequence Executor
+## 36. Voice Macro Sequence Executor
 
 ### Description
 Runs predefined, multi-key sequences in Star Citizen using voice commands (e.g., "Prepare for Landing").
@@ -754,7 +754,7 @@ Consolidates multiple cockpit cockpit controls into a single spoken phrase, dram
 
 ---
 
-## 📞 37. Manufacturer-Specific Hailing Ringtone Profiles
+## 37. Manufacturer-Specific Hailing Ringtone Profiles
 
 ### Description
 Synthesizes distinct corporate hailing chimes representing major ship manufacturers (Aegis, Anvil, Drake, Origin, RSI).
@@ -777,7 +777,7 @@ Enhances aesthetic immersion. A Drake pilot hears a clunky, low-fi buzzer, while
 
 ---
 
-## 🎙️ 38. Interactive Audio Calibration Wizard
+## 38. Interactive Audio Calibration Wizard
 
 ### Description
 Allows players to test and calibrate their microphone levels and voice modulations before joining group channels.
@@ -796,7 +796,7 @@ Helps players adjust microphone gains, noise gates, and voice effects in a sandb
 
 ---
 
-## 📊 39. Companion App RSSI Canvas Graph
+## 39. Companion App RSSI Canvas Graph
 
 ### Description
 Renders real-time network diagnostic metrics (RSSI, latency, jitter, packet loss) in a styled HTML5 Canvas graph on the Companion App dashboard.
@@ -816,7 +816,7 @@ Allows pilots or co-pilots to monitor the quality of their VoIP connection and n
 
 ---
 
-## 🎙️ 40. Voice Wake-Word Engine
+## 40. Voice Wake-Word Engine
 
 ### Description
 Allows hands-free activation of offline voice commands using Whisper transcription on local voice segments.

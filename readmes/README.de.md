@@ -200,33 +200,33 @@ graph TB
 
 ## 💡 Übersicht über die Kernfunktionen
 
-### 1. 🔊 3D-Raumaudio in Echtzeit
+### 1. 3D-Raumaudio in Echtzeit
 * **Dynamisches Stereo-Panning:** PROJEKTIERT die Koordinaten der entfernten Lautsprecher auf die Vorwärts- und Rechtsrichtungsvektoren des Zuhörers, um mithilfe einer Konstantleistungsformel das exakte Links-/Rechts-Panning zu berechnen.
 * **Auflösung von Mehrdeutigkeiten zwischen Vorder- und Rückseite:** Reduziert die Audiolautstärke um 25 %, wenn ein Lautsprecher hinter dem Zuhörer steht, und beseitigt so die standardmäßigen 2D-Audio-Schwenkbeschränkungen.
 * **Distance Roll-Off:** Blendet Annäherungsstimmen basierend auf der Entfernung linear aus und sorgt so für natürliche Lautstärkepegel (verringert sich bei 50 Metern vollständig auf Null bzw. bei Flüstern auf 5 Meter).
 
-### 2. 🗺️ Standortbezogene Akustik und Schiffs-/Bunker-Okklusion
+### 2. Standortbezogene Akustik und Schiffs-/Bunker-Okklusion
 * **Deck- und Wandverdeckung:** Erkennt interne Grenzen innerhalb von Räumen. Wenn sich Spieler auf verschiedenen Decks (z. B. Carrack, Hercules) oder Räumen (z. B. Bunkern) befinden, werden Tiefpassfilterung (Grenzfrequenzen von 300 Hz bis 900 Hz) und Lautstärkedämpfung dynamisch angewendet.
 * **Environmental Reverb:** Liest die hierarchische Zone des Players und wendet automatisch benutzerdefinierte Wet-Mix-, Delay- und Feedback-Reverb-Parameter für **Höhlen**, **Bunker** und **Hangars** an.
 
-### 3. 💨 Helm- und EVA-Atmosphärensimulation
+### 3. Helm- und EVA-Atmosphärensimulation
 * **EVA-Stummschaltung:** Schaltet die Annäherungs-Sprachkommunikation im Weltraum oder in Vakuumzonen (EVA) automatisch stumm und zwingt Spieler, Funkkanäle zur Kommunikation zu verwenden.
 * **Visier-Atemschutzmaskenauflage:** Simuliert den Luftdruck, wenn das Visier heruntergeklappt ist. Synthetisiert ein niederfrequentes Atemrauschen und ein Dual-Frequenz-Brummen (50 Hz + 100 Hz) des Anzugslüftungsventilators auf die aufgenommene Mikrofoneinspeisung.
 * **Automatische Visiersynchronisierung:** Liest Anhangsprotokolle in „Game.log“, um automatisch zu erkennen, wann ein Helm angebracht/abgenommen wird, und aktualisiert den Visierstatus in Echtzeit. Eine **automatische Erkennung** in den allgemeinen Einstellungen ermittelt automatisch Ihren Star Citizen-Installations- und Protokollordner.
 
-### 4. 🎙️ Sci-Fi-Stimmenverzerrer und Anzugmodulatoren
+### 4. Sci-Fi-Stimmenverzerrer und Anzugmodulatoren
 * **Echtzeit-DSP-Filter:** Tonhöhenverschiebung im Zeitbereich, Flanger, Ringmodulation, Soft-Tanh-Sättigung und 8-Bit-Bitcrushing.
 * **Atmosphärische Voreinstellungen:** Laden Sie sofort voreingestellte Sprachprofile, einschließlich **Alien**, **Cyborg**, **Robotic** oder **Custom Pitch Shift** (0,5x bis 2,0x).
 * **Benutzerdefinierte Modulator-Schieberegler:** Passen Sie Tonhöhe, Ringmodulationsfrequenz/-mischung, Flanger-Tiefe/-Rate/-Feedback und Bitcrush-Einstellungen über Schieberegler an.
 
-### 5. 📻 Immersive Radiodegradation & Glockenspiele
+### 5. Immersive Radiodegradation & Glockenspiele
 * **Bandpassfilterung:** Modelliert Funkfilter mit niedrigen/hohen Grenzwerten bei der Nutzung von Funkkanälen oder bei heruntergeklappten Anzugvisieren.
 * **Verschlechterung des Funksignals:** Schmale Grenzbänder und Mischungen mit bandpassgefiltertem statischem Rauschen, wenn sich die Grenze des Funksenders nähert.
 * **Akustische Funkglockenspiele:** Spielt mechanische Key-Down- und Key-Up-Glockenspiele beim Senden auf Funkkanälen. Unterstützt vier verschiedene mathematische Profile, die in den Einstellungen oder der Companion App ausgewählt werden können: Militär (Sinusschwankungen), Industrie (mechanisches Klacken), Alien (ringmodulierte Frequenzschwankungen) und Vintage (analoge Relais-Klicks).
 * **Entfernungsabhängige Funkverzögerung:** Simuliert die Signallaufzeit basierend auf der Lichtgeschwindigkeit ($\approx 3,3\text{ ms}$ pro Kilometer, bis zu 3000 ms max.) für eine realistische Verzögerung.
 * **Benutzerdefinierte PTT-Chimes:** Lädt und resampelt eigene WAV/MP3-Dateien (`radio_key_down` und `radio_key_up`) aus dem Ordner `Resources/`, um sie als benutzerdefinierte Chimes zu verwenden.
 
-### 6. 💬 Automatisches Schiffs-Gegensprechsystem
+### 6. Automatisches Schiffs-Gegensprechsystem
 * **Fahrzeug-Intercom-Kanäle:** Durch das Einsteigen in ein Fahrzeug abonnieren Spieler automatisch einen dynamischen „Intercom_<ContainerID>“-Funkkanal.
 * **Pilot Priority Ducking:** Wenn ein Spieler in einem Cockpit oder Fahrersitz über die Gegensprechanlage sendet, wird der Annäherungston aller anderen Spieler um 85 % geduckt, um die Klarheit der Flugbefehle zu gewährleisten.
 * **Dynamische Intercom-Verschlechterung:** Intercom-Kanäle verschlechtern sich automatisch basierend auf dem Schiffsstatus:
@@ -236,7 +236,7 @@ graph TB
   * *Alle Untereffekte können in den allgemeinen Einstellungen einzeln ein- oder ausgeschaltet werden und sind standardmäßig deaktiviert.*
 * **Aufräum-Abklingzeit:** Zählt 5 Minuten herunter, nachdem der letzte Spieler das Schiff verlassen hat, bevor der Intercom-Kanal gelöscht wird, um die Serverleistung zu maximieren.
 
-### 7. 📡 Vulkan-kompatibles HUD-Overlay und taktisches 2D-Radar
+### 7. Vulkan-kompatibles HUD-Overlay und taktisches 2D-Radar
 * **Win32 Click-Through-Overlay:** Ein randloses HUD-Overlay, das VoIP-Verbindungen, Frequenzen und Sprechzustände anzeigt. Vulkan- und DirectX-kompatibel (läuft im randlosen Fenstermodus).
 * **Interaktiver HUD-Customizer:** Ermöglicht die Echtzeit-Anpassung von Thema (Aegis, Anvil, Drake, RSI, Origin), Positionierung (Ecken/Mitte) und Sichtbarkeit der Komponenten (Miniradar, Sprecherliste, Verbindungskopf) über die Einstellungen oder die Companion App.
 * **Gegensprech-Statusanzeige:** Zeigt Warnmeldungen wie `⚡ INTERCOM: DEGRADED` (mit Details wie `[Power Loss]`, `[Quantum]` oder `[Static Pop]`) auf dem HUD-Overlay an, wenn die Intercom-Verschlechterung aktiv ist.
@@ -302,136 +302,136 @@ graph TB
     * **Visier wischen:** `visier wischen`, `visier reinigen`
     * **Ziel rufen:** `ziel rufen`, `schiff rufen`
 
-### 8. 📱 Begleit-App und REST-API
+### 8. Begleit-App und REST-API
 * **Lokaler HTTP-Webserver:** Hostet ein lokales Dashboard auf einem konfigurierbaren Port (Standard: „8891“, standardmäßig deaktiviert).
 * **Glassmorphic Controller:** Stellt eine Verbindung zu Telefonen oder sekundären Bildschirmen her, um Stummschaltung, Kanalwechsel, Helme oder Sprachwechsler umzuschalten.
 * **REST API:** Macht die Endpunkte „GET /api/status“ und „POST /api/action“ für externe Integrationen verfügbar (einschließlich Intercom-Status und Simulationsbefehlen).
 
-### 9. 🎛️ Stream Deck Plugin
+### 9. Stream Deck Plugin
 * **Stream Deck Action Pack:** Stellt 26 Aktionen zur Steuerung von Mikrofon-Stummschaltungen, Audio-Stummschaltungen, Helmvisieren und Radiofrequenzzyklen bereit.
 * **Dynamische Schlüsselsymbole:** Kontinuierliche WebSockets-Update-Schaltflächengrafiken (aktives Cyan vs. gedämpftes Gelb), um den aktuellen Client-Status widerzuspiegeln.
 * **Live-Frequenztitel:** Zeigt die Namen aktiver Radiosender direkt auf den physischen Stream-Deck-Schaltflächen an.
 
-### 10. 🔌 Discord Voice Bridge
+### 10. Discord Voice Bridge
 * **Bidirektionale Audioweiterleitung:** Leitet die Kommunikation zwischen einem Go-Server-Funkkanal und einem Discord-Sprachkanal weiter.
 * **Spitznamenzuordnung:** Erfasst Discord-Sprache und ordnet SSRC-IDs Server-Spitznamen zu.
 * **Dynamische Frequenzverfolgung:** Verschiebt die Discord-Bridge-Verbindung automatisch, um dem aktiven Kanal des konfigurierten Anführers oder Command/Leader-Profils zu folgen.
 
-### 11. 🛡️ Sicherheit, Protokollrotation und Admin-Canvas-Radar
+### 11. Sicherheit, Protokollrotation und Admin-Canvas-Radar
 * **Tägliche Protokollrotation:** Startprotokollarchivierer behält nur die 5 neuesten Protokolle bei.
 * **Admin-Dashboard:** Echtzeit-Web-Admin-Panel mit Sperrsicherheit, Ratenbegrenzung und einer interaktiven 2D-HTML5-Canvas-Live-Radarkarte, die es Administratoren ermöglicht, zu zoomen, zu schwenken und historische Spielerpfade zu verfolgen.
 
-### 12. 🤢 Stimmverzerrung durch G-Kraft und körperliche Anstrengung
+### 12. Stimmverzerrung durch G-Kraft und körperliche Anstrengung
 * **Tremolo & Pitch Shifting:** Unter hohen G-Kräften wird das ausgehende Mikrofon-Audio dynamisch mit einem Tremolo-LFO moduliert (4–10 Hz, bis zu 40 % Tiefe) und nach unten gestimmt (Faktor: 1,0 bis 0,85), um körperliche Belastung, Blackout oder Redout-Zustände zu simulieren.
 * **Overlay für schweres Atmen:** Überlagert automatisch zufällige Keuch-/Atemgeräusche und skaliert die Geschwindigkeit des Atemzyklus basierend auf der Ausdauer des Spielers, die in Echtzeit aus „Game.log“ analysiert wird.
 * **Manuelle / API-Steuerelemente:** Umschaltbar über Client-Einstellungen und Web-UI-Schieberegler der Companion App für Rollenspiele oder Probetests.
 
-### 13. 📡 Taktische Funkrelais- und Multi-Hop-Repeater-Beacons
+### 13. Taktische Funkrelais- und Multi-Hop-Repeater-Beacons
 * **Multi-Hop-Signalrouting:** Spieler können den „Beacon-Modus“ umschalten, um als Funk-Repeater-Beacon zu fungieren. Befinden sich zwei Spieler außerhalb der direkten Funkreichweite (über 1500 m), führt der Empfänger-Client Dijkstras Kürzeste-Weg-Algorithmus über alle aktiven Repeater in der Zone aus.
 * **Worst-Hop-Qualitätsverschlechterung:** Wenn ein Multi-Hop-Pfad unterhalb der 8000-m-Single-Hop-Grenze vorhanden ist, leitet das System die Kommunikation weiter und wendet den Verschlechterungsfaktor des Worst-Hop (Signalqualität) anstelle der gesamten geradlinigen Entfernung an, wodurch planetarische/orbitale Funknetzwerke mit großer Reichweite ermöglicht werden.
 * **Dynamischer WebSocket-Status:** Aktive Repeater-Status werden in Echtzeit über den WebSocket-Steuerkanal des Servers synchronisiert.
 
-### 14. 📢 Öffentliches Rundfunksystem (PA) des Schiffes
+### 14. Öffentliches Rundfunksystem (PA) des Schiffes
 * **Schiffsweite Audioübertragung:** Piloten oder Kapitäne von Schiffen mit mehreren Besatzungsmitgliedern können Sprachansagen an alle Besatzungsmitglieder senden, die dieselbe „ContainerID“ (Schiff) in derselben Zone haben.
 * **PA-DSP und Klaxon-Glockenspiel:** PA-Übertragungen umgehen lokale Annäherungs- und Radio-Stummschaltungen (außer Hauptlautstärke/Stummschaltung), spielen Mono mittengeschwenkt ab, stellen einen Sci-Fi-Zweiton-Glocken-/Klaxon-Alarm voran und wenden einen Megafon-Bandpass- und Nachhallfilter an, der die Innenakustik eines hohlen Schiffs simuliert.
 
-### 15. 🔌 Externe Hardware-Telemetrie (Sim-Pit UDP Sync)
+### 15. Externe Hardware-Telemetrie (Sim-Pit UDP Sync)
 * **Echtzeit-UDP-Synchronisierung:** Der Client sendet VoIP- und Helmzustände im JSON-Format alle 100 ms an `127.0.0.1:8895`.
 * **Hardware-Integration:** Ermöglicht Cockpit-Bauern die Integration physischer LEDs oder Anzeigen, die auf Kommunikationsereignisse reagieren.
 
-### 16. 🪐 Planetare Atmosphärendichtesimulation
+### 16. Planetare Atmosphärendichtesimulation
 * **Reichweitenskalierung:** Die Reichweite von Proximity-Stimmen passt sich der Dichte der planetaren Atmosphäre an (z. B. 3,5-mal schnellerer Abfall auf Cellin).
 * **Dämpfungsfilter:** Wendet einen Tiefpassfilter auf Stimmen im Freien bei dünner Atmosphäre an, der in druckbelüfteten Innenräumen automatisch umgangen wird.
 
-### 17. 🎙️ Post-Op-Sprachrekorder & AAR-Portal
+### 17. Post-Op-Sprachrekorder & AAR-Portal
 * **Ogg/Opus-Container ohne Overhead:** Speichert Opus-Pakete direkt in `.ogg`-Dateien ohne Server-Transkodierung.
 * **Interaktive Canvas-Timeline:** Ermöglicht Administratoren die Visualisierung, Wiedergabe und Löschung von Missionsaufzeichnungen im Admin-Portal.
 
-### 18. 📞 Schiff-zu-Schiff-Hailing & Anrufsystem
+### 18. Schiff-zu-Schiff-Hailing & Anrufsystem
 * **Cockpit-zu-Cockpit-Anrufe:** Richtet private Sprachverbindungen zwischen Schiffen innerhalb einer Reichweite von 5.000 m.
 * **Freisprech-Streaming:** Aktiviert während des Anrufs automatisch die VAD-Sprachübertragung und umgeht Standard-PTT-Tasten.
 * **Realistische Glockenspiele:** Synthetisiert Wähltöne, Rufe und Verbindungs-/Trenntöne über NAudio.
 
-### 19. 🔤 Visier-HUD Echtzeit-Übersetzungsuntertitel
+### 19. Visier-HUD Echtzeit-Übersetzungsuntertitel
 * **Dynamischer Übersetzer:** Übersetzt eingehende fremdsprachige Sprachströme in Echtzeit mithilfe militärischer Flugwörterbücher für 7 Sprachen.
 * **HUD-Präfix:** Zeigt übersetzten Text auf dem Visier-HUD an, vorangestellt mit `[VON -> NACH]`.
 * **Whisper-Modell-Loader:** Lädt das Whisper-Modell (~75 MB) bei Aktivierung automatisch im Hintergrund herunter, falls nicht vorhanden.
 
-### 20. 🎧 Binaurale HRTF-Räumliche Audio
+### 20. Binaurale HRTF-Räumliche Audio
 * **Physische Ohrensimulation:** Simuliert die menschliche Ohrform und Kopfschatteneffekte mittels ITD (Interaural Time Difference) und ILD (Interaural Level Difference) Tiefpassdämpfung.
 * **Stereokompatibilität:** Liefert hochauflösende 3D-Audioreize über Standard-Stereokopfhörer, ohne dass Surround-Sound-Hardware erforderlich ist.
 
-### 21. 📊 Visier-HUD 3D-Spektrogramm
+### 21. Visier-HUD 3D-Spektrogramm
 * **FFT-Telemetrie-Overlay:** Berechnet in Echtzeit Radix-2 64-Punkt Fast-Fourier-Transformationen (FFT) für eingehende Sprachströme der Sprecher.
 * **Dynamische HUD-Visualisierung:** Gruppiert Audiofrequenzen in 8 Spektralbänder neben aktiven Sprechern auf dem Vulkan/DX HUD, mit sanftem Abklingen.
 
-### 22. 🎙️ Sprachaktivierte Schiffssteuerung
+### 22. Sprachaktivierte Schiffssteuerung
 * **Sprachbefehl-zu-Hotkey-Übersetzung:** Hört auf Sprachbefehle (z. B. „open doors“) und gleicht sie mit lokalisierten Wörterbüchern in 8 Sprachen ab.
 * **Direkte Hardware-Tastatureingaben:** Simuliert physische Tastendrücke über die Low-Level-Win32-API `keybd_event` (Tasten werden für eine zuverlässige Erfassung im Spiel 50 ms lang gedrückt gehalten, inklusive Unterstützung für Modifikatortasten).
 
-### 23. 🛰️ Serverseitige AAR 3D-Wiedergabe
+### 23. Serverseitige AAR 3D-Wiedergabe
 * **Koordinatenprotokollierung:** Der Server protokolliert Spielerkoordinaten und Zonen alle 500 ms in einer `<session_id>_positions.jsonl`-Datei.
 * **Synchronisierte WebGL-3D-Wiedergabe:** Visualisiert den 3D-Pfad des Spielers und Sprech-Pulsringe auf einer interaktiven Three.js WebGL-3D-Karte mit Maus-Schwenken, -Zoomen und -Drehen, die vollständig mit der aufgezeichneten Ogg/Opus-Audiodatei synchronisiert ist.
 
-### 24. 💬 In-App-Verlauf für Sprachuntertitel
+### 24. In-App-Verlauf für Sprachuntertitel
 * **WPF TabControl-Konsole:** Ersetzt das statische Konsolenfeld der Anwendung durch ein stilvolles Sci-Fi-TabControl.
 * **Untertitelliste:** Zeigt einen chronologischen Verlauf der letzten 30 Sprachaufzeichnungen und Offline-Sprachbefehle mit Zeitstempeln und Absendermetadaten.
 
-### 25. 🎙️ Whisper Sprachbefehl-Kalibrierungsassistent
+### 25. Whisper Sprachbefehl-Kalibrierungsassistent
 * **Unterdrückte Simulation:** Die Aktivierung des Kalibrierungsmodus blockiert simulierte Tastenanschläge und C#-ViewModel-Aktionen, sodass Sie Sprachbefehle sicher testen können.
 * **Echtzeit-Treffer:** Zeigt den transkribierten Text, den Konfidenz-Prozentsatz und die übereinstimmende Aktion direkt auf der Einstellungsseite an, während Sie sprechen.
 
-### 26. 🤫 Flüstermodus (Stealth Comms) mit 10m Proximity-Limit
+### 26. Flüstermodus (Stealth Comms) mit 10m Proximity-Limit
 * **10m Proximity-Bereich:** Begrenzt die Reichweite dynamisch auf Client und Server auf **10,0m** für heimliches Flüstern.
 * **Optimiertes Flüster-DSP:** Erzwingt VAD-Modus `HighQuality`, verstärkt das Eingangssignal um **+6dB (2,0x)** und wendet einen **400Hz Hochpassfilter** an, um tiefe Hintergrundgeräusche zu eliminieren.
 * **HUD-Anzeige:** Mikrofonstatus zeigt `(Flüstern)` neben dem Mikrofonsymbol auf dem HUD-Overlay an. Aktiviert über den globalen Hotkey **Alt + W**.
 
-### 27. 📸 Sprachgesteuerter In-Game-Screenshot-Maker
+### 27. Sprachgesteuerter In-Game-Screenshot-Maker
 * **Freihändiger Screenshot-Befehl:** Erkennt lokalisierte Screenshot-Trigger (z. B. `"screenshot machen"`), um einen Screenshot über das Offline-Whisper-Modell aufzunehmen.
 * **Fensteraufnahme:** Erkennt die aktiven Star Citizen-Fensterkoordinaten und nimmt das Bild mit GDI+ `CopyFromScreen` auf.
 * **Speichern und HUD-Effekt:** Speichert PNG-Dateien im Ordner `/Screenshots` und lässt eine grüne HUD-Bordüre 3 Sekunden lang bei 2Hz blinken.
 
-### 28. 🎙️ Mikrofon-Übersteuerungsanzeige auf dem HUD (Clipping)
+### 28. Mikrofon-Übersteuerungsanzeige auf dem HUD (Clipping)
 * **Echtzeit-Clipping-Prüfung:** Erkennt Clipping (>32767 oder <-32768) im Audioaufnahme-Thread vor dem Limitieren.
 * **800ms Peak-Hold-Alarm:** Hält den Alarm für 800ms nach dem Erkennen eines übersteuerten Werts.
 * **HUD-Bordüre:** Lässt eine rote HUD-Bordüre mit `🎙️ OVERGAIN / CLIPPING` bei 2Hz auf dem Overlay blinken.
 
-### 29. 📻 Einstellbarer Funk-Squelch und Ton-Generator
+### 29. Einstellbarer Funk-Squelch und Ton-Generator
 * **Dropdown-Menü wiederhergestellt:** Stellt die Auswahl der Radio-Chime-Profile (Military, Industrial, Alien, Vintage) wieder her.
 * **Tongeber-Parameter:** Bietet Schieberegler für Tonfrequenz (Hz), Tondauer (ms) und Squelch-Rauschen-Dauer (ms) zur Generierung benutzerdefinierter Funksounds.
 
-### 30. 🎙️ Lokaler Mikrofon-Rückhör-Diagnosemodus (Loopback)
+### 30. Lokaler Mikrofon-Rückhör-Diagnosemodus (Loopback)
 * **Latenz-Testmodus:** Diagnoseeinstellung, die das aufgenommene Mikrofonaudio zurück in den Wiedergabepuffer leitet.
 * **200ms Verzögerung:** Verzögert die Audiowiedergabe um genau 200ms, um Netzwerklatenz zu simulieren und Rückkopplungsschleifen zu verhindern.
 
-### 31. 📱 OLED-High-Contrast-Design für die Companion App
+### 31. OLED-High-Contrast-Design für die Companion App
 * **Tiefschwarzes Thema:** Bietet ein komplett flaches, tiefschwarzes Thema (`#000000`) im App-Header, um Akku auf OLED-Displays zu sparen.
 * **Speicherzustand:** Speichert das gewählte Thema im `localStorage` des Webbrowsers.
 
 ---
 
-### 32. 🔊 Noise Gate DSP
+### 32. Noise Gate DSP
 * **RMS-Schwellenwert-Gating:** Analysiert die RMS-Amplitude (Root-Mean-Square) erfasster Audioframes. Löscht Audioframes, die unter einen konfigurierbaren Schwellenwert (z. B. -45 dB) fallen, vor der Netzwerkübertragung, um Rauschen zu unterdrücken.
 
-### 33. 🎙️ PTT-Einrastmodus (PTT Latch)
+### 33. PTT-Einrastmodus (PTT Latch)
 * **Umschaltung der Sprachübertragung:** Schaltet die Sprachübertragung bei PTT-Tastendruck um und ignoriert das Loslassen der Taste, sodass der Kanal bis zum erneuten Drücken geöffnet bleibt.
 
-### 34. 🗣️ Text-to-Speech (TTS) Barrierefreiheits-Relay
+### 34. Text-to-Speech (TTS) Barrierefreiheits-Relay
 * **Lokale Sprachausgabe:** Liest eingehende Chats, Untertitel und Systemwarnungen mithilfe der Windows-Sprachsynthese nur für den lokalen Spieler vor, um die Privatsphäre zu schützen.
 
-### 35. 🤖 Sprachmakro-Sequenz-Executor
+### 35. Sprachmakro-Sequenz-Executor
 * **Simulierter Tastatur-Controller:** Visual Macro Builder: Bietet eine Einstellungsregisterkarte zum Verwalten von Makros, Ändern der Schrittreihenfolge und interaktiven Aufzeichnen von Tastenkombinationen.
 
-### 36. 📞 Herstellerspezifische Ruftonprofile
+### 36. Herstellerspezifische Ruftonprofile
 * **Interaktive Rufchimes:** Generiert korporative Ruftöne für Raumschiffhersteller (Aegis, Anvil, Drake, Origin, RSI) mithilfe mathematischer NAudio-Wellensynthese.
 
-### 37. 🎙️ Interaktiver Audio-Kalibrierungs-Assistent
+### 37. Interaktiver Audio-Kalibrierungs-Assistent
 * **Lokaler Testpuffer:** Nimmt einen rollenden 5-Sekunden-Mikrofonpuffer auf und gibt ihn lokal mit aktiven Sprachmodulatoren und DSP-Effekten zu Testzwecken wieder.
 
-### 38. 📊 Companion App RSSI Canvas-Grafik
+### 38. Companion App RSSI Canvas-Grafik
 * **Echtzeit-Netzwerkdiagnose:** Zeichnet Latenz-, Jitter-, Paketverlust- und RSSI-Metriken auf einer Echtzeit-Canvas-basierten Bildlaufwellengrafik in der Companion-Weboberfläche.
 
-### 39. 🎙️ Sprach-Aktivierungswort-Engine (Wake-Word)
+### 39. Sprach-Aktivierungswort-Engine (Wake-Word)
 * **Freihändige Aktivierung:** Nutzt Offline-Whisper zur automatischen Erfassung und Ausführung von Sprachbefehlen, sobald ein Aktivierungswort (z. B. „Computer“) erkannt wird.
 
 ---

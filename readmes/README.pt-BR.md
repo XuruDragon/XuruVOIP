@@ -200,31 +200,31 @@ graph TB
 
 ## 💡 Visão geral dos principais recursos
 
-### 1. 🔊 Áudio espacial 3D em tempo real
+### 1. Áudio espacial 3D em tempo real
 * **Panorâmica Estéreo Dinâmica:** PROJETA as coordenadas do alto-falante remoto nos vetores de direção Direita e Direita do ouvinte para calcular a panorâmica esquerda/direita exata usando uma fórmula de potência constante.
 * **Resolução de ambiguidade frente-trás:** Atenua o volume do áudio em 25% se um alto-falante estiver atrás do ouvinte, resolvendo as limitações de panorâmica de áudio 2D padrão.
 * **Distance Roll-Off:** Desvanece as vozes de proximidade linearmente com base na distância, garantindo níveis de volume naturais (desvanece completamente até zero a 50 metros, ou 5 metros para sussurros).
 
-### 2. 🗺️ Acústica com reconhecimento de localização e oclusão de navio/bunker
+### 2. Acústica com reconhecimento de localização e oclusão de navio/bunker
 * **Oclusão de deck e parede:** Detecta limites internos dentro de espaços. Se os jogadores estiverem em decks diferentes (por exemplo, Carrack, Hercules) ou salas (por exemplo, Bunkers), a filtragem passa-baixa (frequências de corte de 300 Hz a 900 Hz) e o amortecimento de volume são aplicados dinamicamente.
 * **Reverberação Ambiental:** Lê a zona hierárquica do player e aplica automaticamente parâmetros personalizados de mixagem molhada, atraso e reverberação de feedback para **Caves**, **Bunkers** e **Hangares**.
 
-### 3. 💨 Simulação atmosférica de capacete e EVA
+### 3. Simulação atmosférica de capacete e EVA
 * **EVA Muting:** Silencia automaticamente as comunicações de voz de proximidade em zonas espaciais ou de vácuo (EVA), forçando os jogadores a usar canais de rádio para se comunicar.
 * **Sobreposição do respirador da viseira:** Simula a pressão do ar quando a viseira está abaixada. Sintetiza um ruído respiratório de baixa frequência e um zumbido do ventilador de ventilação de dupla frequência (50 Hz + 100 Hz) na alimentação do microfone capturada.
 * **Sincronização automática da viseira:** Lê registros de anexos em `Game.log` para detectar automaticamente quando um capacete é equipado/removido e atualiza o estado da viseira em tempo real. Um utilitário de **detecção automática** nas configurações gerais resolve automaticamente o diretório de instalação e registro do Star Citizen.
 
-### 4. 🎙️ Trocador de voz de ficção científica e moduladores de traje
+### 4. Trocador de voz de ficção científica e moduladores de traje
 * **Filtros DSP em tempo real :** Mudança de tom no domínio do tempo, flanger, modulação em anel, saturação soft-tanh e bitcrushing de 8 bits.
 * **Predefinições atmosféricas :** Carregue instantaneamente perfis de voz predefinidos, incluindo **Alien**, **Cyborg**, **Robotic** ou **Custom Pitch Shift** (0,5x a 2,0x).
 * **Sliders de modulador personalizados :** Ajuste com precisão a mudança de tom, frequência/mixagem do modulador em anel, profundidade/taxa/feedback do flanger e configurações de bitcrush por meio dos sliders de parâmetros.
 
-### 5. 📻 Degradação imersiva de rádio e sinos
+### 5. Degradação imersiva de rádio e sinos
 * **Filtragem passa-banda:** Modela filtros de rádio com cortes baixos/altos ao usar canais de rádio ou quando os visores do traje estão abaixados.
 * **Degradacão do sinal de rádio:** Faixas de corte estreitas e misturas de ruído estático filtrado por passagem de banda conforme a distância entre os jogadores se aproxima do limite do transmissor de rádio.
 * **Sinos de rádio acústicos:** Toca sinos mecânicos ao pressionar e liberar a tecla de transmissão nos canais de rádio. Suporta quatro perfis matemáticos distintos selecionáveis nas configurações ou no aplicativo Companion: Militar (varreduras senoidais), Industrial (cliques mecânicos pesados), Alienígena (varreduras moduladas em anel) e Vintage (cliques de relé analógico).
 
-### 6. 💬 Sistema de intercomunicação automática de navio
+### 6. Sistema de intercomunicação automática de navio
 * **Canais de intercomunicação de veículos:** Embarcar em um veículo inscreve automaticamente os jogadores em um canal de rádio dinâmico `Intercom_<ContainerID>`.
 * **Redução de prioridade do piloto:** Quando um jogador na cabine ou no assento do motorista transmite no intercomunicador, o áudio de proximidade de todos os outros jogadores é reduzido em 85% para garantir a clareza do comando de vôo.
 * **Degradação Dinâmica do Intercomunicador:** Os canais de intercomunicador degradam-se automaticamente com base no status da nave:
@@ -234,7 +234,7 @@ graph TB
   * *Todos os subefeitos podem ser alternados individualmente nas Configurações Gerais e vêm desativados por padrão.*
 * **Recarga de limpeza:** Faz uma contagem regressiva de 5 minutos após o último jogador deixar a nave antes de excluir o canal de intercomunicação, maximizando o desempenho do servidor.
 
-### 7. 📡 Sobreposição de HUD compatível com Vulkan e radar tático 2D
+### 7. Sobreposição de HUD compatível com Vulkan e radar tático 2D
 * **Sobreposição de clique com Win32 :** Uma sobreposição de HUD sem bordas que mostra conexões VoIP, frequências e estados de fala. Compatível com Vulkan e DirectX (executado em modo de janela sem bordas).
 * **Customizador de HUD interativo :** Permite a personalização em tempo real do tema (Aegis, Anvil, Drake, RSI, Origin), posicionamento (cantos/centro) e visibilidade dos componentes (mini-radar, lista de alto-falantes, cabeçalho de conexão) por meio de configurações ou do Companion App.
 * **Indicador de Status do Interfone :** Exibe avisos como `⚡ INTERCOM: DEGRADED` (com detalhes de substatus como `[Power Loss]`, `[Quantum]` ou `[Static Pop]`) na sobreposição do HUD quando a degradação do interfone está ativa.
@@ -300,136 +300,136 @@ graph TB
     * **Limpar Viseira:** `limpar visera`, `limpar capacete`
     * **Chamar Alvo:** `chamar alvo`, `chamar nave`
 
-### 8. 📱 Aplicativo complementar e API REST
+### 8. Aplicativo complementar e API REST
 * **Servidor Web HTTP local:** Hospeda um painel local em uma porta configurável (padrão: `8891`, desabilitado por padrão).
 * **Controlador Glassmorphic:** Conecta-se a telefones ou telas secundárias para alternar mudos, ciclos de canal, capacetes ou trocadores de voz.
 * **API REST:** Expõe endpoints `GET /api/status` e `POST /api/action` para integrações externas (incluindo o status do intercomunicador e simulação de estados).
 
-### 9. 🎛️ Plug-in de plataforma de streaming
+### 9. Plug-in de plataforma de streaming
 * **Stream Deck Action Pack:** Expõe 26 ações para controlar silenciamentos de microfone, silenciamentos de áudio, viseiras de capacete e ciclos de radiofrequência.
 * **Ícones de teclas dinâmicas:** Gráficos de botão de atualização contínua de WebSockets (ciano ativo versus âmbar silenciado) para refletir o estado atual do cliente.
 * **Título de frequência ao vivo:** Exibe os nomes dos canais de rádio ativos diretamente nos botões físicos do Stream Deck.
 
-### 10. 🔌 Ponte de Voz Discord
+### 10. Ponte de Voz Discord
 * **Relé de áudio bidirecional :** Transmite comunicações entre um canal de rádio do servidor Go e um canal de voz do Discord.
 * **Mapeamento de apelidos :** Captura a fala do Discord e mapeia os IDs de SSRC para os apelidos do servidor.
 * **Rastreamento dinâmico de frequência :** Move automaticamente a conexão de voz da ponte do Discord para seguir e espelhar o canal ativo do líder configurado ou dos perfis Command/Leader.
 
-### 11. 🛡️ Segurança, rotação de log e radar de tela de administração
+### 11. Segurança, rotação de log e radar de tela de administração
 * **Rotação diária de logs:** Arquivador de logs de inicialização que retém apenas os 5 logs mais recentes.
 * **Painel de administração:** Painel de administração da Web em tempo real com segurança de bloqueio, limitação de taxa e um mapa interativo de radar ao vivo em tela HTML5 2D que permite aos administradores ampliar, deslocar e rastrear trilhas históricas de jogadores.
 
-### 12. 🤢 Distorção de voz por força G e esforço físico
+### 12. Distorção de voz por força G e esforço físico
 * **Tremolo e mudança de tom:** Sob altas forças G, o áudio de saída do microfone é modulado dinamicamente com um tremolo LFO (4-10 Hz, até 40% de profundidade) e afinado (fator: 1,0 até 0,85) para simular tensão física, blecaute ou estados de redout.
 * **Sobreposição de respiração pesada:** Sobrepõe automaticamente ruídos aleatórios de respiração ofegante/respiratória, aumentando a velocidade do ciclo respiratório com base nos níveis de resistência do jogador analisados ​​em tempo real no `Game.log`.
 * **Controles manuais/API:** Alternáveis ​​por meio das configurações do cliente e dos controles deslizantes da interface da Web do aplicativo complementar para roleplay ou testes simulados.
 
-### 13. 📡 Relé de rádio tático e sinalizadores repetidores multi-hop
+### 13. Relé de rádio tático e sinalizadores repetidores multi-hop
 * **Roteamento de sinal multi-hop:** Os jogadores podem alternar o "Modo Beacon" para atuar como um farol repetidor de rádio. Se dois jogadores estiverem fora do alcance direto do rádio (além de 1.500 m), o cliente receptor executa o algoritmo de caminho mais curto de Dijkstra em todos os repetidores ativos na zona.
 * **Degradação da qualidade do pior salto:** Se existir um caminho de vários saltos abaixo do limite de salto único de 8.000 m, o sistema roteia a comunicação e aplica o fator de degradação do pior salto (qualidade do sinal) em vez da distância total em linha reta, permitindo redes de rádio planetárias/orbitais de longo alcance.
 * **Estado WebSocket dinâmico:** Os estados do repetidor ativo são sincronizados em tempo real por meio do canal de controle WebSocket do servidor.
 
-### 14. 📢 Sistema de transmissão de endereço público (PA) do navio
+### 14. Sistema de transmissão de endereço público (PA) do navio
 * **Transmissão de áudio para todo o navio:** Pilotos ou capitães de navios com tripulação múltipla podem transmitir anúncios de voz para todos os membros da tripulação que compartilham o mesmo `ContainerID` (navio) na mesma Zona.
 * **PA DSP & Klaxon Chime:** As transmissões de PA ignoram os silenciamentos de proximidade e rádio locais (exceto volume mestre/mudo), reproduzem em mono com pan centralizado, precedem um alerta de chime/klaxon de dois tons de ficção científica e aplicam um filtro de megafone passa-banda e reverberação simulando a acústica de interiores vazios de naves.
 
-### 15. 🔌 Telemetria de hardware externa (Sim-Pit UDP Sync)
+### 15. Telemetria de hardware externa (Sim-Pit UDP Sync)
 * **Sincronização UDP em tempo real:** O cliente transmite os estados de VoIP e capacete em formato JSON para `127.0.0.1:8895` a cada 100ms.
 * **Integração de hardware:** Permite que construtores de cockpits integrem LEDs físicos ou indicadores que reajam às comunicações.
 
-### 16. 🪐 Simulação de densidade atmosférica planetária
+### 16. Simulação de densidade atmosférica planetária
 * **Alcance da voz:** O alcance da voz por proximidade se adapta à densidade atmosférica do planeta ou lusa (ex: decaimento de volume 3,5x mais rápido em Cellin).
 * **Abafamento de som:** Aplica filtros passa-baixa a vozes externas sob atmosferas rarefeitas, ignorado em interiores pressurizados.
 
-### 17. 🎙️ Gravador de voz pós-operação e portal AAR
+### 17. Gravador de voz pós-operação e portal AAR
 * **Contêiner Ogg/Opus sem sobrecarga:** Salva pacotes Opus diretamente em arquivos `.ogg` sem transcodificação no servidor.
 * **Linha do tempo interativa:** Permite que administradores visualizem, reproduzam e excluam gravações de voz de missões no painel de administração.
 
-### 18. 📞 Sistema de chamadas e hailing de nave para nave
+### 18. Sistema de chamadas e hailing de nave para nave
 * **Chamadas de cockpit a cockpit:** Estabelece loops de comunicação privada entre naves dentro de um limite de 5.000m.
 * **Transmissão mãos-livres:** Ativa a transmissão de voz via VAD durante a chamada, ignorando teclas PTT padrão.
 * **Sinalização sonora realista:** Sintetiza tons de discagem, chamada e conexão/desconexão realistas via NAudio.
 
-### 19. 🔤 Legendas traduzidas em tempo real no HUD do visor
+### 19. Legendas traduzidas em tempo real no HUD do visor
 * **Tradutor dinâmico:** Traduz transmissões de voz estrangeiras em tempo real usando dicionários de voo/militares para 7 idiomas.
 * **Prefixo de legenda no HUD:** Exibe o texto traduzido no HUD do visor, com o prefixo `[DE -> PARA]`.
 * **Carregamento de modelo Whisper:** Baixa o modelo Whisper (~75MB) em segundo tempo de atividade ao ativar o recurso, se necessário.
 
-### 20. 🎧 Áudio espacial HRTF binaural
+### 20. Áudio espacial HRTF binaural
 * **Simulação física do ouvido:** Simula o formato do ouvido humano e os efeitos de sombra da cabeça usando ITD (Diferença de tempo interaural) e atenuação passa-baixa ILD (Diferença de nível interaural).
 * **Compatibilidade estéreo:** Oferece dicas de áudio 3D de alta fidelidade em fones de ouvido estéreo padrão, sem a necessidade de hardware de som surround.
 
-### 21. 📊 Espectrograma 3D no HUD do visor
+### 21. Espectrograma 3D no HUD do visor
 * **Sobreposição de telemetria FFT:** Calcula transformadas rápidas de Fourier (FFT) Radix-2 de 64 pontos em tempo real nos fluxos de voz dos alto-falantes recebidos.
 * **Visualização dinâmica do HUD:** Agrupa frequências de áudio em 8 bandas espectrais ao lado de alto-falantes ativos no HUD Vulkan/DX, com decaimento suave.
 
-### 22. 🎙️ Controles de nave ativados por voz
+### 22. Controles de nave ativados por voz
 * **Tradução de comando de voz para atalho:** Ouve comandos de voz (por exemplo, "open doors") e os compara com dicionários localizados em 8 idiomas.
 * **Pressionamentos de teclas físicos diretos:** Simula pressionamentos de teclas físicos com a API Win32 de baixo nível `keybd_event` (teclas mantidas pressionadas por 50 ms para captura confiável do jogo, com suporte a teclas modificadoras).
 
-### 23. 🛰️ Reprodução AAR 3D no servidor
+### 23. Reprodução AAR 3D no servidor
 * **Registro de coordenadas:** O servidor registra coordenadas e zonas dos jogadores em um arquivo `<session_id>_positions.jsonl` a cada 500 ms.
 * **Reprodução WebGL 3D Sincronizada:** Visualiza a trajetória 3D do jogador e os anéis de fala concêntricos em um mapa interativo Three.js WebGL 3D com rotação, pan e zoom pelo mouse, totalmente sincronizado com o áudio Ogg/Opus gravado.
 
-### 24. 💬 Visualizador de histórico de legendas de voz no aplicativo
+### 24. Visualizador de histórico de legendas de voz no aplicativo
 * **Console WPF TabControl:** Substitui o painel do console estático do aplicativo por um controle de abas elegante com estilo de ficção científica.
 * **Histórico de legendas:** Exibe uma lista cronológica das últimas 30 legendas de transcrição de voz e comandos de voz offline com carimbos de data/hora e metadados do remetente.
 
-### 25. 🎙️ Assistente de Calibração de Comando de Voz do Whisper
+### 25. Assistente de Calibração de Comando de Voz do Whisper
 * **Simulação Supressa:** A ativação do modo de calibração bloqueia pressionamentos de teclas simulados de baixo nível e ações do ViewModel C#, garantindo que você possa testar comandos de voz com segurança.
 * **Correspondências em Tempo Real:** Exibe o texto transcrito, a porcentagem de confiança de similaridade e a ação do jogo correspondente diretamente na guia de configurações enquanto você fala.
 
-### 26. 🤫 Modo sussurro (Stealth Comms) com limite de proximidade de 10m
+### 26. Modo sussurro (Stealth Comms) com limite de proximidade de 10m
 * **Alcance de 10m:** Limita a proximidade dinamicamente no cliente e servidor para **10,0m** para sussurrar.
 * **DSP de sussurro otimizado:** Força o VAD no modo `HighQuality`, amplifica o ganho em **+6dB (2,0x)** e aplica um **filtro passa-alta de 400Hz** para remover ruídos.
 * **Alerta de HUD:** Mostra `(Sussurrar)` ao lado do microfone no HUD. Ativado pelo atalho **Alt + W**.
 
-### 27. 📸 Capturador de tela por comando de voz em jogo
+### 27. Capturador de tela por comando de voz em jogo
 * **Comando mãos livres:** Reconhece comandos de voz localizados (ex: `"capturar tela"`, `"tirar print"`) usando o Whisper offline.
 * **Captura de janela ativa:** Captura a janela ativa do Star Citizen via GDI+ `CopyFromScreen`.
 * **Salvamento e flash HUD:** Salva como PNG na pasta `/Screenshots` e pisca uma borda verde a 2Hz por 3 segundos no HUD.
 
-### 28. 🎙️ Indicador de saturação do microfone no HUD
+### 28. Indicador de saturação do microfone no HUD
 * **Verificação em tempo real:** Monitora amostras de áudio antes do corte de ganho na thread de captura.
 * **Retenção de pico de 800ms:** Mantém o alerta ativo por 800ms após detectar amostra estourando os limites de 16 bits (>32767 ou <-32768).
 * **Alerta no HUD:** Pisca uma borda vermelha com `🎙️ OVERGAIN / CLIPPING` a 2Hz no HUD.
 
-### 29. 📻 Silenciador de rádio (Squelch) e gerador de tons personalizado
+### 29. Silenciador de rádio (Squelch) e gerador de tons personalizado
 * **Menu suspenso restaurado:** Restaura a escolha dos perfis de bips PTT (Military, Industrial, Alien, Vintage).
 * **Parâmetros personalizáveis:** Adiciona controles para frequência do tom (Hz), duração do tom (ms) e duração do squelch (ms).
 
-### 30. 🎙️ Modo de diagnóstico de loopback de voz local
+### 30. Modo de diagnóstico de loopback de voz local
 * **Teste de latência:** Redireciona os pacotes capturados do microfone de volta para o buffer de produção.
 * **Atraso de 200ms:** Aplica um atraso de 200ms para simular a latence de rede e evitar eco imediato.
 
-### 31. 📱 Tema OLED de alto contraste para o aplicativo companheiro
+### 31. Tema OLED de alto contraste para o aplicativo companheiro
 * **Preto absoluto:** Adiciona opção de tema preto puro (#000000) plano no cabeçalho do app companheiro.
 * **Persistência de tema:** Salva a escolha do usuário no `localStorage` do navegador.
 
 ---
 
-### 32. 🔊 DSP de porta de ruído (Noise Gate)
+### 32. DSP de porta de ruído (Noise Gate)
 * **Limite RMS de silenciamento:** Analisa a amplitude RMS das tramas de captura. Zera as tramas de áudio que caem abaixo do limite configurável (ex: -45 dB) antes da transmissão para suprimir ruídos de fundo.
 
-### 33. 🎙️ Modo PTT alternado (PTT Latch)
+### 33. Modo PTT alternado (PTT Latch)
 * **Alternar transmissão de voz:** Alterna a transmissão ao pressionar a tecla PTT e ignora a libertação da tecla, mantendo o canal aberto até que seja pressionada novamente.
 
-### 34. 🗣️ Relé de acessibilidade de texto para voz (TTS)
+### 34. Relé de acessibilidade de texto para voz (TTS)
 * **Síntese de voz local:** Lê legendas, alertas do sistema e chats de texto locais usando a síntese de voz do Windows, preservando a privacidade do usuário.
 
-### 35. 🤖 Executor de sequências macro de voz
+### 35. Executor de sequências macro de voz
 * **Simulador de teclas complexas:** Traduz comandos falados (ex: "Prepare for Landing") em sequências precisas de teclas de Star Citizen simuladas com atrasos configuráveis.
 
-### 36. 📞 Perfis de toque por fabricante
+### 36. Perfis de toque por fabricante
 * **Aeroacústica de Hailing:** Gera toques de chamada personalizados representando os fabricantes de naves (Aegis, Anvil, Drake, Origin, RSI) usando síntese de onda NAudio.
 
-### 37. 🎙️ Assistente de calibração de áudio interativo
+### 37. Assistente de calibração de áudio interativo
 * **Búfer de diagnóstico local:** Grava 5 segundos de áudio do microfone e reproduz localmente com os moduladores e efeitos de voz aplicados para teste.
 
-### 38. 📊 Gráfico RSSI na aplicação companheira
+### 38. Gráfico RSSI na aplicação companheira
 * **Métricas em tempo real:** Hub de diagnóstico ativo: plota métricas de latência, jitter, perda e RSSI em tempo real, com botão que desenha linhas de varredura na tela web.
 
-### 39. 🎙️ Motor de palavra de ativação por voz
+### 39. Motor de palavra de ativação por voz
 * **Ativação mãos-livres:** Utiliza Whisper offline para capturar e executar comandos de voz ao detectar palavras de ativação (ex: "computer") no áudio capturado.
 
 ---

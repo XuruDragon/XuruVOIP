@@ -203,33 +203,33 @@ graph TB
 
 ## 💡 Core Features Overview
 
-### 1. 🔊 Real-Time 3D Spatial Audio
+### 1. Real-Time 3D Spatial Audio
 * **Dynamic Stereo Panning:** PROJECTS remote speaker coordinates onto the listener's Forward and Right direction vectors to calculate exact left/right panning using a constant-power formula.
 * **Front-Back Ambiguity Resolution:** Attenuates audio volume by 25% if a speaker is standing behind the listener, resolving standard 2D audio panning limitations.
 * **Distance Roll-Off:** Fades out proximity voices linearly based on distance, ensuring natural loudness levels (fades completely to zero at 50 meters, or 5 meters for whispers).
 
-### 2. 🗺️ Location-Aware Acoustics & Ship/Bunker Occlusion
+### 2. Location-Aware Acoustics & Ship/Bunker Occlusion
 * **Deck and Wall Occlusion:** Detects internal boundaries inside spaces. If players are on different decks (e.g. Carrack, Hercules) or rooms (e.g. Bunkers), low-pass filtering (cutoff frequencies from 300Hz to 900Hz) and volume dampening are dynamically applied.
 * **Environmental Reverb:** Reads the hierarchical zone of the player and automatically applies custom wet-mix, delay, and feedback reverb parameters for **Caves**, **Bunkers**, and **Hangars**.
 
-### 3. 💨 Helmet & EVA Atmospheric Simulation
+### 3. Helmet & EVA Atmospheric Simulation
 * **EVA Muting:** Automatically mutes proximity voice communications in space or vacuum zones (EVA), forcing players to use radio channels to communicate.
 * **Visor Respirator Overlay:** Simulates air pressure when the visor is down. Synthesizes a low-frequency breathing whoosh and a dual-frequency (50Hz + 100Hz) suit vent fan hum onto the captured mic feed.
 * **Auto Visor Synchronization:** Reads attachment logs in `Game.log` to automatically detect when a helmet is equipped/removed and updates the visor state in real-time. An **Auto-Detect** utility in General settings automatically resolves your Star Citizen installation and log directory.
 
-### 4. 🎙️ Sci-Fi Voice Changer & Suit Modulators
+### 4. Sci-Fi Voice Changer & Suit Modulators
 * **Real-Time DSP Filters:** Time-domain pitch shifting, flanging, ring modulation, soft-tanh saturation, and 8-bit bitcrushing.
 * **Atmospheric Presets:** Instantly load preset voice profiles including **Alien**, **Cyborg**, **Robotic**, or **Custom Pitch Shift** (0.5x to 2.0x).
 * **Custom Modulator Sliders:** Fine-tune pitch, ring mod frequency/mix, flanger depth/rate/feedback, and bitcrush settings via settings sliders.
 
-### 5. 📻 Immersive Radio Degradation & Chimes
+### 5. Immersive Radio Degradation & Chimes
 * **Bandpass Filtering:** Models radio filters with low/high cutoffs when using radio channels or when suit visors are down.
 * **Radio Signal Degradation:** Narrow cutoff bands and blends in bandpass-filtered static noise as distance between players approaches the radio transmitter limit.
 * **Acoustic Radio Chimes:** Plays mechanical key-down and key-up chimes when transmitting on radio channels. Supports four distinct mathematical profiles selectable in settings or the Companion App: Military (sine sweeps), Industrial (mechanical clanks), Alien (ring-modulated sweeps), and Vintage (analog relay clicks).
 * **Planetary Distance-Based Radio Delay:** Simulates signal propagation delay using the speed of light ($\approx 3.3\text{ ms}$ per kilometer, up to 3000ms max) for realistic communication lag.
 * **Custom PTT Chimes:** Downmixes and resamples custom WAV/MP3 files (`radio_key_down` and `radio_key_up`) from the `Resources/` folder to serve as user-provided chimes.
 
-### 6. 💬 Automatic Ship Intercom System
+### 6. Automatic Ship Intercom System
 * **Vehicle Intercom Channels:** Boarding a vehicle automatically subscribes players to a dynamic `Intercom_<ContainerID>` radio channel.
 * **Pilot Priority Ducking:** When a player in a cockpit or driver seat transmits on the intercom, all other players' proximity audio is ducked by 85% to ensure flight command clarity.
 * **Dynamic Intercom Degradation:** Intercom channels automatically degrade based on vehicle status:
@@ -239,7 +239,7 @@ graph TB
   * *All sub-effects can be toggled individually in the General Settings and are disabled by default.*
 * **Cleanup Cooldown:** Counts down 5 minutes after the last player leaves the ship before deleting the intercom channel, maximizing server performance.
 
-### 7. 📡 Vulkan-Compatible HUD Overlay & 2D Tactical Radar
+### 7. Vulkan-Compatible HUD Overlay & 2D Tactical Radar
 * **Win32 Click-Through Overlay:** A borderless HUD overlay showing VoIP connections, frequencies, and speaking states. Vulkan and DirectX compatible (running in borderless windowed mode).
 * **Interactive HUD Customizer:** Allows real-time theme (Aegis, Anvil, Drake, RSI, Origin), positioning (corners/center), and component visibility (mini-radar, speakers list, connection header) customization via settings or the Companion App.
 * **Intercom Status Indicator:** Displays warnings like `⚡ INTERCOM: DEGRADED` (with sub-status details such as `[Power Loss]`, `[Quantum]`, or `[Static Pop]`) in the overlay when intercom degradation is active.
@@ -305,137 +305,137 @@ graph TB
     * **Wipe Visor:** `wipe visor`, `clean visor`, `wipe helmet`
     * **Hail Target:** `hail target`, `hail ship`, `call target`, `call locked ship`
 
-### 8. 📱 Companion App & REST API
+### 8. Companion App & REST API
 * **Local HTTP Web Server:** Hosts a local dashboard on a configurable port (default: `8891`, disabled by default).
 * **Glassmorphic Controller:** Connects from phones or secondary screens to toggle mutes, channel cycles, helmets, or voice changers.
 * **REST API:** Exposes endpoints `GET /api/status` and `POST /api/action` for external integrations (including intercom state status and simulation overrides).
 
-### 9. 🎛️ Stream Deck Plugin
+### 9. Stream Deck Plugin
 * **Stream Deck Action Pack:** Exposes 22 actions to control microphone mutes, audio mutes, helmet visors, and radio frequency cycles.
 * **Dynamic Key Icons:** Continuous WebSockets update button graphics (active cyan vs muted amber) to reflect current client state.
 * **Live Frequency Title:** Displays active radio channel names directly on physical Stream Deck buttons.
 
-### 10. 🔌 Discord Voice Bridge
+### 10. Discord Voice Bridge
 * **Bidirectional Audio Relay:** Relays communications between a Go server radio channel and a Discord voice channel.
 * **Nicknames Mapping:** Captures Discord speech and maps SSRC IDs to server nicknames.
 * **Dynamic Frequency Tracking:** Automatically moves the Discord bridge voice connection to follow and mirror the active channel of configured leaders or Command/Leader profiles.
 
-### 11. 🛡️ Security, Log Rotation, and Admin Canvas Radar
+### 11. Security, Log Rotation, and Admin Canvas Radar
 * **Daily Log Rotation:** Startup log archiver retaining only the 5 most recent logs.
 * **Admin Dashboard:** Real-time web admin panel with lockout security, rate-limiting, and an interactive 2D HTML5 Canvas Live Radar map allowing administrators to zoom, pan, and trace historical player trails.
 
-### 12. 🤢 G-Force & Physical Exertion Voice Distortion
+### 12. G-Force & Physical Exertion Voice Distortion
 * **Tremolo & Pitch Shifting:** Under high G-forces, outgoing microphone audio is dynamically modulated with a tremolo LFO (4-10Hz, up to 40% depth) and pitched down (factor: 1.0 down to 0.85) to simulate physical strain, blackout, or redout states.
 * **Heavy Breathing Overlay:** Automatically overlays randomized panting/breathing noise, scaling respiration cycle speed based on player stamina levels parsed in real-time from `Game.log`.
 * **Manual / API Controls:** Toggleable via client Settings and Companion App Web UI sliders for roleplay or mock testing.
 
-### 13. 📡 Tactical Radio Relay & Multi-Hop Repeater Beacons
+### 13. Tactical Radio Relay & Multi-Hop Repeater Beacons
 * **Multi-Hop Signal Routing:** Players can toggle "Beacon Mode" to act as a Radio Repeater Beacon. If two players are out of direct radio range (beyond 1500m), the receiver client executes Dijkstra's shortest-path algorithm over all active repeaters in the zone.
 * **Worst-Hop Quality Degradation:** If a multi-hop path exists under the 8000m single-hop limit, the system routes the communication and applies the worst-hop's degradation factor (signal quality) instead of total straight-line distance, enabling long-range planetary/orbital radio networks.
 * **Dynamic WebSocket State:** Active repeater states are synchronized in real-time via the server's WebSocket control channel.
 
-### 14. 📢 Ship Public Address (PA) Broadcast System
+### 14. Ship Public Address (PA) Broadcast System
 * **Ship-Wide Audio Broadcast:** Pilots or captains of multi-crew ships can broadcast voice announcements to all crew members sharing the same `ContainerID` (ship) in the same Zone.
 * **PA DSP & Klaxon Chime:** PA transmissions bypass local proximity and radio mutes (except master volume/mute), play mono center-panned, prepend a Sci-Fi dual-tone chime/klaxon alert, and apply a megaphone bandpass & reverberation filter simulating hollow ship interior acoustics.
 
-### 15. 🔌 External Hardware Telemetry (Sim-Pit UDP Sync)
+### 15. External Hardware Telemetry (Sim-Pit UDP Sync)
 * **Real-Time UDP Sync:** When enabled, the client broadcasts its VoIP and helmet states in JSON format to `127.0.0.1:8895` (configurable) every 100ms.
 * **Telemetry Payload:** Includes local transmission states (`IsTransmittingProximity`, `IsTransmittingRadio`), remote receiving states (`IsReceivingProximity`, `IsReceivingRadio`), visor state (`HelmetVisorDown`), active channel, and current zone.
 * **Hardware Integration Ready:** Enables sim-pit cockpit builders to connect custom Arduino LEDs, Stream Decks, or physical warning indicators that react to active communications in real-time.
 
-### 16. 🪐 Planetary Atmosphere Density Simulation
+### 16. Planetary Atmosphere Density Simulation
 * **Volume Range Scaling:** Proximity voice ranges are scaled dynamically based on planetary atmosphere density (e.g. 3.5x faster decay on Cellin, 0.75x slower decay on Crusader).
 * **Thin Gas Muffling:** Outdoors on airless or thin-atmosphere moons, proximity voices are muffled via digital low-pass filters (e.g. 800Hz cutoff on Cellin).
 * **Interior Pressurization Bypasses:** The simulation is bypassed automatically inside ship cabins, facilities, or stations.
 
-### 17. 🎙️ Post-Op Voice Recorder & AAR Portal
+### 17. Post-Op Voice Recorder & AAR Portal
 * **Zero-Overhead Ogg/Opus Container:** Saves raw VoIP Opus packets directly to disk inside browser-playable `.ogg` audio files, consuming 5x less disk space than MP3 with zero server CPU encoding load.
 * **Admin-Targeted Recording:** Recording only starts on active proximity, radio channel, or profile targets enabled via the Admin dashboard.
 * **Canvas Activity Timeline:** Visualizes voice transmission periods on a 2D HTML5 canvas timeline in the Admin Portal, enabling admins to click on blocks to play back clips or delete segments.
 
-### 18. 📞 Ship-to-Ship Hailing & Calling System
+### 18. Ship-to-Ship Hailing & Calling System
 * **Cockpit-to-Cockpit Calling:** Establishes direct private communication loops between ships within a 5,000m range limit.
 * **Hands-Free Call Streaming:** Captures voice automatically via Voice Activity Detection (VAD) override during calls, bypassing standard proximity/radio Push-to-Talk keys.
 * **Realistic Dialing Chimes:** Synthesizes realistic dial tone sweep, ringing loops, connection, and disconnection chimes via NAudio.
 
-### 19. 🔤 Visor HUD Real-Time Translation Subtitles
+### 19. Visor HUD Real-Time Translation Subtitles
 * **Dynamic Phrase Translator:** Translates incoming foreign-language voice streams using localized military/flight dictionaries for 7 flight-supported languages.
 * **HUD Subtitle Prefixing:** Displays translated text directly on the visor HUD, prefixed with `[FROM -> TO]` source and target indicators.
 * **On-Demand Whisper Loader:** Checks if the Whisper model is present, displaying an overlay warning and downloading it asynchronously in the background if needed.
 
-### 20. 🎧 Binaural HRTF Spatial Audio
+### 20. Binaural HRTF Spatial Audio
 * **Physical Ear Simulation:** Simulates human ear shape and head shadow effects using ITD (Interaural Time Difference) and ILD (Interaural Level Difference) low-pass attenuation.
 * **Stereo Compatibility:** Delivers high-fidelity 3D audio cues over standard stereo headphones without requiring surround-sound hardware.
 
-### 21. 📊 Visor HUD 3D Spectrogram
+### 21. Visor HUD 3D Spectrogram
 * **FFT Telemetry Overlay:** Computes real-time Radix-2 64-point Fast Fourier Transforms (FFT) on incoming speaker voice streams.
 * **Dynamic HUD Visualization:** Groups audio frequencies into 8 spectral bands next to active speakers on the Vulkan/DX HUD, with smooth decay.
 
-### 22. 🎙️ Voice-Activated Ship Controls
+### 22. Voice-Activated Ship Controls
 * **Speech-to-Keybind Translation:** Listens to voice commands (e.g. "open doors") and matches them against localized dictionaries in 8 languages.
 * **Direct Hardware Keystrokes:** Simulates physical keypresses with Low-level Win32 `keybd_event` (keys held for 50ms for reliable game capture, supporting modifiers).
 
-### 23. 🛰️ Server-Side AAR 3D Playback
+### 23. Server-Side AAR 3D Playback
 * **Coordinates Logging:** Server logs player coordinates and zones to a `<session_id>_positions.jsonl` file every 500ms.
 * **Synchronized WebGL 3D Replay:** Visualizes the player's 3D path and speaking pulse rings on an interactive Three.js WebGL 3D map with mouse panning, zooming, and rotating, fully synchronized with the recorded Ogg/Opus audio.
 
-### 24. 💬 In-App Speech Caption Logs Viewer
+### 24. In-App Speech Caption Logs Viewer
 * **WPF TabControl Console:** Replaces the static application console panel with a styled, sci-fi tab control.
 * **Captions History:** Exposes a chronological list of up to 30 past speech-to-text translation captions and offline voice commands with timestamps and sender metadata.
 
-### 25. 🎙️ Whisper Voice Command Calibration Wizard
+### 25. Whisper Voice Command Calibration Wizard
 * **Suppressed Simulation:** Activating calibration mode blocks low-level simulated keystrokes and C# ViewModel actions, ensuring you can test voice commands safely.
 * **Real-Time Matches:** Displays the transcribed text, confidence similarity percentage, and matched game action directly in the settings tab as you speak.
 
-### 26. 🤫 Whisper Mode (Stealth Comms) with 10m Proximity Limit
+### 26. Whisper Mode (Stealth Comms) with 10m Proximity Limit
 * **10m Proximity Range:** Limits range dynamically on both client and server to **10.0m** (short proximity) for stealth whispering.
 * **Optimized Whisper DSP:** Forces VAD to `HighQuality` mode, boosts capture gain by **+6dB (2.0x)**, and applies a **400Hz High-Pass filter** to eliminate low-frequency rumbles.
 * **Visor HUD Alert:** Outgoing microphone status displays `(Whisper)` next to the microphone icon on the HUD overlay when active. Toggled via global hotkey **Alt + W**.
 
-### 27. 📸 Voice-Triggered In-Game Screenshot Capturer
+### 27. Voice-Triggered In-Game Screenshot Capturer
 * **Hands-Free Screenshot Command:** Recognizes localized screenshot triggers (e.g. English `"take screenshot"`, French `"capturer ecran"`) to capture screenshots via the offline Whisper model.
 * **Active Client Capture:** Detects the active Star Citizen window client coords and captures frames using GDI+ `CopyFromScreen`.
 * **Saving & HUD Flash:** Saves PNG files under local `/Screenshots` folder and flashes a green translucent border banner at 2Hz for 3 seconds on the overlay HUD.
 
-### 28. 🎙️ Visor HUD Microphone Clipping Indicator
+### 28. Visor HUD Microphone Clipping Indicator
 * **Real-Time Overgain Check:** Examines capture audio samples before clipping or clamping in the audio thread.
 * **800ms Peak Hold Alert:** Holds active for 800ms after detecting a sample meeting or exceeding 16-bit limits (`>32767` or `<-32768`).
 * **HUD Overlay Alert:** Flashes a translucent red border showing `🎙️ OVERGAIN / CLIPPING` at 2Hz on the visor HUD to warn the player.
 
-### 29. 📻 Custom Radio Squelch & Tone Generator
+### 29. Custom Radio Squelch & Tone Generator
 * **Restored Dropdown:** Restores the Settings dropdown for radio PTT chime profiles (Military, Industrial, Alien, Vintage).
 * **Synthesized Parameters:** Adds settings sliders for Tone Frequency (Hz), Tone Duration (ms), and Squelch Duration (ms) to mathematically generate custom chime and squelch audio.
 
-### 30. 🎙️ Local Voice Loopback Diagnostic Mode
+### 30. Local Voice Loopback Diagnostic Mode
 * **Latency Testing Mode:** A diagnostic settings toggle that routes captured microphone packets back to the playback buffer.
 * **200ms Delayed Insertion:** Buffers and schedules playback with a 200ms delay to simulate network sidetone latency and prevent immediate feedback loops.
 
-### 31. 📱 Companion App OLED High-Contrast Theme
+### 31. Companion App OLED High-Contrast Theme
 * **Absolute Black Mode:** Toggles a flat absolute black theme (`#000000`) in the companion web header.
 * **Theme State Memory:** Saves theme preferences locally using browser `localStorage` to persist across page refreshes.
 
-### 32. 🔊 Noise Gate DSP
+### 32. Noise Gate DSP
 * **RMS Threshold Gating:** Analyzes Root-Mean-Square (RMS) amplitude of captured audio frames. Zeroes out audio frames that fall below a configurable threshold (e.g. -45 dB) before network transmission to suppress static hiss.
 
-### 33. 🎙️ Push-to-Talk (PTT) Latch Mode
+### 33. Push-to-Talk (PTT) Latch Mode
 * **Toggle Voice Transmit:** Toggles voice transmission on PTT hotkey press and ignores key release events, keeping transmission locked open until the same key is pressed again.
 
-### 34. 🗣️ Text-To-Speech (TTS) Accessibility Relay
+### 34. Text-To-Speech (TTS) Accessibility Relay
 * **Local Speech Synthesizer:** Reads incoming text chats, subtitles, and system alerts locally to only the player using Windows Speech Synthesis, preserving user privacy.
 
-### 35. 🤖 Voice Macro Sequence Executor
+### 35. Voice Macro Sequence Executor
 * **Visual Macro Builder:** Provides a settings tab to manage macros, reorder steps, interactively record simulated key bindings, and set step delays.
 
-### 36. 📞 Manufacturer-Specific Hailing Ringtone Profiles
+### 36. Manufacturer-Specific Hailing Ringtone Profiles
 * **Corporate Audioscapes:** Generates corporate hailing chimes representing major ship manufacturers (Aegis, Anvil, Drake, Origin, RSI) using mathematical NAudio wave synthesis.
 
-### 37. 🎙️ Interactive Audio Calibration Wizard
+### 37. Interactive Audio Calibration Wizard
 * **Local Diagnostics Buffer:** Records a rolling 5-second microphone audio buffer and plays it back locally with active voice modulators and DSP effects for testing.
 
-### 38. 📊 Companion App RSSI Canvas Graph
+### 38. Companion App RSSI Canvas Graph
 * **Active Diagnostics Hub:** Plots real-time latency, jitter, packet loss, and RSSI metrics on a scrolling wave graph, with an active diagnostics trigger button that draws scan lines on the web canvas.
 
-### 39. 🎙️ Voice Wake-Word Engine
+### 39. Voice Wake-Word Engine
 * **Hands-Free Activation:** Utilizes offline Whisper speech-to-text to automatically capture and execute voice commands upon detecting a configured wake-word trigger (e.g. "computer") on local voice segments.
 
 ---
