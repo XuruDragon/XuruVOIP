@@ -397,7 +397,10 @@ public class CompanionAppService : IDisposable
             pttChimeType = _viewModel.Config.Config.PttChimeType,
             proximityVolume = _viewModel.Config.Config.ProximityVolume,
             radioVolume = _viewModel.Config.Config.RadioVolume,
-            profileVolume = _viewModel.Config.Config.ProfileVolume
+            profileVolume = _viewModel.Config.Config.ProfileVolume,
+            whisperModeActive = _viewModel.WhisperModeActive,
+            enableMicLoopback = _viewModel.Config.Config.EnableMicLoopback,
+            isMicClipping = _viewModel.IsMicClipping
         };
 
         return JsonSerializer.Serialize(status);
@@ -589,6 +592,24 @@ public class CompanionAppService : IDisposable
                     _viewModel.Config.Config.PttChimeType = chimeProp.GetString() ?? "Military";
                     _viewModel.SaveConfig();
                     _viewModel.ApplySettings();
+                }
+                break;
+            case "toggle_whisper":
+                _viewModel.WhisperModeActive = !_viewModel.WhisperModeActive;
+                break;
+            case "toggle_loopback":
+                _viewModel.Config.Config.EnableMicLoopback = !_viewModel.Config.Config.EnableMicLoopback;
+                _viewModel.SaveConfig();
+                _viewModel.ApplySettings();
+                break;
+            case "capture_screenshot":
+                if (Application.Current != null && !Application.Current.Dispatcher.CheckAccess())
+                {
+                    Application.Current.Dispatcher.Invoke(() => _viewModel.CaptureGameScreenshot());
+                }
+                else
+                {
+                    _viewModel.CaptureGameScreenshot();
                 }
                 break;
         }
