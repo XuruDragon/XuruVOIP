@@ -14,7 +14,7 @@ namespace XuruVoipClient.Services;
 
 public class CompanionAppService : IDisposable
 {
-    private HttpListener? _listener;
+    private TcpListener? _listener;
     private CancellationTokenSource? _cts;
     private readonly MainViewModel _viewModel;
     private bool _running;
@@ -36,47 +36,21 @@ public class CompanionAppService : IDisposable
         if (port <= 0 || port > 65535) port = 8891;
         ActivePort = port;
 
-        _listener = new HttpListener();
-        _listener.Prefixes.Add($"http://localhost:{port}/");
-        _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
         try
         {
-            string localIp = GetLocalIPAddress();
-            if (!string.IsNullOrEmpty(localIp) && localIp != "127.0.0.1")
-            {
-                _listener.Prefixes.Add($"http://{localIp}:{port}/");
-            }
-        }
-        catch { }
-
-        try
-        {
+            _listener = new TcpListener(IPAddress.Any, port);
             _listener.Start();
             string localIp = GetLocalIPAddress();
             LogService.Info($"Companion HTTP API Server started on http://localhost:{port}/ and http://{localIp}:{port}/");
         }
-        catch (HttpListenerException)
-        {
-            // If it failed (likely due to access denied on local IP prefix), remove the local IP prefix and try again
-            _listener = new HttpListener();
-            _listener.Prefixes.Add($"http://localhost:{port}/");
-            _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
-            try
-            {
-                _listener.Start();
-                LogService.Info($"Companion HTTP API Server started (localhost fallback) on http://localhost:{port}/");
-            }
-            catch (Exception ex)
-            {
-                LogService.Error("Failed to start Companion HTTP API Server on localhost fallback", ex);
-            }
-        }
         catch (Exception ex)
         {
             LogService.Error("Failed to start Companion HTTP API Server", ex);
+            _running = false;
+            return;
         }
 
-        if (_listener != null && _listener.IsListening)
+        if (_listener != null)
         {
             Task.Run(() => ListenAsync(_cts.Token));
         }
@@ -90,7 +64,6 @@ public class CompanionAppService : IDisposable
         try
         {
             _listener?.Stop();
-            _listener?.Close();
         }
         catch { }
         _cts?.Dispose();
@@ -101,251 +74,333 @@ public class CompanionAppService : IDisposable
 
     private async Task ListenAsync(CancellationToken ct)
     {
-        while (!ct.IsCancellationRequested && _listener != null && _listener.IsListening)
+        while (!ct.IsCancellationRequested && _listener != null)
         {
             try
             {
-                var context = await _listener.GetContextAsync();
-                _ = Task.Run(() => HandleRequestAsync(context), ct);
+                var client = await _listener.AcceptTcpClientAsync(ct);
+                _ = Task.Run(() => HandleClientAsync(client), ct);
             }
             catch (Exception ex)
             {
                 if (ct.IsCancellationRequested) break;
-                LogService.Error("Error in HttpListener loop", ex);
+                LogService.Error("Error in TcpListener loop", ex);
             }
         }
     }
 
-    private async Task HandleRequestAsync(HttpListenerContext context)
+    private async Task HandleClientAsync(TcpClient client)
     {
-        var request = context.Request;
-        var response = context.Response;
-
-        // CORS headers
-        response.Headers.Add("Access-Control-Allow-Origin", "*");
-        response.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
-        response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-
-        if (request.HttpMethod == "OPTIONS")
-        {
-            response.StatusCode = (int)HttpStatusCode.NoContent;
-            response.Close();
-            return;
-        }
-
-        try
-        {
-            string urlPath = request.Url?.AbsolutePath ?? "/";
-            if (request.HttpMethod == "GET" && urlPath == "/")
-            {
-                // Serve Dashboard HTML page
-                response.ContentType = "text/html; charset=utf-8";
-                byte[] htmlBytes = Encoding.UTF8.GetBytes(HtmlDashboard);
-                response.ContentLength64 = htmlBytes.Length;
-                await response.OutputStream.WriteAsync(htmlBytes, 0, htmlBytes.Length);
-            }
-            else if (request.HttpMethod == "GET" && urlPath == "/api/status")
-            {
-                // Serve JSON status
-                response.ContentType = "application/json";
-                
-                var remotePositions = new System.Collections.Generic.Dictionary<string, object>();
-                object? localPos = null;
-                double headingX = 0;
-                double headingY = 1.0;
-
-                bool mapEnabled = _viewModel.Config.Config.EnableCompanionMap;
-                bool copied = false;
-                if (Application.Current != null && !Application.Current.Dispatcher.CheckAccess())
-                {
-                    try
-                    {
-                        var op = Application.Current.Dispatcher.InvokeAsync(() =>
-                        {
-                            if (mapEnabled)
-                            {
-                                foreach (var kvp in _viewModel.RemotePositions)
-                                {
-                                    remotePositions[kvp.Key] = new
-                                    {
-                                        x = kvp.Value.X,
-                                        y = kvp.Value.Y,
-                                        z = kvp.Value.Z,
-                                        zone = kvp.Value.Zone,
-                                        containerId = kvp.Value.ContainerID,
-                                        containerName = kvp.Value.ContainerName
-                                    };
-                                }
-                            }
-                            var lp = _viewModel.LastSentPos;
-                            if (lp != null && !lp.IsEmpty)
-                            {
-                                localPos = new
-                                {
-                                    x = lp.X,
-                                    y = lp.Y,
-                                    z = lp.Z,
-                                    zone = lp.Zone,
-                                    containerId = lp.ContainerID,
-                                    containerName = lp.ContainerName
-                                };
-                            }
-                            if (mapEnabled)
-                            {
-                                headingX = _viewModel.Playback.ListenerHeadingX;
-                                headingY = _viewModel.Playback.ListenerHeadingY;
-                            }
-                        });
-
-                        if (op.Task.Wait(100))
-                        {
-                            copied = true;
-                        }
-                    }
-                    catch
-                    {
-                        // Ignore and fallback
-                    }
-                }
-
-                if (!copied)
-                {
-                    try
-                    {
-                        if (mapEnabled)
-                        {
-                            foreach (var kvp in _viewModel.RemotePositions)
-                            {
-                                remotePositions[kvp.Key] = new
-                                {
-                                    x = kvp.Value.X,
-                                    y = kvp.Value.Y,
-                                    z = kvp.Value.Z,
-                                    zone = kvp.Value.Zone,
-                                    containerId = kvp.Value.ContainerID,
-                                    containerName = kvp.Value.ContainerName
-                                };
-                            }
-                        }
-                        var lp = _viewModel.LastSentPos;
-                        if (lp != null && !lp.IsEmpty)
-                        {
-                            localPos = new
-                            {
-                                x = lp.X,
-                                y = lp.Y,
-                                z = lp.Z,
-                                zone = lp.Zone,
-                                containerId = lp.ContainerID,
-                                containerName = lp.ContainerName
-                            };
-                        }
-                        if (mapEnabled)
-                        {
-                            headingX = _viewModel.Playback.ListenerHeadingX;
-                            headingY = _viewModel.Playback.ListenerHeadingY;
-                        }
-                    }
-                    catch
-                    {
-                        // If dictionary is modified during direct read, we just return whatever we got
-                    }
-                }
-
-                var status = new
-                {
-                    username = _viewModel.Config.Config.Username,
-                    activeChannel = _viewModel.ActiveChannelName,
-                    availableChannels = _viewModel.AvailableChannels,
-                    micProximityMuted = _viewModel.MicProximityMuted,
-                    micRadioMuted = _viewModel.MicRadioMuted,
-                    micProfileMuted = _viewModel.MicProfileMuted,
-                    audioProximityMuted = _viewModel.AudioProximityMuted,
-                    audioRadioMuted = _viewModel.AudioRadioMuted,
-                    audioProfileMuted = _viewModel.AudioProfileMuted,
-                    isHelmetOn = _viewModel.IsHelmetOn,
-                    activeSpeakers = _viewModel.Playback.GetActiveSpeakers(400),
-                    voiceChangerType = _viewModel.Config.Config.VoiceChangerType,
-                    voiceChangerEnabled = _viewModel.Config.Config.EnableVoiceChanger,
-                    posConnected = _viewModel.PosConnected,
-                    audioConnected = _viewModel.AudioConnected,
-                    gforce = _viewModel.GForce,
-                    exertion = _viewModel.Exertion,
-                    enableExertionDistortion = _viewModel.Config.Config.EnableExertionDistortion,
-                    isRadioRepeater = _viewModel.Config.Config.IsRadioRepeater,
-                    enableRadioRepeaters = _viewModel.Config.Config.EnableRadioRepeaters,
-                    enableShipPa = _viewModel.Config.Config.EnableShipPa,
-                    isPttPaDown = _viewModel.IsPttPaDown,
-                    enableCompanionMap = mapEnabled,
-                    localPos = localPos,
-                    heading = mapEnabled ? new { x = headingX, y = headingY } : null,
-                    remotePositions = mapEnabled ? remotePositions : null,
-                    enableIntercomDegradation = _viewModel.Config.Config.EnableIntercomDegradation,
-                    intercomShieldHitsEnabled = _viewModel.Config.Config.IntercomShieldHitsEnabled,
-                    intercomCriticalPowerEnabled = _viewModel.Config.Config.IntercomCriticalPowerEnabled,
-                    intercomQuantumTravelEnabled = _viewModel.Config.Config.IntercomQuantumTravelEnabled,
-                    intercomState = _viewModel.IntercomState.ToString(),
-                    voiceCommandsEnabled = _viewModel.Config.Config.EnableVoiceCommands,
-                    isListening = _viewModel.IsVoiceListening,
-                    lastRecognizedCommand = _viewModel.VoiceCommandStatusText,
-                    hailState = _viewModel.CurrentHailState.ToString(),
-                    hailPeerName = _viewModel.HailPeerName,
-                    enableHrtf = _viewModel.Config.Config.EnableHrtf,
-                    enableVisorSpectrogram = _viewModel.Config.Config.EnableVisorSpectrogram,
-                    enableTranslationSubtitles = _viewModel.Config.Config.EnableTranslationSubtitles,
-                    hudTheme = _viewModel.Config.Config.HudTheme,
-                    overlayPosition = _viewModel.Config.Config.OverlayPosition,
-                    hudShowRadar = _viewModel.Config.Config.HudShowRadar,
-                    hudShowActiveSpeakers = _viewModel.Config.Config.HudShowActiveSpeakers,
-                    hudShowChannel = _viewModel.Config.Config.HudShowChannel,
-                    pttChimeType = _viewModel.Config.Config.PttChimeType,
-                    proximityVolume = _viewModel.Config.Config.ProximityVolume,
-                    radioVolume = _viewModel.Config.Config.RadioVolume,
-                    profileVolume = _viewModel.Config.Config.ProfileVolume
-                };
-
-                string json = JsonSerializer.Serialize(status);
-                byte[] jsonBytes = Encoding.UTF8.GetBytes(json);
-                response.ContentLength64 = jsonBytes.Length;
-                await response.OutputStream.WriteAsync(jsonBytes, 0, jsonBytes.Length);
-            }
-            else if (request.HttpMethod == "POST" && urlPath == "/api/action")
-            {
-                // Process JSON action
-                using var reader = new StreamReader(request.InputStream);
-                string body = await reader.ReadToEndAsync();
-                using var doc = JsonDocument.Parse(body);
-                var root = doc.RootElement;
-                if (root.TryGetProperty("action", out var actionProp))
-                {
-                    string action = actionProp.GetString() ?? "";
-                    await ExecuteActionAsync(action, root);
-                }
-
-                response.StatusCode = (int)HttpStatusCode.OK;
-                response.ContentType = "application/json";
-                byte[] okBytes = Encoding.UTF8.GetBytes("{\"status\":\"ok\"}");
-                response.ContentLength64 = okBytes.Length;
-                await response.OutputStream.WriteAsync(okBytes, 0, okBytes.Length);
-            }
-            else
-            {
-                response.StatusCode = (int)HttpStatusCode.NotFound;
-            }
-        }
-        catch (Exception ex)
-        {
-            LogService.Error("Error handling companion API request", ex);
-            response.StatusCode = (int)HttpStatusCode.InternalServerError;
-        }
-        finally
+        using (client)
         {
             try
             {
-                response.Close();
+                using (var stream = client.GetStream())
+                {
+                    var headerBuilder = new StringBuilder();
+                    byte[] buffer = new byte[4096];
+                    int bytesRead;
+                    string headersStr = "";
+                    int doubleLineBreakIndex = -1;
+
+                    while ((bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length)) > 0)
+                    {
+                        string chunk = Encoding.UTF8.GetString(buffer, 0, bytesRead);
+                        headerBuilder.Append(chunk);
+                        headersStr = headerBuilder.ToString();
+                        doubleLineBreakIndex = headersStr.IndexOf("\r\n\r\n");
+                        if (doubleLineBreakIndex >= 0)
+                        {
+                            break;
+                        }
+                        if (headersStr.Length > 8192)
+                        {
+                            return;
+                        }
+                    }
+
+                    if (doubleLineBreakIndex < 0) return;
+
+                    string headerPart = headersStr.Substring(0, doubleLineBreakIndex);
+                    string bodyPart = headersStr.Substring(doubleLineBreakIndex + 4);
+
+                    string[] lines = headerPart.Split(new[] { "\r\n" }, StringSplitOptions.None);
+                    if (lines.Length == 0) return;
+
+                    string[] requestLine = lines[0].Split(' ');
+                    if (requestLine.Length < 2) return;
+
+                    string method = requestLine[0].ToUpper();
+                    string urlPath = requestLine[1];
+
+                    int qIdx = urlPath.IndexOf('?');
+                    if (qIdx >= 0)
+                    {
+                        urlPath = urlPath.Substring(0, qIdx);
+                    }
+
+                    int contentLength = 0;
+                    foreach (string line in lines)
+                    {
+                        if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            int.TryParse(line.Substring(15).Trim(), out contentLength);
+                        }
+                    }
+
+                    string requestBody = "";
+                    if (method == "POST" && contentLength > 0)
+                    {
+                        var bodyBuilder = new StringBuilder(bodyPart);
+                        byte[] bodyBytes = Encoding.UTF8.GetBytes(bodyPart);
+                        int remaining = contentLength - bodyBytes.Length;
+
+                        while (remaining > 0 && (bytesRead = await stream.ReadAsync(buffer, 0, Math.Min(buffer.Length, remaining))) > 0)
+                        {
+                            bodyBuilder.Append(Encoding.UTF8.GetString(buffer, 0, bytesRead));
+                            remaining -= bytesRead;
+                        }
+                        requestBody = bodyBuilder.ToString();
+                    }
+
+                    string responseStatus = "200 OK";
+                    string contentType = "text/plain";
+                    byte[] responseBodyBytes = Array.Empty<byte>();
+
+                    if (method == "OPTIONS")
+                    {
+                        responseStatus = "204 No Content";
+                    }
+                    else if (method == "GET" && urlPath == "/")
+                    {
+                        responseStatus = "200 OK";
+                        contentType = "text/html; charset=utf-8";
+                        responseBodyBytes = Encoding.UTF8.GetBytes(HtmlDashboard);
+                    }
+                    else if (method == "GET" && urlPath == "/api/status")
+                    {
+                        responseStatus = "200 OK";
+                        contentType = "application/json";
+                        string json = GetStatusJson();
+                        responseBodyBytes = Encoding.UTF8.GetBytes(json);
+                    }
+                    else if (method == "POST" && urlPath == "/api/action")
+                    {
+                        responseStatus = "200 OK";
+                        contentType = "application/json";
+                        try
+                        {
+                            using (var doc = JsonDocument.Parse(requestBody))
+                            {
+                                var root = doc.RootElement;
+                                if (root.TryGetProperty("action", out var actionProp))
+                                {
+                                    string action = actionProp.GetString() ?? "";
+                                    await ExecuteActionAsync(action, root);
+                                }
+                            }
+                            responseBodyBytes = Encoding.UTF8.GetBytes("{\"status\":\"ok\"}");
+                        }
+                        catch (Exception ex)
+                        {
+                            LogService.Error("Error processing POST action", ex);
+                            responseStatus = "500 Internal Server Error";
+                            responseBodyBytes = Encoding.UTF8.GetBytes("{\"error\":\"Internal Server Error\"}");
+                        }
+                    }
+                    else
+                    {
+                        responseStatus = "404 Not Found";
+                        responseBodyBytes = Encoding.UTF8.GetBytes("Not Found");
+                    }
+
+                    var sb = new StringBuilder();
+                    sb.Append($"HTTP/1.1 {responseStatus}\r\n");
+                    sb.Append("Server: XuruVOIP\r\n");
+                    sb.Append("Access-Control-Allow-Origin: *\r\n");
+                    sb.Append("Access-Control-Allow-Headers: Content-Type\r\n");
+                    sb.Append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n");
+                    if (responseBodyBytes.Length > 0)
+                    {
+                        sb.Append($"Content-Type: {contentType}\r\n");
+                        sb.Append($"Content-Length: {responseBodyBytes.Length}\r\n");
+                    }
+                    sb.Append("Connection: close\r\n\r\n");
+
+                    byte[] headerBytes = Encoding.UTF8.GetBytes(sb.ToString());
+                    await stream.WriteAsync(headerBytes, 0, headerBytes.Length);
+                    if (responseBodyBytes.Length > 0)
+                    {
+                        await stream.WriteAsync(responseBodyBytes, 0, responseBodyBytes.Length);
+                    }
+                    await stream.FlushAsync();
+                }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                LogService.Error("Error handling companion TCP client", ex);
+            }
         }
+    }
+
+    private string GetStatusJson()
+    {
+        var remotePositions = new System.Collections.Generic.Dictionary<string, object>();
+        object? localPos = null;
+        double headingX = 0;
+        double headingY = 1.0;
+
+        bool mapEnabled = _viewModel.Config.Config.EnableCompanionMap;
+        bool copied = false;
+        if (Application.Current != null && !Application.Current.Dispatcher.CheckAccess())
+        {
+            try
+            {
+                var op = Application.Current.Dispatcher.InvokeAsync(() =>
+                {
+                    if (mapEnabled)
+                    {
+                        foreach (var kvp in _viewModel.RemotePositions)
+                        {
+                            remotePositions[kvp.Key] = new
+                            {
+                                x = kvp.Value.X,
+                                y = kvp.Value.Y,
+                                z = kvp.Value.Z,
+                                zone = kvp.Value.Zone,
+                                containerId = kvp.Value.ContainerID,
+                                containerName = kvp.Value.ContainerName
+                            };
+                        }
+                    }
+                    var lp = _viewModel.LastSentPos;
+                    if (lp != null && !lp.IsEmpty)
+                    {
+                        localPos = new
+                        {
+                            x = lp.X,
+                            y = lp.Y,
+                            z = lp.Z,
+                            zone = lp.Zone,
+                            containerId = lp.ContainerID,
+                            containerName = lp.ContainerName
+                        };
+                    }
+                    if (mapEnabled)
+                    {
+                        headingX = _viewModel.Playback.ListenerHeadingX;
+                        headingY = _viewModel.Playback.ListenerHeadingY;
+                    }
+                });
+
+                if (op.Task.Wait(100))
+                {
+                    copied = true;
+                }
+            }
+            catch
+            {
+                // Ignore and fallback
+            }
+        }
+
+        if (!copied)
+        {
+            try
+            {
+                if (mapEnabled)
+                {
+                    foreach (var kvp in _viewModel.RemotePositions)
+                    {
+                        remotePositions[kvp.Key] = new
+                        {
+                            x = kvp.Value.X,
+                            y = kvp.Value.Y,
+                            z = kvp.Value.Z,
+                            zone = kvp.Value.Zone,
+                            containerId = kvp.Value.ContainerID,
+                            containerName = kvp.Value.ContainerName
+                        };
+                    }
+                }
+                var lp = _viewModel.LastSentPos;
+                if (lp != null && !lp.IsEmpty)
+                {
+                    localPos = new
+                    {
+                        x = lp.X,
+                        y = lp.Y,
+                        z = lp.Z,
+                        zone = lp.Zone,
+                        containerId = lp.ContainerID,
+                        containerName = lp.ContainerName
+                    };
+                }
+                if (mapEnabled)
+                {
+                    headingX = _viewModel.Playback.ListenerHeadingX;
+                    headingY = _viewModel.Playback.ListenerHeadingY;
+                }
+            }
+            catch
+            {
+                // If dictionary is modified during direct read, we just return whatever we got
+            }
+        }
+
+        var status = new
+        {
+            username = _viewModel.Config.Config.Username,
+            activeChannel = _viewModel.ActiveChannelName,
+            availableChannels = _viewModel.AvailableChannels,
+            micProximityMuted = _viewModel.MicProximityMuted,
+            micRadioMuted = _viewModel.MicRadioMuted,
+            micProfileMuted = _viewModel.MicProfileMuted,
+            audioProximityMuted = _viewModel.AudioProximityMuted,
+            audioRadioMuted = _viewModel.AudioRadioMuted,
+            audioProfileMuted = _viewModel.AudioProfileMuted,
+            isHelmetOn = _viewModel.IsHelmetOn,
+            activeSpeakers = _viewModel.Playback.GetActiveSpeakers(400),
+            voiceChangerType = _viewModel.Config.Config.VoiceChangerType,
+            voiceChangerEnabled = _viewModel.Config.Config.EnableVoiceChanger,
+            posConnected = _viewModel.PosConnected,
+            audioConnected = _viewModel.AudioConnected,
+            gforce = _viewModel.GForce,
+            exertion = _viewModel.Exertion,
+            enableExertionDistortion = _viewModel.Config.Config.EnableExertionDistortion,
+            isRadioRepeater = _viewModel.Config.Config.IsRadioRepeater,
+            enableRadioRepeaters = _viewModel.Config.Config.EnableRadioRepeaters,
+            enableShipPa = _viewModel.Config.Config.EnableShipPa,
+            isPttPaDown = _viewModel.IsPttPaDown,
+            enableCompanionMap = mapEnabled,
+            localPos = localPos,
+            heading = mapEnabled ? new { x = headingX, y = headingY } : null,
+            remotePositions = mapEnabled ? remotePositions : null,
+            enableIntercomDegradation = _viewModel.Config.Config.EnableIntercomDegradation,
+            intercomShieldHitsEnabled = _viewModel.Config.Config.IntercomShieldHitsEnabled,
+            intercomCriticalPowerEnabled = _viewModel.Config.Config.IntercomCriticalPowerEnabled,
+            intercomQuantumTravelEnabled = _viewModel.Config.Config.IntercomQuantumTravelEnabled,
+            intercomState = _viewModel.IntercomState.ToString(),
+            voiceCommandsEnabled = _viewModel.Config.Config.EnableVoiceCommands,
+            isListening = _viewModel.IsVoiceListening,
+            lastRecognizedCommand = _viewModel.VoiceCommandStatusText,
+            hailState = _viewModel.CurrentHailState.ToString(),
+            hailPeerName = _viewModel.HailPeerName,
+            enableHrtf = _viewModel.Config.Config.EnableHrtf,
+            enableVisorSpectrogram = _viewModel.Config.Config.EnableVisorSpectrogram,
+            enableTranslationSubtitles = _viewModel.Config.Config.EnableTranslationSubtitles,
+            hudTheme = _viewModel.Config.Config.HudTheme,
+            overlayPosition = _viewModel.Config.Config.OverlayPosition,
+            hudShowRadar = _viewModel.Config.Config.HudShowRadar,
+            hudShowActiveSpeakers = _viewModel.Config.Config.HudShowActiveSpeakers,
+            hudShowChannel = _viewModel.Config.Config.HudShowChannel,
+            pttChimeType = _viewModel.Config.Config.PttChimeType,
+            proximityVolume = _viewModel.Config.Config.ProximityVolume,
+            radioVolume = _viewModel.Config.Config.RadioVolume,
+            profileVolume = _viewModel.Config.Config.ProfileVolume
+        };
+
+        return JsonSerializer.Serialize(status);
     }
 
     private async Task ExecuteActionAsync(string action, JsonElement root)

@@ -11,6 +11,7 @@
 XuruVoipClient.Package/cert.pfx
 XuruVoipClient.Package/cert.ps1
 XuruVoipClient.Package/pfx-encoded-bytes2.txt
+XuruVoipClient.Package/obj/
 
 .agents
 node_modules/

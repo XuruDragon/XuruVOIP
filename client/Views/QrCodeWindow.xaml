@@ -31,9 +31,9 @@
                 <Grid Margin="16,0">
                     <TextBlock Text="{DynamicResource HeaderQrModal}" Foreground="{StaticResource TextPrimary}"
                                FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <Button Content="✕" Width="24" Height="24" FontSize="11"
-                            Style="{StaticResource GhostButton}" HorizontalAlignment="Right"
-                            VerticalAlignment="Center" Click="Close_Click"/>
+                    <Button Content="✕" Width="28" Height="28" FontSize="12"
+        Style="{StaticResource GhostButton}" Padding="0"
+        HorizontalAlignment="Right" Click="Close_Click"/>
                 </Grid>
             </Border>
 
