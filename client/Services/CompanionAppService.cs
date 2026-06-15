@@ -252,7 +252,7 @@ public class CompanionAppService : IDisposable
 
         bool mapEnabled = _viewModel.Config.Config.EnableCompanionMap;
         bool copied = false;
-        if (Application.Current != null && !Application.Current.Dispatcher.CheckAccess())
+        if (Application.Current != null && !_viewModel.DisableDispatcherRouting && !Application.Current.Dispatcher.CheckAccess())
         {
             try
             {
@@ -603,7 +603,7 @@ public class CompanionAppService : IDisposable
                 _viewModel.ApplySettings();
                 break;
             case "capture_screenshot":
-                if (Application.Current != null && !Application.Current.Dispatcher.CheckAccess())
+                if (Application.Current != null && !_viewModel.DisableDispatcherRouting && !Application.Current.Dispatcher.CheckAccess())
                 {
                     Application.Current.Dispatcher.Invoke(() => _viewModel.CaptureGameScreenshot());
                 }

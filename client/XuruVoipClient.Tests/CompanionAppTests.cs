@@ -13,7 +13,7 @@ namespace XuruVoipClient.Tests;
 
 public class CompanionAppTests
 {
-    static CompanionAppTests()
+    public CompanionAppTests()
     {
         UiTests.InitializeWpfApplication();
     }
@@ -68,6 +68,7 @@ public class CompanionAppTests
         try
         {
             await using var vm = new MainViewModel();
+            vm.DisableDispatcherRouting = true;
             Assert.Equal("TestPlayer", vm.Config.Config.Username);
 
             // Since CompanionAppService is started in vm constructor (because EnableCompanionApp is true by default),
@@ -75,7 +76,7 @@ public class CompanionAppTests
             using var client = new HttpClient();
 
             // 1. Test GET /api/status
-            var statusResponse = await client.GetAsync($"http://localhost:{port}/api/status");
+            var statusResponse = await client.GetAsync($"http://127.0.0.1:{port}/api/status");
             Assert.True(statusResponse.IsSuccessStatusCode);
 
             string statusJson = await statusResponse.Content.ReadAsStringAsync();
@@ -98,7 +99,7 @@ public class CompanionAppTests
 
             // Toggle EnableCompanionMap to true and verify
             vm.Config.Config.EnableCompanionMap = true;
-            var statusResponseMap = await client.GetAsync($"http://localhost:{port}/api/status");
+            var statusResponseMap = await client.GetAsync($"http://127.0.0.1:{port}/api/status");
             Assert.True(statusResponseMap.IsSuccessStatusCode);
             string statusJsonMap = await statusResponseMap.Content.ReadAsStringAsync();
             using var docMap = JsonDocument.Parse(statusJsonMap);
@@ -114,7 +115,7 @@ public class CompanionAppTests
             var actionPayload = new { action = "toggle_proximity_mute" };
             var content = new StringContent(JsonSerializer.Serialize(actionPayload), Encoding.UTF8, "application/json");
 
-            var actionResponse = await client.PostAsync($"http://localhost:{port}/api/action", content);
+            var actionResponse = await client.PostAsync($"http://127.0.0.1:{port}/api/action", content);
             Assert.True(actionResponse.IsSuccessStatusCode);
 
             // Wait a brief moment for dispatcher to update
@@ -124,7 +125,7 @@ public class CompanionAppTests
             Assert.True(vm.MicProximityMuted);
 
             // 3. Test GET /api/status shows the updated state
-            var statusResponse2 = await client.GetAsync($"http://localhost:{port}/api/status");
+            var statusResponse2 = await client.GetAsync($"http://127.0.0.1:{port}/api/status");
             Assert.True(statusResponse2.IsSuccessStatusCode);
             string statusJson2 = await statusResponse2.Content.ReadAsStringAsync();
             using var doc2 = JsonDocument.Parse(statusJson2);
@@ -133,32 +134,32 @@ public class CompanionAppTests
             // 4. Test POST HUD customization actions
             var themePayload = new { action = "set_hud_theme", theme = "Anvil" };
             var themeContent = new StringContent(JsonSerializer.Serialize(themePayload), Encoding.UTF8, "application/json");
-            var themeRes = await client.PostAsync($"http://localhost:{port}/api/action", themeContent);
+            var themeRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", themeContent);
             Assert.True(themeRes.IsSuccessStatusCode);
 
             var posPayload = new { action = "set_hud_position", position = "BottomRight" };
             var posContent = new StringContent(JsonSerializer.Serialize(posPayload), Encoding.UTF8, "application/json");
-            var posRes = await client.PostAsync($"http://localhost:{port}/api/action", posContent);
+            var posRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", posContent);
             Assert.True(posRes.IsSuccessStatusCode);
 
             var radarPayload = new { action = "toggle_hud_radar" };
             var radarContent = new StringContent(JsonSerializer.Serialize(radarPayload), Encoding.UTF8, "application/json");
-            var radarRes = await client.PostAsync($"http://localhost:{port}/api/action", radarContent);
+            var radarRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", radarContent);
             Assert.True(radarRes.IsSuccessStatusCode);
 
             var spkPayload = new { action = "toggle_hud_speakers" };
             var spkContent = new StringContent(JsonSerializer.Serialize(spkPayload), Encoding.UTF8, "application/json");
-            var spkRes = await client.PostAsync($"http://localhost:{port}/api/action", spkContent);
+            var spkRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", spkContent);
             Assert.True(spkRes.IsSuccessStatusCode);
 
             var chanPayload = new { action = "toggle_hud_channel" };
             var chanContent = new StringContent(JsonSerializer.Serialize(chanPayload), Encoding.UTF8, "application/json");
-            var chanRes = await client.PostAsync($"http://localhost:{port}/api/action", chanContent);
+            var chanRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", chanContent);
             Assert.True(chanRes.IsSuccessStatusCode);
 
             var chimePayload = new { action = "set_chime_type", type = "Industrial" };
             var chimeContent = new StringContent(JsonSerializer.Serialize(chimePayload), Encoding.UTF8, "application/json");
-            var chimeRes = await client.PostAsync($"http://localhost:{port}/api/action", chimeContent);
+            var chimeRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", chimeContent);
             Assert.True(chimeRes.IsSuccessStatusCode);
 
             // Wait a brief moment for dispatcher to update
@@ -172,7 +173,7 @@ public class CompanionAppTests
             Assert.Equal("Industrial", vm.Config.Config.PttChimeType);
 
             // 5. Verify status GET reflects the modified settings
-            var statusResponse3 = await client.GetAsync($"http://localhost:{port}/api/status");
+            var statusResponse3 = await client.GetAsync($"http://127.0.0.1:{port}/api/status");
             Assert.True(statusResponse3.IsSuccessStatusCode);
             string statusJson3 = await statusResponse3.Content.ReadAsStringAsync();
             using var doc3 = JsonDocument.Parse(statusJson3);
@@ -188,13 +189,13 @@ public class CompanionAppTests
             bool initialVoiceCommands = vm.Config.Config.EnableVoiceCommands;
             var voiceCmdPayload = new { action = "toggle_voice_commands" };
             var voiceCmdContent = new StringContent(JsonSerializer.Serialize(voiceCmdPayload), Encoding.UTF8, "application/json");
-            var voiceCmdRes = await client.PostAsync($"http://localhost:{port}/api/action", voiceCmdContent);
+            var voiceCmdRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", voiceCmdContent);
             Assert.True(voiceCmdRes.IsSuccessStatusCode);
 
             // 7. Test POST cycle_hud_theme
             var cycleThemePayload = new { action = "cycle_hud_theme" };
             var cycleThemeContent = new StringContent(JsonSerializer.Serialize(cycleThemePayload), Encoding.UTF8, "application/json");
-            var cycleThemeRes = await client.PostAsync($"http://localhost:{port}/api/action", cycleThemeContent);
+            var cycleThemeRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", cycleThemeContent);
             Assert.True(cycleThemeRes.IsSuccessStatusCode);
 
             // Wait a brief moment for dispatcher to update
@@ -205,7 +206,7 @@ public class CompanionAppTests
             Assert.Equal(!initialVoiceCommands, vm.Config.Config.EnableVoiceCommands);
 
             // 8. Verify status GET reflects the modified settings
-            var statusResponse4 = await client.GetAsync($"http://localhost:{port}/api/status");
+            var statusResponse4 = await client.GetAsync($"http://127.0.0.1:{port}/api/status");
             Assert.True(statusResponse4.IsSuccessStatusCode);
             string statusJson4 = await statusResponse4.Content.ReadAsStringAsync();
             using var doc4 = JsonDocument.Parse(statusJson4);
@@ -214,7 +215,7 @@ public class CompanionAppTests
             Assert.Equal(!initialVoiceCommands, root4.GetProperty("voiceCommandsEnabled").GetBoolean());
 
             // 9. Test POST set_volume
-            var statusResponseVol = await client.GetAsync($"http://localhost:{port}/api/status");
+            var statusResponseVol = await client.GetAsync($"http://127.0.0.1:{port}/api/status");
             Assert.True(statusResponseVol.IsSuccessStatusCode);
             string statusJsonVol = await statusResponseVol.Content.ReadAsStringAsync();
             using (var docVol = JsonDocument.Parse(statusJsonVol))
@@ -224,14 +225,14 @@ public class CompanionAppTests
 
             var volPayload = new { action = "set_volume", channel = "proximity", volume = 75.0 };
             var volContent = new StringContent(JsonSerializer.Serialize(volPayload), Encoding.UTF8, "application/json");
-            var volRes = await client.PostAsync($"http://localhost:{port}/api/action", volContent);
+            var volRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", volContent);
             Assert.True(volRes.IsSuccessStatusCode);
 
             await Task.Delay(150);
 
             Assert.Equal(75.0, vm.Config.Config.ProximityVolume);
 
-            var statusResponseVol2 = await client.GetAsync($"http://localhost:{port}/api/status");
+            var statusResponseVol2 = await client.GetAsync($"http://127.0.0.1:{port}/api/status");
             Assert.True(statusResponseVol2.IsSuccessStatusCode);
             string statusJsonVol2 = await statusResponseVol2.Content.ReadAsStringAsync();
             using (var docVol2 = JsonDocument.Parse(statusJsonVol2))
@@ -240,7 +241,7 @@ public class CompanionAppTests
             }
 
             // 10. Test new status fields (defaults)
-            var statusResponseNew = await client.GetAsync($"http://localhost:{port}/api/status");
+            var statusResponseNew = await client.GetAsync($"http://127.0.0.1:{port}/api/status");
             Assert.True(statusResponseNew.IsSuccessStatusCode);
             string statusJsonNew = await statusResponseNew.Content.ReadAsStringAsync();
             using (var docNew = JsonDocument.Parse(statusJsonNew))
@@ -254,19 +255,19 @@ public class CompanionAppTests
             // 11. Test POST toggle_whisper
             var whisperPayload = new { action = "toggle_whisper" };
             var whisperContent = new StringContent(JsonSerializer.Serialize(whisperPayload), Encoding.UTF8, "application/json");
-            var whisperRes = await client.PostAsync($"http://localhost:{port}/api/action", whisperContent);
+            var whisperRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", whisperContent);
             Assert.True(whisperRes.IsSuccessStatusCode);
 
             // 12. Test POST toggle_loopback
             var loopbackPayload = new { action = "toggle_loopback" };
             var loopbackContent = new StringContent(JsonSerializer.Serialize(loopbackPayload), Encoding.UTF8, "application/json");
-            var loopbackRes = await client.PostAsync($"http://localhost:{port}/api/action", loopbackContent);
+            var loopbackRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", loopbackContent);
             Assert.True(loopbackRes.IsSuccessStatusCode);
 
             // 13. Test POST capture_screenshot
             var screenshotPayload = new { action = "capture_screenshot" };
             var screenshotContent = new StringContent(JsonSerializer.Serialize(screenshotPayload), Encoding.UTF8, "application/json");
-            var screenshotRes = await client.PostAsync($"http://localhost:{port}/api/action", screenshotContent);
+            var screenshotRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", screenshotContent);
             Assert.True(screenshotRes.IsSuccessStatusCode);
 
             await Task.Delay(150);
@@ -276,7 +277,7 @@ public class CompanionAppTests
             Assert.True(vm.Config.Config.EnableMicLoopback);
 
             // Verify status GET reflects the modified settings
-            var statusResponseNew2 = await client.GetAsync($"http://localhost:{port}/api/status");
+            var statusResponseNew2 = await client.GetAsync($"http://127.0.0.1:{port}/api/status");
             Assert.True(statusResponseNew2.IsSuccessStatusCode);
             string statusJsonNew2 = await statusResponseNew2.Content.ReadAsStringAsync();
             using (var docNew2 = JsonDocument.Parse(statusJsonNew2))

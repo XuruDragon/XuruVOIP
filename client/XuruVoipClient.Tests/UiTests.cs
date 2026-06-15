@@ -12,20 +12,34 @@ namespace XuruVoipClient.Tests;
 
 public class UiTests
 {
-    static UiTests()
+    public UiTests()
     {
         InitializeWpfApplication();
     }
 
     public static void InitializeWpfApplication()
     {
-        if (Application.Current == null)
-        {
-            _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
-            var app = new XuruVoipClient.App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-            app.InitializeComponent();
-        }
+        ResetWpfApplication();
+        _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
+        var app = new XuruVoipClient.App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.InitializeComponent();
         App.SetLanguage("en");
+    }
+
+    public static void ResetWpfApplication()
+    {
+        try
+        {
+            if (Application.Current != null)
+            {
+                var appInstanceField = typeof(Application).GetField("_appInstance", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+                appInstanceField?.SetValue(null, null);
+
+                var appCreatedField = typeof(Application).GetField("_appCreatedInThisAppDomain", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+                appCreatedField?.SetValue(null, false);
+            }
+        }
+        catch { }
     }
 
     [StaFact]
@@ -33,6 +47,7 @@ public class UiTests
     {
         // GIVEN
         await using var vm = new MainViewModel();
+        vm.DisableDispatcherRouting = true;
         var window = new SettingsWindow(vm);
 
         // WHEN
@@ -56,6 +71,7 @@ public class UiTests
     {
         // GIVEN
         await using var vm = new MainViewModel();
+        vm.DisableDispatcherRouting = true;
 
         // THEN (Disconnected by default)
         Assert.Equal("--", vm.Latency);
