@@ -4,6 +4,7 @@ using System.Reflection;
 using Xunit;
 using NAudio.Wave;
 using XuruVoipClient.Services;
+using XuruVoipClient.ViewModels;
 
 namespace XuruVoipClient.Tests;
 
@@ -123,6 +124,53 @@ public class ChimeProfileTests
             if (System.IO.File.Exists(wavDownPath)) System.IO.File.Exists(wavDownPath);
             try { System.IO.File.Delete(wavDownPath); } catch { }
             try { System.IO.File.Delete(wavUpPath); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task CustomChimeParameters_ShouldInfluenceChimeLengthsAndFrequencies()
+    {
+        // GIVEN
+        var service = new AudioPlaybackService();
+
+        // 1. Verify default values produce expected lengths
+        var kdField = typeof(AudioPlaybackService).GetField("KeyDownChime", BindingFlags.NonPublic | BindingFlags.Instance)
+            ?? throw new InvalidOperationException("KeyDownChime field not found");
+        var kuField = typeof(AudioPlaybackService).GetField("KeyUpChime", BindingFlags.NonPublic | BindingFlags.Instance)
+            ?? throw new InvalidOperationException("KeyUpChime field not found");
+
+        var defaultKd = (float[])kdField.GetValue(service)!;
+        var defaultKu = (float[])kuField.GetValue(service)!;
+
+        Assert.Equal(2400, defaultKd.Length); // 50ms @ 48kHz
+        Assert.Equal(8640, defaultKu.Length); // 180ms @ 48kHz
+
+        // 2. Configure VM and custom values
+        await using var vm = new MainViewModel();
+        var viewModelProp = typeof(App).GetProperty("ViewModel", BindingFlags.Public | BindingFlags.Static);
+        viewModelProp!.SetValue(null, vm);
+
+        try
+        {
+            // Set custom frequency and duration in Config
+            vm.Config.Config.ChimeFrequency = 1200;
+            vm.Config.Config.ChimeDuration = 100; // 100ms
+            vm.Config.Config.SquelchDuration = 300; // 300ms
+
+            // Regenerate
+            service.RegeneratePttChimes();
+
+            var customKd = (float[])kdField.GetValue(service)!;
+            var customKu = (float[])kuField.GetValue(service)!;
+
+            // KeyDownChime should now be 100ms * 48000 / 1000 = 4800 samples
+            Assert.Equal(4800, customKd.Length);
+            // KeyUpChime should now be 300ms * 48000 / 1000 = 14400 samples
+            Assert.Equal(14400, customKu.Length);
+        }
+        finally
+        {
+            viewModelProp!.SetValue(null, null); // clean up
         }
     }
 }

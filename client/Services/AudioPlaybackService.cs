@@ -186,21 +186,31 @@ public class AudioPlaybackService : IDisposable
 
     private static float[] GenerateKeyDownChime()
     {
-        // 50ms chime at 48000Hz = 2400 samples
-        int samples = 48000 * 50 / 1000;
+        var cfg = App.ViewModel?.Config?.Config;
+        int freqVal = (cfg != null) ? cfg.ChimeFrequency : 900;
+        int durationMs = (cfg != null) ? cfg.ChimeDuration : 50;
+
+        // durationMs chime at 48000Hz
+        int samples = 48000 * durationMs / 1000;
+        if (samples <= 0) samples = 1;
         float[] buffer = new float[samples];
+        double durSec = durationMs / 1000.0;
         for (int i = 0; i < samples; i++)
         {
             double t = (double)i / 48000.0;
-            // frequency sweep from 900Hz down to 700Hz
-            double freq = 900.0 - (t / 0.05) * 200.0;
+            // frequency sweep from freqVal down to freqVal - 200Hz
+            double freq = freqVal - (durSec > 0 ? (t / durSec) * 200.0 : 0);
             double angle = 2 * Math.PI * freq * t;
             float sample = (float)Math.Sin(angle);
 
             // Envelope: linear fade-in (5ms) and fade-out (5ms)
             float env = 1.0f;
-            if (i < 240) env = i / 240.0f;
-            else if (i > samples - 240) env = (samples - i) / 240.0f;
+            int fadeSamples = Math.Min(240, samples / 2);
+            if (fadeSamples > 0)
+            {
+                if (i < fadeSamples) env = (float)i / fadeSamples;
+                else if (i > samples - fadeSamples) env = (float)(samples - i) / fadeSamples;
+            }
 
             buffer[i] = sample * env * 0.15f; // Quiet chime (15%)
         }
@@ -209,8 +219,12 @@ public class AudioPlaybackService : IDisposable
 
     private static float[] GenerateKeyUpChime()
     {
-        // 180ms white noise at 48000Hz = 8640 samples
-        int samples = 48000 * 180 / 1000;
+        var cfg = App.ViewModel?.Config?.Config;
+        int durationMs = (cfg != null) ? cfg.SquelchDuration : 180;
+
+        // durationMs white noise at 48000Hz
+        int samples = 48000 * durationMs / 1000;
+        if (samples <= 0) samples = 1;
         float[] buffer = new float[samples];
         var rand = new Random();
         
@@ -220,16 +234,17 @@ public class AudioPlaybackService : IDisposable
         lp.SetLpCoefficients(2500, 48000);
         hp.SetHpCoefficients(800, 48000);
 
+        int fadeSamples = Math.Min(96, samples / 10);
         for (int i = 0; i < samples; i++)
         {
             float noise = (float)(rand.NextDouble() * 2.0 - 1.0);
             noise = lp.Process(noise);
             noise = hp.Process(noise);
 
-            // Envelope: fast fade-in (2ms) then linear decay (178ms)
+            // Envelope: fast fade-in then linear decay
             float env;
-            if (i < 96) env = i / 96.0f;
-            else env = 1.0f - ((i - 96) / (float)(samples - 96));
+            if (fadeSamples > 0 && i < fadeSamples) env = (float)i / fadeSamples;
+            else env = 1.0f - ((i - fadeSamples) / (float)(samples - fadeSamples));
 
             buffer[i] = noise * env * 0.25f; // Static hiss (25%)
         }
@@ -449,7 +464,7 @@ public class AudioPlaybackService : IDisposable
             foreach (var kvp in _tracks)
             {
                 var track = kvp.Value;
-                if (kvp.Key == "__local_chime") continue;
+                if (kvp.Key == "__local_chime" || kvp.Key == "__local_loopback") continue;
 
                 for (int i = track.DelayedPackets.Count - 1; i >= 0; i--)
                 {
@@ -467,7 +482,7 @@ public class AudioPlaybackService : IDisposable
             {
                 var playerName = kvp.Key;
                 var track = kvp.Value;
-                if (playerName == "__local_chime") continue;
+                if (playerName == "__local_chime" || playerName == "__local_loopback") continue;
 
                 track.CurrentTickPacket = track.Jitter.Dequeue(out bool isPlcNeeded);
                 track.CurrentTickPlcNeeded = isPlcNeeded;
@@ -545,7 +560,7 @@ public class AudioPlaybackService : IDisposable
             foreach (var kvp in _tracks)
             {
                 var track = kvp.Value;
-                if (kvp.Key == "__local_chime") continue;
+                if (kvp.Key == "__local_chime" || kvp.Key == "__local_loopback") continue;
                 if (track.IsTransmitting && track.LastAudioType == 0x01 && track.IsIntercom)
                 {
                     string zoneLower = (track.CurrentTickPacket != null ? track.CurrentTickPacket.SpeakerZone : track.LastSpeakerZone).ToLower();
@@ -562,7 +577,7 @@ public class AudioPlaybackService : IDisposable
             {
                 var playerName = kvp.Key;
                 var track = kvp.Value;
-                if (playerName == "__local_chime") continue;
+                if (playerName == "__local_chime" || playerName == "__local_loopback") continue;
 
                 var packet = track.CurrentTickPacket;
                 var isPlcNeeded = track.CurrentTickPlcNeeded;
@@ -809,6 +824,40 @@ public class AudioPlaybackService : IDisposable
         }
     }
 
+    public void SubmitLoopbackFrame(byte[] opusData)
+    {
+        if (_mixer == null) return;
+
+        PlayerAudioTrack track;
+        lock (_lock)
+        {
+            if (!_tracks.TryGetValue("__local_loopback", out track!))
+            {
+                track = CreateTrack("__local_loopback");
+                _tracks["__local_loopback"] = track;
+            }
+
+            // Track last active time
+            track.LastReceivedTime = DateTime.UtcNow;
+
+            var packet = new AudioPacket
+            {
+                SequenceNumber = 0,
+                AudioType = 0x00, // Proximity sidetone
+                OpusData = opusData,
+                ApplyRadioEffect = false,
+                Metadata = null,
+                Distance = -1.0,
+                SpeakerZone = "",
+                ListenerZone = "",
+                IsIntercom = false
+            };
+
+            // Schedule with a 200ms delay
+            track.DelayedPackets.Add((packet, DateTime.UtcNow.AddMilliseconds(200)));
+        }
+    }
+
     private PlayerAudioTrack CreateTrack(string playerName)
     {
         var decoder = OpusCodecFactory.CreateDecoder(SampleRate, Channels);
@@ -859,7 +908,7 @@ public class AudioPlaybackService : IDisposable
         {
             foreach (var kvp in _tracks)
             {
-                if (kvp.Key == "__local_chime") continue;
+                if (kvp.Key == "__local_chime" || kvp.Key == "__local_loopback") continue;
                 if (kvp.Value.IsTransmitting && (DateTime.UtcNow - kvp.Value.LastReceivedTime).TotalMilliseconds < activeTimeoutMs)
                 {
                     active.Add(kvp.Key);
@@ -876,7 +925,7 @@ public class AudioPlaybackService : IDisposable
         {
             foreach (var kvp in _tracks)
             {
-                if (kvp.Key == "__local_chime") continue;
+                if (kvp.Key == "__local_chime" || kvp.Key == "__local_loopback") continue;
                 var track = kvp.Value;
                 if (track.IsTransmitting && (DateTime.UtcNow - track.LastReceivedTime).TotalMilliseconds < activeTimeoutMs)
                 {
