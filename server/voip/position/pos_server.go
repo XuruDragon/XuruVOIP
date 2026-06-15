@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -29,6 +30,32 @@ func StartPositionsServer(port int, certFile, keyFile string) {
 		Addr:    fmt.Sprintf("%s:%d", core.BindIP, port),
 		Handler: mux,
 	}
+
+	// Start auxiliary UDP echo listener on same port for connection diagnostics pings
+	go func() {
+		addr, err := net.ResolveUDPAddr("udp", fmt.Sprintf("%s:%d", core.BindIP, port))
+		if err != nil {
+			core.Log(fmt.Sprintf("Failed to resolve UDP positions echo address: %v", err), core.ColorRed)
+			return
+		}
+		conn, err := net.ListenUDP("udp", addr)
+		if err != nil {
+			core.Log(fmt.Sprintf("Failed to listen on UDP positions echo port %d: %v", port, err), core.ColorRed)
+			return
+		}
+		defer conn.Close()
+		core.Log(fmt.Sprintf("Starting auxiliary UDP echo listener on positions port %d...", port), core.ColorBlue)
+		buf := make([]byte, 2048)
+		for {
+			n, remoteAddr, err := conn.ReadFromUDP(buf)
+			if err != nil {
+				break
+			}
+			if n > 0 {
+				_, _ = conn.WriteToUDP(buf[:n], remoteAddr)
+			}
+		}
+	}()
 
 	core.Log(fmt.Sprintf("Starting positions server on %s:%d (WSS)...", core.BindIP, port), core.ColorBlue)
 	var err error

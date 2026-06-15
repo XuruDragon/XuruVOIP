@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using XuruVoipClient.Models;
 
 namespace XuruVoipClient.Services;
 
@@ -54,7 +55,8 @@ public enum VoiceCommandAction
     ShipHailTarget,
     ShipScreenshot,
     ShipPrepareForLanding,
-    ShipPrepareForCombat
+    ShipPrepareForCombat,
+    CustomMacro
 }
 
 public class VoiceCommandResult
@@ -64,6 +66,7 @@ public class VoiceCommandResult
     public string TargetChannel { get; set; } = "";
     public string TargetProfile { get; set; } = "";
     public double Similarity { get; set; } = 0.0;
+    public VoiceMacro? MatchedMacro { get; set; }
 }
 
 public class VoiceCommandService
@@ -645,8 +648,9 @@ public class VoiceCommandService
     public event Action? ShipScreenshotRequested;
     public event Action? ShipPrepareForLandingRequested;
     public event Action? ShipPrepareForCombatRequested;
+    public event Action<VoiceMacro>? CustomMacroRequested;
 
-    public VoiceCommandResult ParseAndExecute(string text, string appLang, IEnumerable<string> availableChannels, double confidence = 0.5)
+    public VoiceCommandResult ParseAndExecute(string text, string appLang, IEnumerable<string> availableChannels, double confidence = 0.5, IEnumerable<VoiceMacro>? customMacros = null)
     {
         if (string.IsNullOrEmpty(text))
             return new VoiceCommandResult { Action = VoiceCommandAction.None };
@@ -657,6 +661,37 @@ public class VoiceCommandService
         LogService.Info($"VoiceCommandService Parsing: \"{cleanText}\" (Lang: {lang}, Conf: {confidence})");
 
         var result = new VoiceCommandResult { RawText = text };
+
+        // Match custom macros first
+        if (customMacros != null)
+        {
+            VoiceMacro? bestMacro = null;
+            double bestSim = 0.0;
+            
+            foreach (var macro in customMacros)
+            {
+                if (string.IsNullOrWhiteSpace(macro.TriggerPhrase)) continue;
+                string cleanTrigger = NormalizeText(macro.TriggerPhrase);
+                if (cleanText.Contains(cleanTrigger))
+                {
+                    double macroSim = (double)cleanTrigger.Length / cleanText.Length;
+                    if (macroSim >= confidence && macroSim > bestSim)
+                    {
+                        bestSim = macroSim;
+                        bestMacro = macro;
+                    }
+                }
+            }
+            
+            if (bestMacro != null)
+            {
+                result.Action = VoiceCommandAction.CustomMacro;
+                result.Similarity = bestSim;
+                result.MatchedMacro = bestMacro;
+                CustomMacroRequested?.Invoke(bestMacro);
+                return result;
+            }
+        }
         double sim = 0.0;
 
         // 1b. Screenshot Capture

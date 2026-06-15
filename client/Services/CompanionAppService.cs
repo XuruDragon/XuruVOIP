@@ -401,7 +401,6 @@ public class CompanionAppService : IDisposable
             whisperModeActive = _viewModel.WhisperModeActive,
             enableMicLoopback = _viewModel.Config.Config.EnableMicLoopback,
             isMicClipping = _viewModel.IsMicClipping,
-            enableNoiseGate = _viewModel.Config.Config.EnableNoiseGate,
             noiseGateThreshold = _viewModel.Config.Config.NoiseGateThreshold,
             enablePttLatch = _viewModel.Config.Config.EnablePttLatch,
             enableTts = _viewModel.Config.Config.EnableTts,
@@ -409,7 +408,14 @@ public class CompanionAppService : IDisposable
             enableWakeWord = _viewModel.Config.Config.EnableWakeWord,
             latency = _viewModel.Latency,
             jitter = _viewModel.Jitter,
-            packetLoss = _viewModel.PacketLoss
+            packetLoss = _viewModel.PacketLoss,
+            customChimeWaveform = _viewModel.Config.Config.CustomChimeWaveform,
+            customChimeStartFreq = _viewModel.Config.Config.CustomChimeStartFreq,
+            customChimeEndFreq = _viewModel.Config.Config.CustomChimeEndFreq,
+            customChimeAttackMs = _viewModel.Config.Config.CustomChimeAttackMs,
+            customChimeDecayMs = _viewModel.Config.Config.CustomChimeDecayMs,
+            voiceMacros = _viewModel.Config.Config.VoiceMacros,
+            isDiagnosticsRunning = _viewModel.IsDiagnosticsRunning
         };
 
         return JsonSerializer.Serialize(status);
@@ -656,6 +662,9 @@ public class CompanionAppService : IDisposable
                 {
                     _viewModel.CaptureGameScreenshot();
                 }
+                break;
+            case "run_diagnostics":
+                await _viewModel.RunNetworkDiagnosticsAsync();
                 break;
         }
     }
@@ -1305,6 +1314,9 @@ public class CompanionAppService : IDisposable
                     <span>Link Quality (RSSI):</span> <span id="lbl-rssi-pct" style="color:var(--green); font-weight:bold;">0%</span>
                 </div>
             </div>
+            <div style="margin-bottom: 16px;">
+                <button id="btn-run-diagnostics" class="btn" style="width: 100%; display: flex; justify-content: center; align-items: center; padding: 12px; font-weight: bold; background: rgba(0, 242, 254, 0.05); border-color: rgba(0, 242, 254, 0.2);" onclick="runDiagnostics()">Run Network Diagnostics</button>
+            </div>
             <div class="canvas-container" style="height: 180px; aspect-ratio: auto;">
                 <canvas id="network-canvas"></canvas>
             </div>
@@ -1313,6 +1325,7 @@ public class CompanionAppService : IDisposable
 
     <script>
         let isDraggingGForce = false;
+        let isDiagnosticsActive = false;
         let isDraggingExertion = false;
         let isDraggingVolProx = false;
         let isDraggingVolRadio = false;
@@ -1593,6 +1606,18 @@ public class CompanionAppService : IDisposable
                     rssi = Math.max(0, Math.min(100, Math.round(rssi)));
                 }
 
+                isDiagnosticsActive = data.isDiagnosticsRunning;
+                const btnDiag = document.getElementById('btn-run-diagnostics');
+                if (btnDiag) {
+                    if (isDiagnosticsActive) {
+                        btnDiag.disabled = true;
+                        btnDiag.textContent = 'Running Diagnostics...';
+                    } else {
+                        btnDiag.disabled = false;
+                        btnDiag.textContent = 'Run Network Diagnostics';
+                    }
+                }
+
                 const lblLat = document.getElementById('lbl-latency');
                 if (lblLat) lblLat.textContent = data.latency;
                 const lblJit = document.getElementById('lbl-jitter');
@@ -1660,6 +1685,16 @@ public class CompanionAppService : IDisposable
         function changeNoiseGateThreshold(val) {
             document.getElementById('val-noise-gate').textContent = val + ' dB';
             postAction('set_noise_gate_threshold', { threshold: parseFloat(val) });
+        }
+
+        function runDiagnostics() {
+            isDiagnosticsActive = true;
+            const btn = document.getElementById('btn-run-diagnostics');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Running Diagnostics...';
+            }
+            postAction('run_diagnostics', {});
         }
 
         function drawNetwork() {
@@ -1733,6 +1768,26 @@ public class CompanionAppService : IDisposable
             ctx.lineWidth = 1;
             ctx.stroke();
             ctx.setLineDash([]); // Reset dash
+
+            // Draw scrolling scan lines when diagnostics are active
+            if (isDiagnosticsActive) {
+                ctx.strokeStyle = 'rgba(' + primaryRgb + ', 0.2)';
+                ctx.lineWidth = 1.5;
+                const offset = (Date.now() / 15) % w;
+                
+                // Draw a sweeping vertical scanline
+                ctx.beginPath();
+                ctx.moveTo(offset, 0);
+                ctx.lineTo(offset, h);
+                ctx.stroke();
+
+                // Draw secondary scanline
+                ctx.strokeStyle = 'rgba(' + primaryRgb + ', 0.1)';
+                ctx.beginPath();
+                ctx.moveTo((offset + w / 2) % w, 0);
+                ctx.lineTo((offset + w / 2) % w, h);
+                ctx.stroke();
+            }
         }
 
         // Radar Canvas drawing loop

@@ -337,6 +337,33 @@
                             <TextBlock Text="{DynamicResource LblHwid}" Style="{StaticResource LabelStyle}"/>
                             <TextBox Text="{Binding Config.Hwid}" IsReadOnly="True"
                                      Style="{StaticResource InputStyle}" Opacity="0.6" Margin="0,0,0,12"/>
+                            
+                            <!-- Network Diagnostics -->
+                            <Border BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="12" Background="#05FFFFFF" Margin="0,4,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource LblNetworkDiagnostics}" Style="{StaticResource LabelStyle}" FontWeight="Bold" Margin="0,0,0,8"/>
+                                    <Button x:Name="BtnRunDiagnostics" Content="{DynamicResource BtnRunDiagnostics}" Style="{StaticResource GhostButton}" Click="BtnRunDiagnostics_Click" Margin="0,0,0,10"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="{DynamicResource LblLatency}" Style="{StaticResource LabelStyle}" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{Binding ViewModel.Latency, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource Accent}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{DynamicResource LblJitter}" Style="{StaticResource LabelStyle}" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{Binding ViewModel.Jitter, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource Accent}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="{DynamicResource LblPacketLoss}" Style="{StaticResource LabelStyle}" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{Binding ViewModel.PacketLoss, RelativeSource={RelativeSource AncestorType=Window}}" Foreground="{DynamicResource ErrorRed}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
@@ -556,6 +583,58 @@
                                 <ComboBox x:Name="CbPttChimeType" Style="{StaticResource ComboStyle}" Margin="0,0,0,8"
                                           SelectionChanged="CbPttChimeType_SelectionChanged"/>
                             </StackPanel>
+
+                            <!-- Custom PTT Chime Designer Panel -->
+                            <Border x:Name="CustomChimeDesignerPanel" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="12" Background="#05FFFFFF" Margin="16,4,0,12" Visibility="Collapsed">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource TitleCustomChimeDesigner}" Style="{StaticResource LabelStyle}" FontWeight="Bold" Margin="0,0,0,8"/>
+                                    
+                                    <!-- Waveform -->
+                                    <TextBlock Text="{DynamicResource LblCustomChimeWaveform}" Style="{StaticResource LabelStyle}" Margin="0,0,0,2"/>
+                                    <ComboBox x:Name="CbCustomChimeWaveform" Style="{StaticResource ComboStyle}" Margin="0,0,0,8" SelectionChanged="CbCustomChimeWaveform_SelectionChanged">
+                                        <ComboBoxItem Content="Sine"/>
+                                        <ComboBoxItem Content="Triangle"/>
+                                        <ComboBoxItem Content="Square"/>
+                                        <ComboBoxItem Content="Sawtooth"/>
+                                    </ComboBox>
+
+                                    <!-- Start Freq -->
+                                    <TextBlock Style="{StaticResource LabelStyle}">
+                                        <Run Text="{DynamicResource LblCustomChimeStartFreq}"/>
+                                        <Run x:Name="CustomChimeStartFreqLabel" Text="800 Hz"/>
+                                    </TextBlock>
+                                    <Slider x:Name="SlCustomChimeStartFreq" Minimum="300" Maximum="3000" ValueChanged="SlCustomChimeStartFreq_Changed" Foreground="{DynamicResource Accent}" Margin="0,0,0,8"/>
+
+                                    <!-- End Freq -->
+                                    <TextBlock Style="{StaticResource LabelStyle}">
+                                        <Run Text="{DynamicResource LblCustomChimeEndFreq}"/>
+                                        <Run x:Name="CustomChimeEndFreqLabel" Text="1000 Hz"/>
+                                    </TextBlock>
+                                    <Slider x:Name="SlCustomChimeEndFreq" Minimum="300" Maximum="3000" ValueChanged="SlCustomChimeEndFreq_Changed" Foreground="{DynamicResource Accent}" Margin="0,0,0,8"/>
+
+                                    <!-- Attack Duration -->
+                                    <TextBlock Style="{StaticResource LabelStyle}">
+                                        <Run Text="{DynamicResource LblCustomChimeAttack}"/>
+                                        <Run x:Name="CustomChimeAttackLabel" Text="50 ms"/>
+                                    </TextBlock>
+                                    <Slider x:Name="SlCustomChimeAttack" Minimum="0" Maximum="200" ValueChanged="SlCustomChimeAttack_Changed" Foreground="{DynamicResource Accent}" Margin="0,0,0,8"/>
+
+                                    <!-- Decay Duration -->
+                                    <TextBlock Style="{StaticResource LabelStyle}">
+                                        <Run Text="{DynamicResource LblCustomChimeDecay}"/>
+                                        <Run x:Name="CustomChimeDecayLabel" Text="150 ms"/>
+                                    </TextBlock>
+                                    <Slider x:Name="SlCustomChimeDecay" Minimum="0" Maximum="500" ValueChanged="SlCustomChimeDecay_Changed" Foreground="{DynamicResource Accent}" Margin="0,0,0,8"/>
+
+                                    <!-- Visual Canvas Preview -->
+                                    <Border BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" Background="#10000000" Height="100" CornerRadius="4" Margin="0,4,0,8">
+                                        <Canvas x:Name="ChimePreviewCanvas" Background="Transparent"/>
+                                    </Border>
+
+                                    <!-- Play Preview Button -->
+                                    <Button x:Name="BtnPlayPreview" Content="{DynamicResource BtnPlayPreview}" Style="{StaticResource GhostButton}" Click="BtnPlayPreview_Click" HorizontalAlignment="Right"/>
+                                </StackPanel>
+                            </Border>
 
                             <!-- Chime Frequency Slider -->
                             <StackPanel Margin="16,0,0,8">
@@ -1079,6 +1158,85 @@
                                           Foreground="{StaticResource TextPrimary}"
                                           VerticalContentAlignment="Center" FontSize="12" Margin="0,6,0,4"/>
                             </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- ── TAB: VOICE MACROS ── -->
+                <TabItem Header="{DynamicResource TabMacros}">
+                    <ScrollViewer Style="{StaticResource SettingsScrollViewerStyle}" Width="523">
+                        <StackPanel Margin="0,4,0,0">
+                            <TextBlock Text="{DynamicResource TitleVoiceMacros}" Style="{StaticResource LabelStyle}" FontWeight="Bold" FontSize="14" Margin="0,0,0,12"/>
+                            
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="180"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                
+                                <!-- Left Column: Macros List -->
+                                <StackPanel Grid.Column="0">
+                                    <ListBox x:Name="LbMacros" Height="250" Background="#10FFFFFF" BorderBrush="{StaticResource BorderSubtle}" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,8" SelectionChanged="LbMacros_SelectionChanged"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="BtnAddMacro" Grid.Column="0" Content="{DynamicResource BtnAddMacro}" Style="{StaticResource GhostButton}" Click="BtnAddMacro_Click"/>
+                                        <Button x:Name="BtnDeleteMacro" Grid.Column="2" Content="{DynamicResource BtnDeleteMacro}" Style="{StaticResource GhostButton}" Click="BtnDeleteMacro_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                                
+                                <!-- Right Column: Macro Details -->
+                                <StackPanel x:Name="MacroDetailsPanel" Grid.Column="2" Visibility="Collapsed">
+                                    <TextBlock Text="{DynamicResource LblMacroName}" Style="{StaticResource LabelStyle}" Margin="0,0,0,2"/>
+                                    <TextBox x:Name="TbMacroName" Style="{StaticResource InputStyle}" Margin="0,0,0,8" TextChanged="TbMacroName_TextChanged"/>
+
+                                    <TextBlock Text="{DynamicResource LblTriggerPhrase}" Style="{StaticResource LabelStyle}" Margin="0,0,0,2"/>
+                                    <TextBox x:Name="TbMacroTrigger" Style="{StaticResource InputStyle}" Margin="0,0,0,12" TextChanged="TbMacroTrigger_TextChanged"/>
+                                    
+                                    <TextBlock Text="Steps" Style="{StaticResource LabelStyle}" FontWeight="Bold" Margin="0,0,0,4"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ListBox x:Name="LbMacroSteps" Grid.Column="0" Height="150" Background="#10FFFFFF" BorderBrush="{StaticResource BorderSubtle}" Foreground="{StaticResource TextPrimary}" SelectionChanged="LbMacroSteps_SelectionChanged">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Key}" Foreground="{DynamicResource Accent}" FontWeight="Bold"/>
+                                                        <TextBlock Text=" (" Foreground="{StaticResource TextSecondary}"/>
+                                                        <TextBlock Text="{Binding DelayMs}" Foreground="{StaticResource TextSecondary}"/>
+                                                        <TextBlock Text=" ms)" Foreground="{StaticResource TextSecondary}"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                                            <Button x:Name="BtnMoveStepUp" Content="▲" Width="30" Margin="0,0,0,4" Style="{StaticResource GhostButton}" Click="BtnMoveStepUp_Click"/>
+                                            <Button x:Name="BtnMoveStepDown" Content="▼" Width="30" Margin="0,0,0,8" Style="{StaticResource GhostButton}" Click="BtnMoveStepDown_Click"/>
+                                            <Button x:Name="BtnAddStep" Content="+" Width="30" Margin="0,0,0,4" Style="{StaticResource GhostButton}" Click="BtnAddStep_Click"/>
+                                            <Button x:Name="BtnDeleteStep" Content="-" Width="30" Style="{StaticResource GhostButton}" Click="BtnDeleteStep_Click"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    
+                                    <!-- Step Edit Area -->
+                                    <StackPanel x:Name="StepEditPanel" Margin="0,8,0,0" Visibility="Collapsed">
+                                        <TextBlock Text="{DynamicResource LblMacroStepKey}" Style="{StaticResource LabelStyle}" Margin="0,0,0,2"/>
+                                        <TextBox x:Name="TbStepKey" Style="{StaticResource InputStyle}" Margin="0,0,0,8" PreviewKeyDown="TbStepKey_PreviewKeyDown" ToolTip="Click and press key to record. Press Backspace to clear." IsReadOnly="True" Cursor="Hand"/>
+
+                                        <TextBlock Style="{StaticResource LabelStyle}">
+                                            <Run Text="{DynamicResource LblMacroStepDelay}"/>
+                                            <Run x:Name="StepDelayLabel" Text="100 ms"/>
+                                        </TextBlock>
+                                        <Slider x:Name="SlStepDelay" Minimum="10" Maximum="2000" ValueChanged="SlStepDelay_ValueChanged" Foreground="{DynamicResource Accent}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>

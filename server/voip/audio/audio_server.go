@@ -180,6 +180,14 @@ func handleUDPPacket(packet []byte, remoteAddr *net.UDPAddr) {
 	ip := remoteAddr.IP.String()
 	packetType := packet[0]
 
+	// 0. UDP Echo / Diagnostics packet: [0xFD] ...
+	if packetType == 0xFD {
+		if udpConn != nil {
+			_, _ = udpConn.WriteToUDP(packet, remoteAddr)
+		}
+		return
+	}
+
 	// 1. Handshake & Registration packet: [0xFF] [NameLen] [Name (NameLen)] [AudioTicket (32)]
 	if packetType == 0xFF {
 		if len(packet) < 2 {

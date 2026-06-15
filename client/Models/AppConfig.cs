@@ -172,5 +172,27 @@ public class AppConfig
     public bool EnableTts { get; set; } = false;
     public string HailRingtoneProfile { get; set; } = "Aegis";
     public bool EnableWakeWord { get; set; } = false;
+
+    // --- Custom Chimes & Macros ---
+    public string CustomChimeWaveform { get; set; } = "Sine";
+    public int CustomChimeStartFreq { get; set; } = 800;
+    public int CustomChimeEndFreq { get; set; } = 1000;
+    public int CustomChimeAttackMs { get; set; } = 50;
+    public int CustomChimeDecayMs { get; set; } = 150;
+    public System.Collections.Generic.List<VoiceMacro> VoiceMacros { get; set; } = new();
 }
+
+public class VoiceMacroStep
+{
+    public string Key { get; set; } = "None";
+    public int DelayMs { get; set; } = 100;
+}
+
+public class VoiceMacro
+{
+    public string Name { get; set; } = "";
+    public string TriggerPhrase { get; set; } = "";
+    public System.Collections.Generic.List<VoiceMacroStep> Steps { get; set; } = new();
+}
+
 

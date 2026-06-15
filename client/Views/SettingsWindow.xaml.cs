@@ -289,6 +289,7 @@ public partial class SettingsWindow : Window
             CbPttChimeType.Items.Add(new { Code = "Vintage", Name = "Vintage" });
             CbPttChimeType.Items.Add(new { Code = "Industrial", Name = "Industrial" });
             CbPttChimeType.Items.Add(new { Code = "Alien", Name = "Alien" });
+            CbPttChimeType.Items.Add(new { Code = "Custom", Name = "Custom" });
             CbPttChimeType.DisplayMemberPath = "Name";
             CbPttChimeType.SelectedValuePath = "Code";
             CbPttChimeType.SelectedValue = Cfg.PttChimeType ?? "Military";
@@ -350,6 +351,48 @@ public partial class SettingsWindow : Window
 
         // OCR region display
         UpdateRegionDisplay();
+
+        // Custom chime designer load
+        if (CbCustomChimeWaveform != null)
+        {
+            foreach (System.Windows.Controls.ComboBoxItem item in CbCustomChimeWaveform.Items)
+            {
+                if ((string)item.Content == Cfg.CustomChimeWaveform)
+                {
+                    CbCustomChimeWaveform.SelectedItem = item;
+                    break;
+                }
+            }
+        }
+        if (SlCustomChimeStartFreq != null)
+        {
+            SlCustomChimeStartFreq.Value = Cfg.CustomChimeStartFreq;
+            CustomChimeStartFreqLabel.Text = $"{Cfg.CustomChimeStartFreq} Hz";
+        }
+        if (SlCustomChimeEndFreq != null)
+        {
+            SlCustomChimeEndFreq.Value = Cfg.CustomChimeEndFreq;
+            CustomChimeEndFreqLabel.Text = $"{Cfg.CustomChimeEndFreq} Hz";
+        }
+        if (SlCustomChimeAttack != null)
+        {
+            SlCustomChimeAttack.Value = Cfg.CustomChimeAttackMs;
+            CustomChimeAttackLabel.Text = $"{Cfg.CustomChimeAttackMs} ms";
+        }
+        if (SlCustomChimeDecay != null)
+        {
+            SlCustomChimeDecay.Value = Cfg.CustomChimeDecayMs;
+            CustomChimeDecayLabel.Text = $"{Cfg.CustomChimeDecayMs} ms";
+        }
+        UpdateCustomChimePanelVisibility();
+        RedrawCustomChimeCanvas();
+        if (ChimePreviewCanvas != null)
+        {
+            ChimePreviewCanvas.SizeChanged += (s, e) => RedrawCustomChimeCanvas();
+        }
+
+        // Voice Macros load
+        LoadVoiceMacrosList();
     }
 
     private void UpdateTrackingPanels(bool useGrtpr)
@@ -439,6 +482,19 @@ public partial class SettingsWindow : Window
     {
         if (Cfg == null || CbPttChimeType.SelectedValue == null) return;
         Cfg.PttChimeType = (string)CbPttChimeType.SelectedValue;
+        UpdateCustomChimePanelVisibility();
+    }
+
+    private void UpdateCustomChimePanelVisibility()
+    {
+        if (CustomChimeDesignerPanel != null && CbPttChimeType != null)
+        {
+            CustomChimeDesignerPanel.Visibility = (string)CbPttChimeType.SelectedValue == "Custom" ? Visibility.Visible : Visibility.Collapsed;
+            if (CustomChimeDesignerPanel.Visibility == Visibility.Visible)
+            {
+                RedrawCustomChimeCanvas();
+            }
+        }
     }
 
     private void SlChimeFrequency_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -856,5 +912,397 @@ public partial class SettingsWindow : Window
         {
             _vm.IsCalibrationListening = !_vm.IsCalibrationListening;
         }
+    }
+
+    // ─── Custom Chime Designer Drawing & Event Handlers ───────────────────────
+    private void RedrawCustomChimeCanvas()
+    {
+        if (ChimePreviewCanvas == null) return;
+        ChimePreviewCanvas.Children.Clear();
+
+        double width = ChimePreviewCanvas.ActualWidth;
+        double height = ChimePreviewCanvas.ActualHeight;
+        if (width <= 0) width = 450;
+        if (height <= 0) height = 100;
+
+        int attackMs = Cfg.CustomChimeAttackMs;
+        int decayMs = Cfg.CustomChimeDecayMs;
+        double totalMs = attackMs + decayMs;
+        if (totalMs <= 0) totalMs = 1;
+
+        double xAttack = width * (attackMs / totalMs);
+
+        // Draw Envelope Polygon
+        var envPolygon = new System.Windows.Shapes.Polygon
+        {
+            Fill = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(40, 0, 191, 255)),
+            Stroke = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(120, 0, 191, 255)),
+            StrokeThickness = 1
+        };
+        envPolygon.Points.Add(new System.Windows.Point(0, height - 10));
+        envPolygon.Points.Add(new System.Windows.Point(xAttack, 10));
+        envPolygon.Points.Add(new System.Windows.Point(width, height - 10));
+        envPolygon.Points.Add(new System.Windows.Point(width, height - 10));
+        ChimePreviewCanvas.Children.Add(envPolygon);
+
+        // Draw Waveform Polyline
+        var wavePolyline = new System.Windows.Shapes.Polyline
+        {
+            Stroke = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.DeepSkyBlue),
+            StrokeThickness = 1.5
+        };
+
+        string waveform = Cfg.CustomChimeWaveform ?? "Sine";
+        double startFreq = Cfg.CustomChimeStartFreq;
+        double endFreq = Cfg.CustomChimeEndFreq;
+        double totalSec = totalMs / 1000.0;
+        double attackSec = attackMs / 1000.0;
+        double decaySec = decayMs / 1000.0;
+
+        int numPoints = 300;
+        for (int i = 0; i <= numPoints; i++)
+        {
+            double pct = (double)i / numPoints;
+            double x = pct * width;
+            double t = pct * totalSec;
+
+            // Envelope
+            double amp = 0;
+            if (t < attackSec)
+            {
+                amp = attackSec > 0 ? t / attackSec : 1.0;
+            }
+            else
+            {
+                amp = decaySec > 0 ? Math.Max(0.0, 1.0 - (t - attackSec) / decaySec) : 0.0;
+            }
+
+            // Sweep phase
+            double theta = 2.0 * Math.PI * (startFreq * t + (endFreq - startFreq) * t * t / (2.0 * totalSec));
+            double waveVal = 0;
+
+            switch (waveform)
+            {
+                case "Triangle":
+                    waveVal = (2.0 / Math.PI) * Math.Asin(Math.Sin(theta));
+                    break;
+                case "Square":
+                    waveVal = Math.Sign(Math.Sin(theta));
+                    break;
+                case "Sawtooth":
+                    waveVal = 2.0 * ((theta / (2.0 * Math.PI)) % 1.0) - 1.0;
+                    break;
+                case "Sine":
+                default:
+                    waveVal = Math.Sin(theta);
+                    break;
+            }
+
+            double y = (height / 2.0) + waveVal * amp * (height / 2.0 - 15);
+            wavePolyline.Points.Add(new System.Windows.Point(x, y));
+        }
+
+        ChimePreviewCanvas.Children.Add(wavePolyline);
+    }
+
+    private void SlCustomChimeStartFreq_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (CustomChimeStartFreqLabel != null) CustomChimeStartFreqLabel.Text = $"{e.NewValue:F0} Hz";
+        if (Cfg != null)
+        {
+            Cfg.CustomChimeStartFreq = (int)e.NewValue;
+            RedrawCustomChimeCanvas();
+        }
+    }
+
+    private void SlCustomChimeEndFreq_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (CustomChimeEndFreqLabel != null) CustomChimeEndFreqLabel.Text = $"{e.NewValue:F0} Hz";
+        if (Cfg != null)
+        {
+            Cfg.CustomChimeEndFreq = (int)e.NewValue;
+            RedrawCustomChimeCanvas();
+        }
+    }
+
+    private void SlCustomChimeAttack_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (CustomChimeAttackLabel != null) CustomChimeAttackLabel.Text = $"{e.NewValue:F0} ms";
+        if (Cfg != null)
+        {
+            Cfg.CustomChimeAttackMs = (int)e.NewValue;
+            RedrawCustomChimeCanvas();
+        }
+    }
+
+    private void SlCustomChimeDecay_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (CustomChimeDecayLabel != null) CustomChimeDecayLabel.Text = $"{e.NewValue:F0} ms";
+        if (Cfg != null)
+        {
+            Cfg.CustomChimeDecayMs = (int)e.NewValue;
+            RedrawCustomChimeCanvas();
+        }
+    }
+
+    private void CbCustomChimeWaveform_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (Cfg == null || CbCustomChimeWaveform.SelectedValue == null) return;
+        var selectedItem = CbCustomChimeWaveform.SelectedItem as System.Windows.Controls.ComboBoxItem;
+        if (selectedItem != null)
+        {
+            Cfg.CustomChimeWaveform = selectedItem.Content.ToString();
+            RedrawCustomChimeCanvas();
+        }
+    }
+
+    private void BtnPlayPreview_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm?.Playback != null)
+        {
+            _vm.Playback.PlayPreviewChime(
+                Cfg.CustomChimeWaveform ?? "Sine",
+                Cfg.CustomChimeStartFreq,
+                Cfg.CustomChimeEndFreq,
+                Cfg.CustomChimeAttackMs,
+                Cfg.CustomChimeDecayMs
+            );
+        }
+    }
+
+    // ─── Voice Macros Event Handlers ──────────────────────────────────────────
+    private void LoadVoiceMacrosList()
+    {
+        if (LbMacros == null) return;
+        LbMacros.Items.Clear();
+        if (Cfg.VoiceMacros != null)
+        {
+            foreach (var macro in Cfg.VoiceMacros)
+            {
+                LbMacros.Items.Add(macro);
+            }
+        }
+        LbMacros.DisplayMemberPath = "Name";
+        MacroDetailsPanel.Visibility = Visibility.Collapsed;
+        StepEditPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private bool _isUpdatingMacro = false;
+    private bool _isUpdatingStep = false;
+
+    private void LbMacros_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (LbMacros.SelectedItem is VoiceMacro macro)
+        {
+            MacroDetailsPanel.Visibility = Visibility.Visible;
+            
+            _isUpdatingMacro = true;
+            TbMacroName.Text = macro.Name;
+            TbMacroTrigger.Text = macro.TriggerPhrase;
+            _isUpdatingMacro = false;
+
+            LoadMacroSteps(macro);
+        }
+        else
+        {
+            MacroDetailsPanel.Visibility = Visibility.Collapsed;
+            StepEditPanel.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void LoadMacroSteps(VoiceMacro macro)
+    {
+        if (LbMacroSteps == null) return;
+        LbMacroSteps.Items.Clear();
+        if (macro.Steps != null)
+        {
+            foreach (var step in macro.Steps)
+            {
+                LbMacroSteps.Items.Add(step);
+            }
+        }
+        StepEditPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private void LbMacroSteps_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (LbMacroSteps.SelectedItem is VoiceMacroStep step)
+        {
+            StepEditPanel.Visibility = Visibility.Visible;
+            _isUpdatingStep = true;
+            TbStepKey.Text = step.Key;
+            SlStepDelay.Value = step.DelayMs;
+            StepDelayLabel.Text = $"{step.DelayMs} ms";
+            _isUpdatingStep = false;
+        }
+        else
+        {
+            StepEditPanel.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void TbMacroName_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (_isUpdatingMacro) return;
+        if (LbMacros.SelectedItem is VoiceMacro macro)
+        {
+            macro.Name = TbMacroName.Text;
+            LbMacros.Items.Refresh();
+        }
+    }
+
+    private void TbMacroTrigger_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (_isUpdatingMacro) return;
+        if (LbMacros.SelectedItem is VoiceMacro macro)
+        {
+            macro.TriggerPhrase = TbMacroTrigger.Text;
+        }
+    }
+
+    private void TbStepKey_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        e.Handled = true;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+
+        if (key == Key.Back)
+        {
+            if (LbMacroSteps.SelectedItem is VoiceMacroStep step)
+            {
+                step.Key = "None";
+                TbStepKey.Text = "None";
+                LbMacroSteps.Items.Refresh();
+            }
+            return;
+        }
+
+        if (key == Key.LeftCtrl || key == Key.RightCtrl ||
+            key == Key.LeftAlt || key == Key.RightAlt ||
+            key == Key.LeftShift || key == Key.RightShift ||
+            key == Key.LWin || key == Key.RWin)
+        {
+            return;
+        }
+
+        var modifierKeys = e.KeyboardDevice.Modifiers;
+        var parts = new System.Collections.Generic.List<string>();
+
+        if (modifierKeys.HasFlag(ModifierKeys.Control))
+            parts.Add("Ctrl");
+        if (modifierKeys.HasFlag(ModifierKeys.Alt))
+            parts.Add("Alt");
+        if (modifierKeys.HasFlag(ModifierKeys.Shift))
+            parts.Add("Shift");
+
+        parts.Add(key.ToString());
+
+        string hotkeyStr = string.Join(" + ", parts);
+
+        if (LbMacroSteps.SelectedItem is VoiceMacroStep stepToUpdate)
+        {
+            stepToUpdate.Key = hotkeyStr;
+            TbStepKey.Text = hotkeyStr;
+            LbMacroSteps.Items.Refresh();
+        }
+    }
+
+    private void SlStepDelay_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isUpdatingStep) return;
+        if (StepDelayLabel != null) StepDelayLabel.Text = $"{e.NewValue:F0} ms";
+        if (LbMacroSteps.SelectedItem is VoiceMacroStep step)
+        {
+            step.DelayMs = (int)e.NewValue;
+            LbMacroSteps.Items.Refresh();
+        }
+    }
+
+    private void BtnAddMacro_Click(object sender, RoutedEventArgs e)
+    {
+        var newMacro = new VoiceMacro
+        {
+            Name = "New Macro",
+            TriggerPhrase = "trigger macro",
+            Steps = new System.Collections.Generic.List<VoiceMacroStep>()
+        };
+        Cfg.VoiceMacros.Add(newMacro);
+        LbMacros.Items.Add(newMacro);
+        LbMacros.SelectedItem = newMacro;
+    }
+
+    private void BtnDeleteMacro_Click(object sender, RoutedEventArgs e)
+    {
+        if (LbMacros.SelectedItem is VoiceMacro macro)
+        {
+            Cfg.VoiceMacros.Remove(macro);
+            LbMacros.Items.Remove(macro);
+            LbMacros.SelectedItem = null;
+        }
+    }
+
+    private void BtnAddStep_Click(object sender, RoutedEventArgs e)
+    {
+        if (LbMacros.SelectedItem is VoiceMacro macro)
+        {
+            var newStep = new VoiceMacroStep
+            {
+                Key = "None",
+                DelayMs = 100
+            };
+            macro.Steps.Add(newStep);
+            LbMacroSteps.Items.Add(newStep);
+            LbMacroSteps.SelectedItem = newStep;
+        }
+    }
+
+    private void BtnDeleteStep_Click(object sender, RoutedEventArgs e)
+    {
+        if (LbMacros.SelectedItem is VoiceMacro macro && LbMacroSteps.SelectedItem is VoiceMacroStep step)
+        {
+            macro.Steps.Remove(step);
+            LbMacroSteps.Items.Remove(step);
+            LbMacroSteps.SelectedItem = null;
+        }
+    }
+
+    private void BtnMoveStepUp_Click(object sender, RoutedEventArgs e)
+    {
+        if (LbMacros.SelectedItem is VoiceMacro macro && LbMacroSteps.SelectedItem is VoiceMacroStep step)
+        {
+            int index = macro.Steps.IndexOf(step);
+            if (index > 0)
+            {
+                macro.Steps.RemoveAt(index);
+                macro.Steps.Insert(index - 1, step);
+                LoadMacroSteps(macro);
+                LbMacroSteps.SelectedItem = step;
+            }
+        }
+    }
+
+    private void BtnMoveStepDown_Click(object sender, RoutedEventArgs e)
+    {
+        if (LbMacros.SelectedItem is VoiceMacro macro && LbMacroSteps.SelectedItem is VoiceMacroStep step)
+        {
+            int index = macro.Steps.IndexOf(step);
+            if (index >= 0 && index < macro.Steps.Count - 1)
+            {
+                macro.Steps.RemoveAt(index);
+                macro.Steps.Insert(index + 1, step);
+                LoadMacroSteps(macro);
+                LbMacroSteps.SelectedItem = step;
+            }
+        }
+    }
+
+    // ─── Network Diagnostics Event Handlers ──────────────────────────────────
+    private async void BtnRunDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm == null) return;
+        BtnRunDiagnostics.IsEnabled = false;
+        BtnRunDiagnostics.Content = "Running...";
+        await _vm.RunNetworkDiagnosticsAsync();
+        BtnRunDiagnostics.Content = FindResource("BtnRunDiagnostics") as string ?? "Run Network Diagnostics";
+        BtnRunDiagnostics.IsEnabled = true;
     }
 }

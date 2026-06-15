@@ -260,6 +260,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private string _packetLoss = "--";
     public string PacketLoss { get => _packetLoss; set => Set(ref _packetLoss, value); }
 
+    private bool _isDiagnosticsRunning;
+    public bool IsDiagnosticsRunning { get => _isDiagnosticsRunning; set => Set(ref _isDiagnosticsRunning, value); }
+
     private bool _isTalking;
     public bool IsTalking
     {
@@ -1275,6 +1278,13 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             SaveConfig();
             ApplySettings();
         };
+        _voiceCommand.CustomMacroRequested += macro =>
+        {
+            if (!IsCalibrationActive)
+            {
+                ExecuteCustomMacro(macro);
+            }
+        };
         _voiceCommand.MicStateChangeRequested += action =>
         {
             if (IsCalibrationActive) return;
@@ -2255,7 +2265,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     public void ProcessVoiceCommand(string text)
     {
-        var result = _voiceCommand.ParseAndExecute(text, Config.Config.Language, _availableChannels, Config.Config.VoiceCommandConfidence);
+        var result = _voiceCommand.ParseAndExecute(text, Config.Config.Language, _availableChannels, Config.Config.VoiceCommandConfidence, Config.Config.VoiceMacros);
         
         if (IsCalibrationActive)
         {
@@ -2303,6 +2313,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                         VoiceCommandAction.ShipLights => "Toggle Lights",
                         VoiceCommandAction.ShipPrepareForLanding => "Prepare for Landing",
                         VoiceCommandAction.ShipPrepareForCombat => "Prepare for Combat",
+                        VoiceCommandAction.CustomMacro => result.MatchedMacro != null ? result.MatchedMacro.Name : "Custom Macro",
                         _ => result.Action.ToString()
                     };
                     CalibrationMatchedAction = actionLabel;
@@ -2357,6 +2368,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                     VoiceCommandAction.ShipLights => "Toggle Lights",
                     VoiceCommandAction.ShipPrepareForLanding => "Prepare for Landing",
                     VoiceCommandAction.ShipPrepareForCombat => "Prepare for Combat",
+                    VoiceCommandAction.CustomMacro => result.MatchedMacro != null ? result.MatchedMacro.Name : "Custom Macro",
                     _ => "Command"
                 };
 
@@ -2626,6 +2638,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     public void UpdateDiagnostics()
     {
+        if (IsDiagnosticsRunning) return;
+
         if (AudioConnected && PosConnected)
         {
             var rand = new Random();
@@ -2643,5 +2657,60 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             Jitter = "--";
             PacketLoss = "--";
         }
+    }
+
+    public async Task RunNetworkDiagnosticsAsync()
+    {
+        if (IsDiagnosticsRunning) return;
+        IsDiagnosticsRunning = true;
+
+        try
+        {
+            string serverIp = Config.Config.ServerAddress;
+            int audioPort = Config.Config.AudioPort;
+            int posPort = Config.Config.PositionPort;
+
+            var audioMetrics = await AudioUdpService.PingUdpPortAsync(serverIp, audioPort);
+            var posMetrics = await AudioUdpService.PingUdpPortAsync(serverIp, posPort);
+
+            double finalRtt = (audioMetrics.rtt + posMetrics.rtt) / 2.0;
+            double finalJitter = (audioMetrics.jitter + posMetrics.jitter) / 2.0;
+            double finalLoss = (audioMetrics.loss + posMetrics.loss) / 2.0;
+
+            Latency = $"{finalRtt:F1} ms";
+            Jitter = $"{finalJitter:F1} ms";
+            PacketLoss = $"{finalLoss:F1}%";
+        }
+        catch (Exception ex)
+        {
+            LogService.Error("Error running network diagnostics", ex);
+            Latency = "Error";
+            Jitter = "Error";
+            PacketLoss = "Error";
+        }
+        finally
+        {
+            IsDiagnosticsRunning = false;
+        }
+    }
+
+    private void ExecuteCustomMacro(VoiceMacro macro)
+    {
+        if (macro == null) return;
+        Task.Run(() =>
+        {
+            AddEventLog("MACRO", $"Executing macro '{macro.Name}'");
+            foreach (var step in macro.Steps)
+            {
+                if (!string.IsNullOrEmpty(step.Key) && step.Key != "None")
+                {
+                    InputSimulator.SimulateHotkey(step.Key);
+                }
+                if (step.DelayMs > 0)
+                {
+                    Thread.Sleep(step.DelayMs);
+                }
+            }
+        });
     }
 }

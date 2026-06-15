@@ -336,4 +336,116 @@ public class AudioUdpService : IAsyncDisposable
             try { await _registrationTask; } catch { }
         }
     }
+
+    public static async Task<(double rtt, double jitter, double loss)> PingUdpPortAsync(string serverAddress, int port, int pingCount = 10, int timeoutMs = 500)
+    {
+        using var udp = new UdpClient();
+        udp.Client.SendTimeout = timeoutMs;
+        udp.Client.ReceiveTimeout = timeoutMs;
+        
+        try
+        {
+            string host = serverAddress.Trim();
+            if (host.Contains("://"))
+            {
+                host = new Uri(host).Host;
+            }
+
+            IPAddress[] addresses = await Dns.GetHostAddressesAsync(host);
+            if (addresses.Length == 0)
+            {
+                return (0, 0, 100.0);
+            }
+
+            IPAddress? targetAddress = null;
+            foreach (var addr in addresses)
+            {
+                if (addr.AddressFamily == AddressFamily.InterNetwork)
+                {
+                    targetAddress = addr;
+                    break;
+                }
+            }
+            targetAddress ??= addresses[0];
+            var ep = new IPEndPoint(targetAddress, port);
+            
+            System.Collections.Generic.List<double> rtts = new();
+            int lost = 0;
+            
+            for (int i = 0; i < pingCount; i++)
+            {
+                byte[] packet = new byte[10];
+                packet[0] = 0xFD; // Ping indicator
+                packet[1] = (byte)i; // Seq number
+                
+                long sentTicks = DateTime.UtcNow.Ticks;
+                byte[] tickBytes = BitConverter.GetBytes(sentTicks);
+                Buffer.BlockCopy(tickBytes, 0, packet, 2, 8);
+                
+                try
+                {
+                    await udp.SendAsync(packet, packet.Length, ep);
+                    
+                    var receiveTask = udp.ReceiveAsync();
+                    var delayTask = Task.Delay(timeoutMs);
+                    var completedTask = await Task.WhenAny(receiveTask, delayTask);
+                    
+                    if (completedTask == receiveTask)
+                    {
+                        var result = await receiveTask;
+                        byte[] recvData = result.Buffer;
+                        if (recvData.Length >= 10 && recvData[0] == 0xFD && recvData[1] == i)
+                        {
+                            long rcvdTicks = DateTime.UtcNow.Ticks;
+                            long sentTicksRecv = BitConverter.ToInt64(recvData, 2);
+                            double rtt = (rcvdTicks - sentTicksRecv) / 10000.0; // convert ticks to ms
+                            rtts.Add(rtt);
+                        }
+                        else
+                        {
+                            lost++;
+                        }
+                    }
+                    else
+                    {
+                        lost++;
+                    }
+                }
+                catch
+                {
+                    lost++;
+                }
+                
+                await Task.Delay(20); // Interval between pings
+            }
+            
+            double avgRtt = 0;
+            double jitter = 0;
+            double lossPct = (double)lost / pingCount * 100.0;
+            
+            if (rtts.Count > 0)
+            {
+                double sum = 0;
+                foreach (var r in rtts) sum += r;
+                avgRtt = sum / rtts.Count;
+                
+                if (rtts.Count > 1)
+                {
+                    double jitterSum = 0;
+                    for (int i = 0; i < rtts.Count - 1; i++)
+                    {
+                        jitterSum += Math.Abs(rtts[i + 1] - rtts[i]);
+                    }
+                    jitter = jitterSum / (rtts.Count - 1);
+                }
+            }
+            
+            return (avgRtt, jitter, lossPct);
+        }
+        catch (Exception ex)
+        {
+            LogService.Error($"Diagnostics ping to {serverAddress}:{port} failed", ex);
+            return (0, 0, 100.0);
+        }
+    }
 }

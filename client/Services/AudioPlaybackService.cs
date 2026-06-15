@@ -106,6 +106,16 @@ public class AudioPlaybackService : IDisposable
                     KeyDownChime = GenerateVintageKeyDownChime();
                     KeyUpChime = GenerateVintageKeyUpChime();
                     break;
+                case "custom":
+                    var customCfg = App.ViewModel?.Config?.Config;
+                    string customWaveform = customCfg?.CustomChimeWaveform ?? "Sine";
+                    int customStartFreq = customCfg?.CustomChimeStartFreq ?? 800;
+                    int customEndFreq = customCfg?.CustomChimeEndFreq ?? 1000;
+                    int customAttack = customCfg?.CustomChimeAttackMs ?? 50;
+                    int customDecay = customCfg?.CustomChimeDecayMs ?? 150;
+                    KeyDownChime = GenerateCustomChime(customWaveform, customStartFreq, customEndFreq, customAttack, customDecay);
+                    KeyUpChime = GenerateKeyUpChime();
+                    break;
                 case "military":
                 default:
                     KeyDownChime = GenerateKeyDownChime();
@@ -822,6 +832,79 @@ public class AudioPlaybackService : IDisposable
         {
             WriteFloatBuffer(track.Buffer, KeyUpChime);
         }
+    }
+
+    public static float[] GenerateCustomChime(string waveform, int startFreq, int endFreq, int attackMs, int decayMs)
+    {
+        double tAttack = attackMs / 1000.0;
+        double tDecay = decayMs / 1000.0;
+        double tTotal = tAttack + tDecay;
+        int samples = (int)(48000 * tTotal);
+        if (samples <= 0) samples = 1;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            double angle = 2 * Math.PI * (startFreq * t + (endFreq - startFreq) * t * t / (2 * tTotal));
+            
+            float wave = 0f;
+            double sinVal = Math.Sin(angle);
+            switch (waveform.ToLowerInvariant())
+            {
+                case "triangle":
+                    wave = (float)(2.0 / Math.PI * Math.Asin(sinVal));
+                    break;
+                case "square":
+                    wave = sinVal >= 0 ? 1.0f : -1.0f;
+                    break;
+                case "sawtooth":
+                    double val = (angle / (2 * Math.PI)) % 1.0;
+                    if (val < 0) val += 1.0;
+                    wave = (float)(2.0 * val - 1.0);
+                    break;
+                case "sine":
+                default:
+                    wave = (float)sinVal;
+                    break;
+            }
+
+            double env = 0.0;
+            if (t <= tAttack)
+            {
+                env = tAttack > 0 ? t / tAttack : 1.0;
+            }
+            else
+            {
+                double decayTimeRemaining = tTotal - tAttack;
+                env = decayTimeRemaining > 0 ? 1.0 - (t - tAttack) / decayTimeRemaining : 0.0;
+            }
+            if (env < 0) env = 0;
+            if (env > 1) env = 1;
+
+            buffer[i] = (float)(wave * env * 0.15); // Scale down to 15% volume
+        }
+        return buffer;
+    }
+
+    public void PlayPreviewChime(string waveform, int startFreq, int endFreq, int attackMs, int decayMs)
+    {
+        if (_mixer == null) return;
+
+        float[] chime = GenerateCustomChime(waveform, startFreq, endFreq, attackMs, decayMs);
+        PlayerAudioTrack track;
+        lock (_lock)
+        {
+            if (!_tracks.TryGetValue("__local_chime", out track!))
+            {
+                track = CreateTrack("__local_chime");
+                _tracks["__local_chime"] = track;
+            }
+        }
+
+        track.Panning.Pan = 0f;
+        track.Volume.Volume = 0.5f; // Preview is slightly louder for clarity
+
+        WriteFloatBuffer(track.Buffer, chime);
     }
 
     public void SetPlayerVolume(string playerName, double percent)
