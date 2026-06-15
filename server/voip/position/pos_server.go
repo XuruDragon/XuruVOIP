@@ -471,7 +471,7 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 			if ok := core.ActiveHub.UpdateProxShort(name, m.Active); ok {
 				status := "50m"
 				if m.Active {
-					status = "5m"
+					status = "10m"
 				}
 				core.Log(fmt.Sprintf("%s: Proximity -> %s", name, status), core.ColorBlue)
 				core.ActiveHub.BroadcastPosMessageToAll(core.MsgPlayerProxShort{

@@ -549,10 +549,10 @@ func (h *Hub) GetAudioPlayersInProximity(senderName string) []*ActivePlayer {
 		dz := sender.Pos.Z - p.Pos.Z
 		dist := math.Sqrt(dx*dx + dy*dy + dz*dz)
 
-		// Set max audible range (5m if whisper/short is active on either, 50m default)
+		// Set max audible range (10m if whisper/short is active on either, 50m default)
 		maxRange := 50.0
 		if sender.ProxShort || p.ProxShort {
-			maxRange = 5.0
+			maxRange = 10.0
 		}
 
 		if dist <= maxRange {

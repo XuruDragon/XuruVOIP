@@ -498,7 +498,7 @@ func handleUDPPacket(packet []byte, remoteAddr *net.UDPAddr) {
 
 			maxRange := 50.0
 			if senderProxShort || targetProxShort {
-				maxRange = 5.0
+				maxRange = 10.0
 			}
 
 			// Format: [Seq (2)] [AudioType (1)] [NameLen (1)] [Name (NameLen)] [SpatialEnabled (1)] [Distance (4)] [MaxRange (4)] [SpeakerX/Y/Z (12 - optional)] [AudioData]

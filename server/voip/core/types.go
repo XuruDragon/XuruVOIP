@@ -65,7 +65,7 @@ type MsgListenChannels struct {
 }
 
 
-// MsgProxShort allows enabling whisper mode (5m range)
+// MsgProxShort allows enabling whisper mode (10m range)
 type MsgProxShort struct {
 	Type   string `json:"type"`
 	Active bool   `json:"active"`

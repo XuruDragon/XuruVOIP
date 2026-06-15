@@ -2186,7 +2186,7 @@ const dashboardHTML = `<!DOCTYPE html>
                     : '<span class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-500 border border-slate-700">' + (T.NOHELMET || 'NO HELMET') + '</span>';
 
                 const proxHtml = p.prox_short
-                    ? '<span class="px-2 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold">5m</span>'
+                    ? '<span class="px-2 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold">10m</span>'
                     : '<span class="px-2 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 font-bold">50m</span>';
 
                 const scHtml = p.sc_online
@@ -2251,7 +2251,7 @@ const dashboardHTML = `<!DOCTYPE html>
                     : '<span class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-500 border border-slate-700">' + (T.NOHELMET || 'NO HELMET') + '</span>';
 
                 const proxHtml = p.prox_short
-                    ? '<span class="px-2 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold">5m</span>'
+                    ? '<span class="px-2 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold">10m</span>'
                     : '<span class="px-2 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 font-bold">50m</span>';
 
                 const scHtml = p.sc_online

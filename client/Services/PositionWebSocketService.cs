@@ -154,6 +154,13 @@ public class PositionWebSocketService : IAsyncDisposable
         await SendJsonAsync(new { type = "toggle_repeater", active = active });
     }
 
+    public async Task SendProxShortAsync(bool active)
+    {
+        if (!IsConnected) return;
+        LogService.Info($"Sending prox_short update: active={active}");
+        await SendJsonAsync(new { type = "prox_short", active = active });
+    }
+
     public async Task SendHailRequestAsync(string target)
     {
         if (!IsConnected) return;
