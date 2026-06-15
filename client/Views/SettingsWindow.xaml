@@ -55,15 +55,6 @@
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="Margin" Value="0,0,0,2"/>
         </Style>
-        <Style x:Key="InputStyle" TargetType="TextBox">
-            <Setter Property="Background" Value="{DynamicResource BgElevated}"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="8,6"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="CaretBrush" Value="{DynamicResource Accent}"/>
-        </Style>
         <Style x:Key="PwdStyle" TargetType="PasswordBox">
             <Setter Property="Background" Value="{DynamicResource BgElevated}"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
