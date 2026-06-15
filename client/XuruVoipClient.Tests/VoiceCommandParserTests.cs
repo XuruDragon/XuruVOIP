@@ -474,4 +474,21 @@ public class VoiceCommandParserTests
         Assert.True(wipeVisorFired);
         Assert.Equal(VoiceCommandAction.ShipWipeVisor, r10.Action);
     }
+
+    [Fact]
+    public void ParseAndExecute_ScreenshotCommand_ShouldTriggerEvent()
+    {
+        var service = new VoiceCommandService();
+        bool eventFired = false;
+        service.ShipScreenshotRequested += () => eventFired = true;
+
+        var r1 = service.ParseAndExecute("take screenshot", "en", new List<string>(), 0.5);
+        Assert.True(eventFired);
+        Assert.Equal(VoiceCommandAction.ShipScreenshot, r1.Action);
+
+        eventFired = false;
+        var r2 = service.ParseAndExecute("capturer ecran", "fr", new List<string>(), 0.5);
+        Assert.True(eventFired);
+        Assert.Equal(VoiceCommandAction.ShipScreenshot, r2.Action);
+    }
 }

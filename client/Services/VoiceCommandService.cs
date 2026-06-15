@@ -51,7 +51,8 @@ public enum VoiceCommandAction
     ShipDecoyBurstIncrease,
     ShipDecoyBurstReset,
     ShipWipeVisor,
-    ShipHailTarget
+    ShipHailTarget,
+    ShipScreenshot
 }
 
 public class VoiceCommandResult
@@ -561,6 +562,17 @@ public class VoiceCommandService
         { "zh", new[] { "呼叫目标", "呼叫飞船" } }
     };
 
+    private static readonly Dictionary<string, string[]> ShipScreenshotTriggers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        { "en", new[] { "computer capture screenshot", "capture screenshot", "take screenshot", "screenshot" } },
+        { "fr", new[] { "capturer ecran", "capture decran", "prendre une capture decran" } },
+        { "de", new[] { "screenshot machen", "bildschirmfoto machen", "screenshot" } },
+        { "es", new[] { "capturar pantalla", "tomar captura de pantalla", "captura de pantalla" } },
+        { "pt", new[] { "capturar tela", "capturar ecra", "tirar captura de ecra", "tirar foto da tela" } },
+        { "ja", new[] { "スクリーンショット", "スクショ", "画面キャプチャ" } },
+        { "zh", new[] { "截图", "截屏", "屏幕截图" } }
+    };
+
     // Voice Changer Profiles localized
     private static readonly string[] ProfileAlienNames = new[] { "alien", "extraterrestre", "alienígena", "エイリアン", "外星人" };
     private static readonly string[] ProfileCyborgNames = new[] { "cyborg", "ciborg", "サイボーグ", "半机械人", "改造人" };
@@ -606,6 +618,7 @@ public class VoiceCommandService
     public event Action? ShipDecoyBurstResetRequested;
     public event Action? ShipWipeVisorRequested;
     public event Action? ShipHailTargetRequested;
+    public event Action? ShipScreenshotRequested;
 
     public VoiceCommandResult ParseAndExecute(string text, string appLang, IEnumerable<string> availableChannels, double confidence = 0.5)
     {
@@ -618,9 +631,19 @@ public class VoiceCommandService
         LogService.Info($"VoiceCommandService Parsing: \"{cleanText}\" (Lang: {lang}, Conf: {confidence})");
 
         var result = new VoiceCommandResult { RawText = text };
+        double sim = 0.0;
+
+        // 1b. Screenshot Capture
+        if (MatchesTrigger(cleanText, lang, ShipScreenshotTriggers, confidence, out sim))
+        {
+            result.Action = VoiceCommandAction.ShipScreenshot;
+            result.Similarity = sim;
+            ShipScreenshotRequested?.Invoke();
+            return result;
+        }
 
         // 1a. Wipe Visor (evaluate before generic Visor Toggle to avoid substring collision)
-        if (MatchesTrigger(cleanText, lang, ShipWipeVisorTriggers, confidence, out double sim))
+        if (MatchesTrigger(cleanText, lang, ShipWipeVisorTriggers, confidence, out sim))
         {
             result.Action = VoiceCommandAction.ShipWipeVisor;
             result.Similarity = sim;
