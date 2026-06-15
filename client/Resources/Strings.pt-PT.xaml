@@ -283,6 +283,17 @@
     <sys:String x:Key="LblJitter">Jitter</sys:String>
     <sys:String x:Key="LblPacketLoss">Perda de pacotes</sys:String>
     <sys:String x:Key="LblHudTheme">Tema do HUD e Aplicativo</sys:String>
+
+    <!-- Configurações de Modo Sussurro, Loopback e Chime -->
+    <sys:String x:Key="LblWhisperMode">Modo Sussurro (Comunicações Furtivas)</sys:String>
+    <sys:String x:Key="LblWhisperModeHotkey">Tecla de Alternância do Modo Sussurro</sys:String>
+    <sys:String x:Key="LblEnableMicLoopback">Ativar Diagnóstico de Loopback de Microfone (atraso de 200ms)</sys:String>
+    <sys:String x:Key="LblPttChimeType">Perfil de Chime de Rádio</sys:String>
+    <sys:String x:Key="LblChimeFrequency">Frequência de Tom do Chime: </sys:String>
+    <sys:String x:Key="LblChimeDuration">Duração de Tom do Chime: </sys:String>
+    <sys:String x:Key="LblSquelchDuration">Duração da Cauda de Squelch: </sys:String>
+    <sys:String x:Key="MsgWhisperModeActivated">Modo Sussurro: ATIVADO</sys:String>
+    <sys:String x:Key="MsgWhisperModeDeactivated">Modo Sussurro: DESATIVADO</sys:String>
 </ResourceDictionary>
 
 

@@ -283,6 +283,17 @@
     <sys:String x:Key="LblJitter">ジッター</sys:String>
     <sys:String x:Key="LblPacketLoss">パケット損失</sys:String>
     <sys:String x:Key="LblHudTheme">HUD &amp; アプリのテーマ</sys:String>
+
+    <!-- ウィスパーモード、ループバック、チャイムの設定 -->
+    <sys:String x:Key="LblWhisperMode">ウィスパーモード (ステルス通信)</sys:String>
+    <sys:String x:Key="LblWhisperModeHotkey">ウィスパーモード切替キー</sys:String>
+    <sys:String x:Key="LblEnableMicLoopback">マイクのループバック診断を有効にする (200ms遅延)</sys:String>
+    <sys:String x:Key="LblPttChimeType">無線チャイムプロファイル</sys:String>
+    <sys:String x:Key="LblChimeFrequency">チャイムのトーン周波数: </sys:String>
+    <sys:String x:Key="LblChimeDuration">チャイムのトーン時間: </sys:String>
+    <sys:String x:Key="LblSquelchDuration">スケルチテールの継続時間: </sys:String>
+    <sys:String x:Key="MsgWhisperModeActivated">ウィスパーモード: 有効</sys:String>
+    <sys:String x:Key="MsgWhisperModeDeactivated">ウィスパーモード: 無効</sys:String>
 </ResourceDictionary>
 
 

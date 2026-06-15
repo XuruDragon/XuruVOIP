@@ -283,6 +283,17 @@
     <sys:String x:Key="LblJitter">Jitter</sys:String>
     <sys:String x:Key="LblPacketLoss">Paketverlust</sys:String>
     <sys:String x:Key="LblHudTheme">HUD- &amp; App-Design</sys:String>
+
+    <!-- Whisper-Modus, Loopback & Funkrufsignal Einstellungen -->
+    <sys:String x:Key="LblWhisperMode">Flüstermodus (Tarnkappen-Komms)</sys:String>
+    <sys:String x:Key="LblWhisperModeHotkey">Flüstermodus-Umschalttaste</sys:String>
+    <sys:String x:Key="LblEnableMicLoopback">Mikrofon-Rückkopplungsdiagnose aktivieren (200 ms Verzögerung)</sys:String>
+    <sys:String x:Key="LblPttChimeType">Funkrufsignal-Profil</sys:String>
+    <sys:String x:Key="LblChimeFrequency">Ruftonfrequenz: </sys:String>
+    <sys:String x:Key="LblChimeDuration">Ruftondauer: </sys:String>
+    <sys:String x:Key="LblSquelchDuration">Squelch-Dauer: </sys:String>
+    <sys:String x:Key="MsgWhisperModeActivated">Flüstermodus: AKTIVIERT</sys:String>
+    <sys:String x:Key="MsgWhisperModeDeactivated">Flüstermodus: DEAKTIVIERT</sys:String>
 </ResourceDictionary>
 
 

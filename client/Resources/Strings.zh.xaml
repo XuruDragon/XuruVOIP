@@ -283,6 +283,17 @@
     <sys:String x:Key="LblJitter">抖动</sys:String>
     <sys:String x:Key="LblPacketLoss">丢包率</sys:String>
     <sys:String x:Key="LblHudTheme">HUD 与应用主题</sys:String>
+
+    <!-- 耳语模式、麦克风回环与无线电提示音设置 -->
+    <sys:String x:Key="LblWhisperMode">耳语模式 (隐秘通信)</sys:String>
+    <sys:String x:Key="LblWhisperModeHotkey">耳语模式切换键</sys:String>
+    <sys:String x:Key="LblEnableMicLoopback">启用麦克风回环诊断 (200毫秒延迟)</sys:String>
+    <sys:String x:Key="LblPttChimeType">无线电提示音配置文件</sys:String>
+    <sys:String x:Key="LblChimeFrequency">提示音频率: </sys:String>
+    <sys:String x:Key="LblChimeDuration">提示音持续时间: </sys:String>
+    <sys:String x:Key="LblSquelchDuration">静噪尾音持续时间: </sys:String>
+    <sys:String x:Key="MsgWhisperModeActivated">耳语模式：已激活</sys:String>
+    <sys:String x:Key="MsgWhisperModeDeactivated">耳语模式：已停用</sys:String>
 </ResourceDictionary>
 
 

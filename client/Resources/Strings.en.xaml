@@ -283,6 +283,17 @@
     <sys:String x:Key="LblJitter">Jitter</sys:String>
     <sys:String x:Key="LblPacketLoss">Packet Loss</sys:String>
     <sys:String x:Key="LblHudTheme">HUD &amp; App Theme</sys:String>
+
+    <!-- Whisper Mode, Loopback & Chime settings -->
+    <sys:String x:Key="LblWhisperMode">Whisper Mode (Stealth Comms)</sys:String>
+    <sys:String x:Key="LblWhisperModeHotkey">Whisper Mode Toggle Hotkey</sys:String>
+    <sys:String x:Key="LblEnableMicLoopback">Enable Microphone Loopback Diagnostic (200ms delay)</sys:String>
+    <sys:String x:Key="LblPttChimeType">Radio Chime Profile</sys:String>
+    <sys:String x:Key="LblChimeFrequency">Chime Tone Frequency: </sys:String>
+    <sys:String x:Key="LblChimeDuration">Chime Tone Duration: </sys:String>
+    <sys:String x:Key="LblSquelchDuration">Squelch Tail Duration: </sys:String>
+    <sys:String x:Key="MsgWhisperModeActivated">Whisper Mode: ACTIVATED</sys:String>
+    <sys:String x:Key="MsgWhisperModeDeactivated">Whisper Mode: DEACTIVATED</sys:String>
 </ResourceDictionary>
 
 

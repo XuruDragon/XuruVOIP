@@ -283,6 +283,17 @@
     <sys:String x:Key="LblJitter">Jitter</sys:String>
     <sys:String x:Key="LblPacketLoss">Pertes de paquets</sys:String>
     <sys:String x:Key="LblHudTheme">Thème HUD &amp; Application</sys:String>
+
+    <!-- Paramètres Whisper Mode, Loopback & Carillon -->
+    <sys:String x:Key="LblWhisperMode">Mode Chuchotement (Comms Furtives)</sys:String>
+    <sys:String x:Key="LblWhisperModeHotkey">Touche d'Activation du Mode Chuchotement</sys:String>
+    <sys:String x:Key="LblEnableMicLoopback">Activer le Diagnostic de Retour Micro (délai 200ms)</sys:String>
+    <sys:String x:Key="LblPttChimeType">Profil de Carillon Radio</sys:String>
+    <sys:String x:Key="LblChimeFrequency">Fréquence de Tonalité du Carillon : </sys:String>
+    <sys:String x:Key="LblChimeDuration">Durée de Tonalité du Carillon : </sys:String>
+    <sys:String x:Key="LblSquelchDuration">Durée de la Queue du Silencieux (Squelch) : </sys:String>
+    <sys:String x:Key="MsgWhisperModeActivated">Mode Chuchotement : ACTIVÉ</sys:String>
+    <sys:String x:Key="MsgWhisperModeDeactivated">Mode Chuchotement : DÉSACTIVÉ</sys:String>
 </ResourceDictionary>
 
 
