@@ -294,7 +294,15 @@
     <sys:String x:Key="LblSquelchDuration">スケルチテールの継続時間: </sys:String>
     <sys:String x:Key="MsgWhisperModeActivated">ウィスパーモード: 有効</sys:String>
     <sys:String x:Key="MsgWhisperModeDeactivated">ウィスパーモード: 無効</sys:String>
+
+    <sys:String x:Key="LblEnableTts">テキスト読み上げ（TTS）アクセシビリティリレーを有効にする</sys:String>
+    <sys:String x:Key="LblEnablePttLatch">プッシュ・トゥ・トークのラッチモードを有効にする</sys:String>
+    <sys:String x:Key="LblEnableNoiseGate">マイクのノイズゲートを有効にする</sys:String>
+    <sys:String x:Key="LblHailRingtoneProfile">呼び出し音プロファイル</sys:String>
+    <sys:String x:Key="LblNoiseGateThreshold">ノイズゲートのしきい値: </sys:String>
+    <sys:String x:Key="LblEnableWakeWord">音声ウェイクワードエンジンを有効にする</sys:String>
 </ResourceDictionary>
+
 
 
 

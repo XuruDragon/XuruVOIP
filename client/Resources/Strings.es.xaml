@@ -294,7 +294,15 @@
     <sys:String x:Key="LblSquelchDuration">Duración del Silenciador (Squelch): </sys:String>
     <sys:String x:Key="MsgWhisperModeActivated">Modo Susurro: ACTIVADO</sys:String>
     <sys:String x:Key="MsgWhisperModeDeactivated">Modo Susurro: DESACTIVADO</sys:String>
+
+    <sys:String x:Key="LblEnableTts">Activar relé de accesibilidad Text-To-Speech (TTS)</sys:String>
+    <sys:String x:Key="LblEnablePttLatch">Activar modo Pestillo para Push-To-Talk</sys:String>
+    <sys:String x:Key="LblEnableNoiseGate">Activar puerta de ruido del micrófono</sys:String>
+    <sys:String x:Key="LblHailRingtoneProfile">Perfil de tono de llamada</sys:String>
+    <sys:String x:Key="LblNoiseGateThreshold">Umbral de puerta de ruido: </sys:String>
+    <sys:String x:Key="LblEnableWakeWord">Activar motor de palabra de activación por voz</sys:String>
 </ResourceDictionary>
+
 
 
 

@@ -175,6 +175,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     private readonly VoiceCommandService _voiceCommand = new();
     public VoiceCommandService VoiceCommand => _voiceCommand;
+    private readonly TtsService _tts;
 
     private bool _isVoiceListening;
     public bool IsVoiceListening { get => _isVoiceListening; set => Set(ref _isVoiceListening, value); }
@@ -549,6 +550,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public MainViewModel()
     {
         Config.Load();
+        _tts = new TtsService(Config);
         _whisperModeActive = Config.Config.WhisperModeActive;
         InitializeServicesAsync();
 
@@ -601,22 +603,22 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             {
                 if (IsHotkeyTriggered(cfg.PttProximityKey, key))
                 {
-                    _isPttProximityDown = true;
+                    _isPttProximityDown = cfg.EnablePttLatch ? !_isPttProximityDown : true;
                     UpdatePttState();
                 }
                 else if (IsHotkeyTriggered(cfg.PttRadioKey, key))
                 {
-                    _isPttRadioDown = true;
+                    _isPttRadioDown = cfg.EnablePttLatch ? !_isPttRadioDown : true;
                     UpdatePttState();
                 }
                 else if (IsHotkeyTriggered(cfg.PttProfileKey, key))
                 {
-                    _isPttProfileDown = true;
+                    _isPttProfileDown = cfg.EnablePttLatch ? !_isPttProfileDown : true;
                     UpdatePttState();
                 }
                 else if (IsHotkeyTriggered(cfg.PttPaKey, key))
                 {
-                    _isPttPaDown = true;
+                    _isPttPaDown = cfg.EnablePttLatch ? !_isPttPaDown : true;
                     UpdatePttState();
                 }
                 else if (IsHotkeyTriggered(cfg.InitiateHailKey, key))
@@ -682,25 +684,28 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
             else
             {
-                if (IsHotkeyMainKey(cfg.PttProximityKey, key))
+                if (!cfg.EnablePttLatch)
                 {
-                    _isPttProximityDown = false;
-                    UpdatePttState();
-                }
-                if (IsHotkeyMainKey(cfg.PttRadioKey, key))
-                {
-                    _isPttRadioDown = false;
-                    UpdatePttState();
-                }
-                if (IsHotkeyMainKey(cfg.PttProfileKey, key))
-                {
-                    _isPttProfileDown = false;
-                    UpdatePttState();
-                }
-                if (IsHotkeyMainKey(cfg.PttPaKey, key))
-                {
-                    _isPttPaDown = false;
-                    UpdatePttState();
+                    if (IsHotkeyMainKey(cfg.PttProximityKey, key))
+                    {
+                        _isPttProximityDown = false;
+                        UpdatePttState();
+                    }
+                    if (IsHotkeyMainKey(cfg.PttRadioKey, key))
+                    {
+                        _isPttRadioDown = false;
+                        UpdatePttState();
+                    }
+                    if (IsHotkeyMainKey(cfg.PttProfileKey, key))
+                    {
+                        _isPttProfileDown = false;
+                        UpdatePttState();
+                    }
+                    if (IsHotkeyMainKey(cfg.PttPaKey, key))
+                    {
+                        _isPttPaDown = false;
+                        UpdatePttState();
+                    }
                 }
             }
         };
@@ -978,6 +983,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                         CurrentHailState = HailState.Outgoing;
                         HailPeerName = peer;
                         StatusMessage = $"Hailing {peer}...";
+                        _tts.Speak($"Hailing {peer}");
                         StartHailChimeLoop(HailState.Outgoing);
                     }
                 }
@@ -989,6 +995,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                         CurrentHailState = HailState.Incoming;
                         HailPeerName = peer;
                         StatusMessage = $"Incoming hail from {peer}";
+                        _tts.Speak($"Incoming call from {peer}");
                         StartHailChimeLoop(HailState.Incoming);
                     }
                 }
@@ -1000,6 +1007,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                         CurrentHailState = HailState.Connected;
                         HailPeerName = peer;
                         StatusMessage = $"Hail connected to {peer}";
+                        _tts.Speak($"Call connected to {peer}");
                         StopHailChimeLoop();
                         _playback.PlayHailConnectedFeedback();
                     }
@@ -1010,6 +1018,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                     CurrentHailState = HailState.Idle;
                     HailPeerName = "";
                     StatusMessage = "Hail disconnected.";
+                    _tts.Speak("Call disconnected");
                     StopHailChimeLoop();
                     if (prev != HailState.Idle)
                     {
@@ -1029,6 +1038,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                             _ => $"Call failed: {reason}"
                         };
                         StatusMessage = friendlyReason;
+                        _tts.Speak(friendlyReason);
                     }
                     var prev = CurrentHailState;
                     CurrentHailState = HailState.Idle;
@@ -1169,6 +1179,20 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             await _audioWs.SendAudioFrameAsync(txType, frame);
         };
 
+        _capture.LocalSpeechCaptured += samples =>
+        {
+            if (Config.Config.EnableWakeWord)
+            {
+                _stt.QueueTranscription("LocalPlayerWakeWord", samples, 254, Config.Config.Language);
+            }
+        };
+
+        _gameDetector.ChatReceived += (sender, message) =>
+        {
+            _tts.Speak($"{sender}: {message}");
+            AddSubtitleLog($"[Game Chat] {sender}", message);
+        };
+
         // Voice Command Service wiring
         _voiceCommand.VisorToggleRequested += () => { if (!IsCalibrationActive) ToggleHelmet(); };
         _voiceCommand.ShipScreenshotRequested += () => { if (!IsCalibrationActive) CaptureGameScreenshot(); };
@@ -1241,6 +1265,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             InputSimulator.SimulateHotkey(Config.Config.VoiceCommandWipeVisorKey);
         _voiceCommand.ShipHailTargetRequested += () => 
             InputSimulator.SimulateHotkey(Config.Config.VoiceCommandHailTargetKey);
+        _voiceCommand.ShipPrepareForLandingRequested += () => { if (!IsCalibrationActive) ExecutePrepareForLandingSequence(); };
+        _voiceCommand.ShipPrepareForCombatRequested += () => { if (!IsCalibrationActive) ExecutePrepareForCombatSequence(); };
         _voiceCommand.VoiceChangerProfileRequested += profile =>
         {
             if (IsCalibrationActive) return;
@@ -2029,6 +2055,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _capture.Dispose();
         _playback.Dispose();
         _stt.Dispose();
+        _tts.Dispose();
         _ocr.Dispose();
         _discordRpc.Dispose();
         _companionApp?.Dispose();
@@ -2274,6 +2301,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                         VoiceCommandAction.ShipDecoy => "Launch Decoy",
                         VoiceCommandAction.ShipNoise => "Launch Noise",
                         VoiceCommandAction.ShipLights => "Toggle Lights",
+                        VoiceCommandAction.ShipPrepareForLanding => "Prepare for Landing",
+                        VoiceCommandAction.ShipPrepareForCombat => "Prepare for Combat",
                         _ => result.Action.ToString()
                     };
                     CalibrationMatchedAction = actionLabel;
@@ -2326,6 +2355,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                     VoiceCommandAction.ShipDecoy => "Launch Decoy",
                     VoiceCommandAction.ShipNoise => "Launch Noise",
                     VoiceCommandAction.ShipLights => "Toggle Lights",
+                    VoiceCommandAction.ShipPrepareForLanding => "Prepare for Landing",
+                    VoiceCommandAction.ShipPrepareForCombat => "Prepare for Combat",
                     _ => "Command"
                 };
 
@@ -2362,6 +2393,10 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             ProcessVoiceCommand(text);
             AddSubtitleLog("Me (Command)", text);
         }
+        else if (playerName == "LocalPlayerWakeWord" && channelType == 254)
+        {
+            ProcessWakeWordCommand(text);
+        }
         else
         {
             string channelLabel = channelType switch
@@ -2373,7 +2408,91 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 _ => "Unknown"
             };
             AddSubtitleLog($"{playerName} ({channelLabel})", text);
+
+            if (playerName != "LocalPlayerCommand" && playerName != "LocalPlayerWakeWord" && playerName != "Me (Command)")
+            {
+                _tts.Speak($"{playerName}: {text}");
+            }
         }
+    }
+
+    private void ProcessWakeWordCommand(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        string cleanText = text.Trim().ToLowerInvariant();
+        string[] wakeWords = new[] { "aegis", "computer", "ordinateur", "computadora" };
+        string matchedWakeWord = "";
+        foreach (var word in wakeWords)
+        {
+            if (cleanText.StartsWith(word))
+            {
+                matchedWakeWord = word;
+                break;
+            }
+        }
+
+        if (!string.IsNullOrEmpty(matchedWakeWord))
+        {
+            string commandText = text.Substring(matchedWakeWord.Length).TrimStart(' ', ',', '.', '!', '?');
+            if (!string.IsNullOrEmpty(commandText))
+            {
+                ProcessVoiceCommand(commandText);
+            }
+            else
+            {
+                ShowVoiceCommandPanel = true;
+                VoiceCommandStatusText = Application.Current?.TryFindResource("TxtVoiceListening") as string ?? "🎙️ AEGIS LISTENING...";
+                VoiceCommandStatusColor = "Cyan";
+                
+                _voiceCommandResetTimer?.Stop();
+                _voiceCommandResetTimer = new System.Timers.Timer(3000);
+                _voiceCommandResetTimer.Elapsed += (s, e) =>
+                {
+                    _voiceCommandResetTimer.Stop();
+                    ShowVoiceCommandPanel = false;
+                };
+                _voiceCommandResetTimer.Start();
+            }
+        }
+    }
+
+    private void ExecutePrepareForLandingSequence()
+    {
+        var cfg = Config.Config;
+        Task.Run(() =>
+        {
+            if (cfg.VoiceCommandSpeedLimiterKey != "None")
+            {
+                InputSimulator.SimulateHotkey(cfg.VoiceCommandSpeedLimiterKey);
+                Thread.Sleep(100);
+            }
+            InputSimulator.SimulateHotkey(cfg.VoiceCommandVtolKey);
+            Thread.Sleep(100);
+            InputSimulator.SimulateHotkey(cfg.VoiceCommandLandingGearKey);
+            Thread.Sleep(100);
+            InputSimulator.SimulateHotkey(cfg.VoiceCommandLightsKey);
+        });
+    }
+
+    private void ExecutePrepareForCombatSequence()
+    {
+        var cfg = Config.Config;
+        Task.Run(() =>
+        {
+            if (cfg.VoiceCommandSpeedLimiterKey != "None")
+            {
+                InputSimulator.SimulateHotkey(cfg.VoiceCommandSpeedLimiterKey);
+                Thread.Sleep(100);
+            }
+            InputSimulator.SimulateHotkey(cfg.VoiceCommandLandingGearKey);
+            Thread.Sleep(100);
+            InputSimulator.SimulateHotkey(cfg.VoiceCommandVtolKey);
+            Thread.Sleep(100);
+            InputSimulator.SimulateHotkey(cfg.VoiceCommandPowerWeaponsKey);
+            Thread.Sleep(100);
+            InputSimulator.SimulateHotkey(cfg.VoiceCommandShieldsResetKey);
+        });
     }
 
     private CancellationTokenSource? _hailChimeCts;

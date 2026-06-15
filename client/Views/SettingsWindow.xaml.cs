@@ -310,6 +310,44 @@ public partial class SettingsWindow : Window
             SquelchDurationLabel.Text = $"{Cfg.SquelchDuration:F0} ms";
         }
 
+        // Noise Gate
+        if (SlNoiseGateThreshold != null)
+        {
+            SlNoiseGateThreshold.Value = Cfg.NoiseGateThreshold;
+            NoiseGateThresholdLabel.Text = $"{Cfg.NoiseGateThreshold:F0} dB";
+        }
+
+        // PTT Latch
+        if (CbEnablePttLatch != null)
+        {
+            CbEnablePttLatch.IsChecked = Cfg.EnablePttLatch;
+        }
+
+        // TTS
+        if (CbEnableTts != null)
+        {
+            CbEnableTts.IsChecked = Cfg.EnableTts;
+        }
+
+        if (CbHailRingtoneProfile != null)
+        {
+            CbHailRingtoneProfile.Items.Clear();
+            CbHailRingtoneProfile.Items.Add(new { Code = "Aegis", Name = "Aegis" });
+            CbHailRingtoneProfile.Items.Add(new { Code = "Anvil", Name = "Anvil" });
+            CbHailRingtoneProfile.Items.Add(new { Code = "Drake", Name = "Drake" });
+            CbHailRingtoneProfile.Items.Add(new { Code = "RSI", Name = "RSI" });
+            CbHailRingtoneProfile.Items.Add(new { Code = "Origin", Name = "Origin" });
+            CbHailRingtoneProfile.DisplayMemberPath = "Name";
+            CbHailRingtoneProfile.SelectedValuePath = "Code";
+            CbHailRingtoneProfile.SelectedValue = Cfg.HailRingtoneProfile ?? "Aegis";
+        }
+
+        // Wake Word
+        if (CbEnableWakeWord != null)
+        {
+            CbEnableWakeWord.IsChecked = Cfg.EnableWakeWord;
+        }
+
         // OCR region display
         UpdateRegionDisplay();
     }
@@ -419,6 +457,18 @@ public partial class SettingsWindow : Window
     {
         if (SquelchDurationLabel != null) SquelchDurationLabel.Text = $"{e.NewValue:F0} ms";
         if (Cfg != null) Cfg.SquelchDuration = (int)e.NewValue;
+    }
+
+    private void SlNoiseGateThreshold_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (NoiseGateThresholdLabel != null) NoiseGateThresholdLabel.Text = $"{e.NewValue:F0} dB";
+        if (Cfg != null) Cfg.NoiseGateThreshold = e.NewValue;
+    }
+
+    private void CbHailRingtoneProfile_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (Cfg == null || CbHailRingtoneProfile.SelectedValue == null) return;
+        Cfg.HailRingtoneProfile = (string)CbHailRingtoneProfile.SelectedValue;
     }
 
     private void SlInputGain_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)

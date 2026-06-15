@@ -294,7 +294,15 @@
     <sys:String x:Key="LblSquelchDuration">Durée de la Queue du Silencieux (Squelch) : </sys:String>
     <sys:String x:Key="MsgWhisperModeActivated">Mode Chuchotement : ACTIVÉ</sys:String>
     <sys:String x:Key="MsgWhisperModeDeactivated">Mode Chuchotement : DÉSACTIVÉ</sys:String>
+
+    <sys:String x:Key="LblEnableTts">Activer le relais Text-To-Speech (TTS) d'accessibilité</sys:String>
+    <sys:String x:Key="LblEnablePttLatch">Activer le mode Latch pour le Push-To-Talk</sys:String>
+    <sys:String x:Key="LblEnableNoiseGate">Activer le filtre Noise Gate du microphone</sys:String>
+    <sys:String x:Key="LblHailRingtoneProfile">Profil de sonnerie d'appel</sys:String>
+    <sys:String x:Key="LblNoiseGateThreshold">Seuil du Noise Gate : </sys:String>
+    <sys:String x:Key="LblEnableWakeWord">Activer le moteur de mot d'activation vocal</sys:String>
 </ResourceDictionary>
+
 
 
 

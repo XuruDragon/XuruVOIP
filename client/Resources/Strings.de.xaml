@@ -294,7 +294,15 @@
     <sys:String x:Key="LblSquelchDuration">Squelch-Dauer: </sys:String>
     <sys:String x:Key="MsgWhisperModeActivated">Flüstermodus: AKTIVIERT</sys:String>
     <sys:String x:Key="MsgWhisperModeDeactivated">Flüstermodus: DEAKTIVIERT</sys:String>
+
+    <sys:String x:Key="LblEnableTts">Text-To-Speech (TTS) Barrierefreiheits-Relais aktivieren</sys:String>
+    <sys:String x:Key="LblEnablePttLatch">Push-To-Talk-Latch-Modus aktivieren</sys:String>
+    <sys:String x:Key="LblEnableNoiseGate">Mikrofon-Noise-Gate aktivieren</sys:String>
+    <sys:String x:Key="LblHailRingtoneProfile">Rufklingelton-Profil</sys:String>
+    <sys:String x:Key="LblNoiseGateThreshold">Noise-Gate-Schwellenwert: </sys:String>
+    <sys:String x:Key="LblEnableWakeWord">Aktivierungswort-Sprach-Engine aktivieren</sys:String>
 </ResourceDictionary>
+
 
 
 

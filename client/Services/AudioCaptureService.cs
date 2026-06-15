@@ -61,6 +61,15 @@ public class AudioCaptureService : IDisposable
     private readonly List<float> _commandAudioBuffer = new();
     private readonly object _commandAudioLock = new();
 
+    private bool _isRecordingCalibration = false;
+    private readonly List<short> _calibrationAudioBuffer = new();
+    private readonly object _calibrationAudioLock = new();
+
+    public event Action<float[]>? LocalSpeechCaptured;
+    private readonly List<float> _wakeWordAudioBuffer = new();
+    private int _wakeWordSilenceFrames = 0;
+    private bool _wakeWordSpeechActive = false;
+
     /// <summary>Fired with (opusData, txType) when a voice frame is ready to send.</summary>
     public event Action<byte[], byte>? EncodedFrameReady;
 
@@ -184,6 +193,33 @@ public class AudioCaptureService : IDisposable
         }
         InputLevel = (float)Math.Sqrt(sumSq / sampleCount) / 32768f;
 
+        var config = App.ViewModel?.Config?.Config;
+        if (config != null && config.EnableNoiseGate)
+        {
+            double db = InputLevel > 0 ? 20.0 * Math.Log10(InputLevel) : -100.0;
+            if (db < config.NoiseGateThreshold)
+            {
+                incoming.Clear();
+            }
+        }
+
+        lock (_calibrationAudioLock)
+        {
+            if (_isRecordingCalibration)
+            {
+                int maxSamples = SampleRate * 5;
+                int toTake = Math.Min(sampleCount, maxSamples - _calibrationAudioBuffer.Count);
+                for (int i = 0; i < toTake; i++)
+                {
+                    _calibrationAudioBuffer.Add(incoming[i]);
+                }
+                if (_calibrationAudioBuffer.Count >= maxSamples)
+                {
+                    _isRecordingCalibration = false;
+                }
+            }
+        }
+
         lock (_commandAudioLock)
         {
             if (_isRecordingCommand)
@@ -242,6 +278,56 @@ public class AudioCaptureService : IDisposable
                 EncodedFrameReady?.Invoke(new byte[0], _currentTxType);
             }
             return;
+        }
+
+        var config = App.ViewModel?.Config?.Config;
+        if (config != null && config.EnableWakeWord)
+        {
+            var bytes = new byte[pcmFrame.Length * 2];
+            Buffer.BlockCopy(pcmFrame, 0, bytes, 0, bytes.Length);
+            bool hasSpeech = false;
+            try
+            {
+                hasSpeech = _vad != null && _vad.HasSpeech(bytes, WebRtcVadSharp.SampleRate.Is48kHz, WebRtcVadSharp.FrameLength.Is20ms);
+            }
+            catch { }
+
+            if (hasSpeech)
+            {
+                if (!_wakeWordSpeechActive)
+                {
+                    _wakeWordSpeechActive = true;
+                    _wakeWordAudioBuffer.Clear();
+                }
+                _wakeWordSilenceFrames = 0;
+            }
+
+            if (_wakeWordSpeechActive)
+            {
+                for (int i = 0; i < pcmFrame.Length; i += 3)
+                {
+                    if (i + 2 < pcmFrame.Length)
+                    {
+                        float avg = (pcmFrame[i] + pcmFrame[i + 1] + pcmFrame[i + 2]) / (3.0f * 32768f);
+                        _wakeWordAudioBuffer.Add(avg);
+                    }
+                }
+
+                if (!hasSpeech)
+                {
+                    _wakeWordSilenceFrames++;
+                    if (_wakeWordSilenceFrames >= 25 || _wakeWordAudioBuffer.Count >= 80000)
+                    {
+                        var speechData = _wakeWordAudioBuffer.ToArray();
+                        _wakeWordSpeechActive = false;
+                        _wakeWordAudioBuffer.Clear();
+                        if (speechData.Length > 8000)
+                        {
+                            System.Threading.Tasks.Task.Run(() => LocalSpeechCaptured?.Invoke(speechData));
+                        }
+                    }
+                }
+            }
         }
 
         if (_encoder == null) return;
@@ -331,7 +417,6 @@ public class AudioCaptureService : IDisposable
         }
 
         // Apply helmet respirator & suit hum overlay if visor is down and helmet modulator is enabled
-        var config = App.ViewModel?.Config?.Config;
         bool isHelmetOn = App.ViewModel?.IsHelmetOn ?? false;
         bool enableHelmetMod = config?.EnableHelmetModulator ?? true;
 
@@ -522,6 +607,26 @@ public class AudioCaptureService : IDisposable
             _isRecordingCommand = false;
             var samples = _commandAudioBuffer.ToArray();
             _commandAudioBuffer.Clear();
+            return samples;
+        }
+    }
+
+    public void StartCalibrationRecording()
+    {
+        lock (_calibrationAudioLock)
+        {
+            _calibrationAudioBuffer.Clear();
+            _isRecordingCalibration = true;
+        }
+    }
+
+    public short[] StopCalibrationRecording()
+    {
+        lock (_calibrationAudioLock)
+        {
+            _isRecordingCalibration = false;
+            var samples = _calibrationAudioBuffer.ToArray();
+            _calibrationAudioBuffer.Clear();
             return samples;
         }
     }

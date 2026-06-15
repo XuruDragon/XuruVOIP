@@ -164,5 +164,13 @@ public class AppConfig
     public bool IntercomShieldHitsEnabled { get; set; } = true;
     public bool IntercomCriticalPowerEnabled { get; set; } = true;
     public bool IntercomQuantumTravelEnabled { get; set; } = true;
+
+    // --- New Features ---
+    public bool EnableNoiseGate { get; set; } = false;
+    public double NoiseGateThreshold { get; set; } = -45.0;
+    public bool EnablePttLatch { get; set; } = false;
+    public bool EnableTts { get; set; } = false;
+    public string HailRingtoneProfile { get; set; } = "Aegis";
+    public bool EnableWakeWord { get; set; } = false;
 }
 

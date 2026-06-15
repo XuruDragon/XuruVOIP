@@ -294,7 +294,15 @@
     <sys:String x:Key="LblSquelchDuration">Squelch Tail Duration: </sys:String>
     <sys:String x:Key="MsgWhisperModeActivated">Whisper Mode: ACTIVATED</sys:String>
     <sys:String x:Key="MsgWhisperModeDeactivated">Whisper Mode: DEACTIVATED</sys:String>
+
+    <sys:String x:Key="LblEnableTts">Enable Text-To-Speech (TTS) Accessibility Relay</sys:String>
+    <sys:String x:Key="LblEnablePttLatch">Enable Push-To-Talk Latch Mode</sys:String>
+    <sys:String x:Key="LblEnableNoiseGate">Enable Microphone Noise Gate</sys:String>
+    <sys:String x:Key="LblHailRingtoneProfile">Hailing Ringtone Profile</sys:String>
+    <sys:String x:Key="LblNoiseGateThreshold">Noise Gate Threshold: </sys:String>
+    <sys:String x:Key="LblEnableWakeWord">Enable Voice Wake-Word Engine</sys:String>
 </ResourceDictionary>
+
 
 
 

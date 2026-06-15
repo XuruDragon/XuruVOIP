@@ -294,7 +294,15 @@
     <sys:String x:Key="LblSquelchDuration">Duração da Cauda de Squelch: </sys:String>
     <sys:String x:Key="MsgWhisperModeActivated">Modo Sussurro: ATIVADO</sys:String>
     <sys:String x:Key="MsgWhisperModeDeactivated">Modo Sussurro: DESATIVADO</sys:String>
+
+    <sys:String x:Key="LblEnableTts">Ativar retransmissão de acessibilidade Text-To-Speech (TTS)</sys:String>
+    <sys:String x:Key="LblEnablePttLatch">Ativar modo de travamento Push-To-Talk</sys:String>
+    <sys:String x:Key="LblEnableNoiseGate">Ativar porta de ruído do microfone</sys:String>
+    <sys:String x:Key="LblHailRingtoneProfile">Perfil de toque de chamada</sys:String>
+    <sys:String x:Key="LblNoiseGateThreshold">Limiar da porta de ruído: </sys:String>
+    <sys:String x:Key="LblEnableWakeWord">Ativar motor de palavra de ativação por voz</sys:String>
 </ResourceDictionary>
+
 
 
 

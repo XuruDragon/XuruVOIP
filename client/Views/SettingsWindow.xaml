@@ -589,6 +589,50 @@
                                         Foreground="{DynamicResource Accent}"
                                         ValueChanged="SlSquelchDuration_Changed" Margin="0,0,0,8"/>
                             </StackPanel>
+
+                            <!-- Noise Gate -->
+                            <CheckBox x:Name="CbEnableNoiseGate"
+                                      Content="Enable Microphone Noise Gate"
+                                      IsChecked="{Binding Config.EnableNoiseGate, UpdateSourceTrigger=PropertyChanged}"
+                                      Foreground="{StaticResource TextPrimary}"
+                                      VerticalContentAlignment="Center" FontSize="12" Margin="0,4,0,8"/>
+
+                            <StackPanel Margin="16,0,0,8" IsEnabled="{Binding ElementName=CbEnableNoiseGate, Path=IsChecked}">
+                                <TextBlock Style="{StaticResource LabelStyle}">
+                                    <Run Text="Noise Gate Threshold: "/>
+                                    <Run x:Name="NoiseGateThresholdLabel" Text="-45 dB"/>
+                                </TextBlock>
+                                <Slider x:Name="SlNoiseGateThreshold" Minimum="-60" Maximum="0"
+                                        Foreground="{DynamicResource Accent}"
+                                        ValueChanged="SlNoiseGateThreshold_Changed" Margin="0,0,0,8"/>
+                            </StackPanel>
+
+                            <!-- PTT Latch -->
+                            <CheckBox x:Name="CbEnablePttLatch"
+                                      Content="Enable Push-To-Talk Latch Mode"
+                                      IsChecked="{Binding Config.EnablePttLatch, UpdateSourceTrigger=PropertyChanged}"
+                                      Foreground="{StaticResource TextPrimary}"
+                                      VerticalContentAlignment="Center" FontSize="12" Margin="0,4,0,8"/>
+
+                            <!-- TTS Chat Relay -->
+                            <CheckBox x:Name="CbEnableTts"
+                                      Content="Enable Text-To-Speech (TTS) Accessibility Relay"
+                                      IsChecked="{Binding Config.EnableTts, UpdateSourceTrigger=PropertyChanged}"
+                                      Foreground="{StaticResource TextPrimary}"
+                                      VerticalContentAlignment="Center" FontSize="12" Margin="0,4,0,8"/>
+
+                            <StackPanel Margin="16,0,0,8" IsEnabled="{Binding ElementName=CbEnableTts, Path=IsChecked}">
+                                <TextBlock Text="Hailing Ringtone Profile" Style="{StaticResource LabelStyle}" Margin="0,0,0,2"/>
+                                <ComboBox x:Name="CbHailRingtoneProfile" Style="{StaticResource ComboStyle}" Margin="0,0,0,8"
+                                          SelectionChanged="CbHailRingtoneProfile_SelectionChanged"/>
+                            </StackPanel>
+
+                            <!-- Wake Word Engine -->
+                            <CheckBox x:Name="CbEnableWakeWord"
+                                      Content="Enable Voice Wake-Word Engine (Hands-Free Commands)"
+                                      IsChecked="{Binding Config.EnableWakeWord, UpdateSourceTrigger=PropertyChanged}"
+                                      Foreground="{StaticResource TextPrimary}"
+                                      VerticalContentAlignment="Center" FontSize="12" Margin="0,4,0,8"/>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>

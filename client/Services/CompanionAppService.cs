@@ -400,7 +400,16 @@ public class CompanionAppService : IDisposable
             profileVolume = _viewModel.Config.Config.ProfileVolume,
             whisperModeActive = _viewModel.WhisperModeActive,
             enableMicLoopback = _viewModel.Config.Config.EnableMicLoopback,
-            isMicClipping = _viewModel.IsMicClipping
+            isMicClipping = _viewModel.IsMicClipping,
+            enableNoiseGate = _viewModel.Config.Config.EnableNoiseGate,
+            noiseGateThreshold = _viewModel.Config.Config.NoiseGateThreshold,
+            enablePttLatch = _viewModel.Config.Config.EnablePttLatch,
+            enableTts = _viewModel.Config.Config.EnableTts,
+            hailRingtoneProfile = _viewModel.Config.Config.HailRingtoneProfile,
+            enableWakeWord = _viewModel.Config.Config.EnableWakeWord,
+            latency = _viewModel.Latency,
+            jitter = _viewModel.Jitter,
+            packetLoss = _viewModel.PacketLoss
         };
 
         return JsonSerializer.Serialize(status);
@@ -599,6 +608,42 @@ public class CompanionAppService : IDisposable
                 break;
             case "toggle_loopback":
                 _viewModel.Config.Config.EnableMicLoopback = !_viewModel.Config.Config.EnableMicLoopback;
+                _viewModel.SaveConfig();
+                _viewModel.ApplySettings();
+                break;
+            case "toggle_noise_gate":
+                _viewModel.Config.Config.EnableNoiseGate = !_viewModel.Config.Config.EnableNoiseGate;
+                _viewModel.SaveConfig();
+                _viewModel.ApplySettings();
+                break;
+            case "set_noise_gate_threshold":
+                if (root.TryGetProperty("threshold", out var thProp) && thProp.ValueKind == JsonValueKind.Number)
+                {
+                    _viewModel.Config.Config.NoiseGateThreshold = thProp.GetDouble();
+                    _viewModel.SaveConfig();
+                    _viewModel.ApplySettings();
+                }
+                break;
+            case "toggle_ptt_latch":
+                _viewModel.Config.Config.EnablePttLatch = !_viewModel.Config.Config.EnablePttLatch;
+                _viewModel.SaveConfig();
+                _viewModel.ApplySettings();
+                break;
+            case "toggle_tts":
+                _viewModel.Config.Config.EnableTts = !_viewModel.Config.Config.EnableTts;
+                _viewModel.SaveConfig();
+                _viewModel.ApplySettings();
+                break;
+            case "set_hail_ringtone_profile":
+                if (root.TryGetProperty("profile", out var profProp))
+                {
+                    _viewModel.Config.Config.HailRingtoneProfile = profProp.GetString() ?? "Aegis";
+                    _viewModel.SaveConfig();
+                    _viewModel.ApplySettings();
+                }
+                break;
+            case "toggle_wake_word":
+                _viewModel.Config.Config.EnableWakeWord = !_viewModel.Config.Config.EnableWakeWord;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
@@ -933,7 +978,7 @@ public class CompanionAppService : IDisposable
             box-shadow: inset 0 0 25px rgba(0, 242, 254, 0.05), 0 10px 30px rgba(0, 0, 0, 0.4);
             overflow: hidden;
         }
-        #radar-canvas {
+        #radar-canvas, #network-canvas {
             width: 100%;
             height: 100%;
             display: block;
@@ -993,7 +1038,8 @@ public class CompanionAppService : IDisposable
         <div class="tabs" id="tab-container">
             <div class="tab active" id="tab-controls" onclick="switchTab('controls')">🎛️ Controls</div>
             <div class="tab" id="tab-hud" onclick="switchTab('hud')">📺 HUD</div>
-            <div class="tab" id="tab-map" onclick="switchTab('map')">🗺️ Tactical Map</div>
+            <div class="tab" id="tab-map" onclick="switchTab('map')">🗺️ Map</div>
+            <div class="tab" id="tab-network" onclick="switchTab('network')">📡 Network</div>
         </div>
         
         <div class="status-header">
@@ -1053,6 +1099,47 @@ public class CompanionAppService : IDisposable
                     <span class="icon">🔊</span>
                     <span>Hear Prox</span>
                 </button>
+            </div>
+
+            <div class="section-title">Acoustics & Voice Extras</div>
+            <div class="grid-toggles">
+                <button class="btn" id="btn-noise-gate" onclick="postAction('toggle_noise_gate')">
+                    <span class="icon">🚪</span>
+                    <span>Noise Gate</span>
+                </button>
+                <button class="btn" id="btn-ptt-latch" onclick="postAction('toggle_ptt_latch')">
+                    <span class="icon">🔒</span>
+                    <span>PTT Latch</span>
+                </button>
+            </div>
+            <div class="grid-toggles">
+                <button class="btn" id="btn-tts" onclick="postAction('toggle_tts')">
+                    <span class="icon">🗣️</span>
+                    <span>TTS Relay</span>
+                </button>
+                <button class="btn" id="btn-wake-word" onclick="postAction('toggle_wake_word')">
+                    <span class="icon">🎙️</span>
+                    <span>Wake Word</span>
+                </button>
+            </div>
+            <div class="controls-list" style="margin-bottom: 24px;">
+                <div class="control-row">
+                    <label style="font-size:12px; color:rgba(255,255,255,0.6); display:flex; justify-content:space-between; margin-bottom:4px;">
+                        <span>Noise Gate Threshold:</span>
+                        <span id="val-noise-gate" style="color:var(--primary); font-weight:600;">-45 dB</span>
+                    </label>
+                    <input type="range" id="slide-noise-gate" min="-60" max="0" step="1" value="-45" style="width:100%; accent-color:var(--primary); cursor:pointer;" oninput="changeNoiseGateThreshold(this.value)" onchange="changeNoiseGateThreshold(this.value)"/>
+                </div>
+                <div class="control-row">
+                    <div class="section-title">Hail Ringtone Profile</div>
+                    <select id="sel-hail-profile" onchange="postAction('set_hail_ringtone_profile', { profile: this.value })">
+                        <option value="Aegis">Aegis (Milspec Ringtone)</option>
+                        <option value="Anvil">Anvil (Industrial Ringtone)</option>
+                        <option value="Drake">Drake (Gritty Ringtone)</option>
+                        <option value="RSI">RSI (Pioneer Ringtone)</option>
+                        <option value="Origin">Origin (Luxury Ringtone)</option>
+                    </select>
+                </div>
             </div>
 
             <div class="controls-list">
@@ -1200,6 +1287,28 @@ public class CompanionAppService : IDisposable
                 </div>
             </div>
         </div>
+
+        <!-- VIEW 4: NETWORK/RSSI DIAGNOSTICS -->
+        <div id="view-network" class="tab-view">
+            <div class="section-title">Network Diagnostics & RSSI</div>
+            <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); border-radius: 16px; padding: 16px; margin-bottom: 16px; font-size: 14px;">
+                <div style="display:flex; justify-content:space-between; margin-bottom: 8px;">
+                    <span>Latency:</span> <span id="lbl-latency" style="color:var(--primary); font-weight:bold;">--</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-bottom: 8px;">
+                    <span>Jitter:</span> <span id="lbl-jitter" style="color:var(--primary); font-weight:bold;">--</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-bottom: 8px;">
+                    <span>Packet Loss:</span> <span id="lbl-packetloss" style="color:var(--danger); font-weight:bold;">--</span>
+                </div>
+                <div style="display:flex; justify-content:space-between;">
+                    <span>Link Quality (RSSI):</span> <span id="lbl-rssi-pct" style="color:var(--green); font-weight:bold;">0%</span>
+                </div>
+            </div>
+            <div class="canvas-container" style="height: 180px; aspect-ratio: auto;">
+                <canvas id="network-canvas"></canvas>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -1208,6 +1317,7 @@ public class CompanionAppService : IDisposable
         let isDraggingVolProx = false;
         let isDraggingVolRadio = false;
         let isDraggingVolProfile = false;
+        let isDraggingNoiseGate = false;
 
         // Tactical Map state
         let currentRange = 100;
@@ -1216,6 +1326,7 @@ public class CompanionAppService : IDisposable
         let heading = { x: 0, y: 1 };
         let remotePositions = {};
         let activeSpeakers = [];
+        let networkHistory = [];
 
         function applyThemeColors(theme) {
             let primary = '#00e676';
@@ -1295,15 +1406,11 @@ public class CompanionAppService : IDisposable
             document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
             document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
             
-            if (tabId === 'controls') {
-                document.getElementById('tab-controls').classList.add('active');
-                document.getElementById('view-controls').classList.add('active');
-            } else if (tabId === 'map') {
-                document.getElementById('tab-map').classList.add('active');
-                document.getElementById('view-map').classList.add('active');
-            } else if (tabId === 'hud') {
-                document.getElementById('tab-hud').classList.add('active');
-                document.getElementById('view-hud').classList.add('active');
+            const tab = document.getElementById('tab-' + tabId);
+            const view = document.getElementById('view-' + tabId);
+            if (tab && view) {
+                tab.classList.add('active');
+                view.classList.add('active');
             }
         }
 
@@ -1341,9 +1448,22 @@ public class CompanionAppService : IDisposable
                 setButtonState('btn-mute-audio-prox', data.audioProximityMuted, true);
                 setButtonState('btn-helmet', data.isHelmetOn, false);
 
+                // Update Acoustics & Voice Extras buttons
+                setButtonState('btn-noise-gate', data.enableNoiseGate, false);
+                setButtonState('btn-ptt-latch', data.enablePttLatch, false);
+                setButtonState('btn-tts', data.enableTts, false);
+                setButtonState('btn-wake-word', data.enableWakeWord, false);
+
+                const selHail = document.getElementById('sel-hail-profile');
+                if (selHail) selHail.value = data.hailRingtoneProfile || 'Aegis';
+
+                if (!isDraggingNoiseGate) {
+                    document.getElementById('slide-noise-gate').value = data.noiseGateThreshold;
+                    document.getElementById('val-noise-gate').textContent = data.noiseGateThreshold + ' dB';
+                }
+
                 // Update Active Channel Dropdown
                 const selChan = document.getElementById('sel-channel');
-                const prevVal = selChan.value;
                 selChan.innerHTML = '';
                 if (data.availableChannels && data.availableChannels.length > 0) {
                     data.availableChannels.forEach(ch => {
@@ -1367,9 +1487,6 @@ public class CompanionAppService : IDisposable
                 // Update Radio Transmit Chime
                 const selChime = document.getElementById('sel-chime');
                 if (selChime) selChime.value = data.pttChimeType || 'Military';
-
-                // Update Alarm Injection
-                setButtonState('btn-alarm-injection', data.enableAlarmInjection, false);
 
                 // Update HUD Theme & Position
                 const selTheme = document.getElementById('sel-hud-theme');
@@ -1466,6 +1583,28 @@ public class CompanionAppService : IDisposable
                 remotePositions = data.remotePositions || {};
                 activeSpeakers = data.activeSpeakers || [];
 
+                // Network statistics history
+                let lat = data.latency && data.latency !== '--' ? parseInt(data.latency) : 0;
+                let jit = data.jitter && data.jitter !== '--' ? parseInt(data.jitter) : 0;
+                let loss = data.packetLoss && data.packetLoss !== '--' ? parseFloat(data.packetLoss) : 0;
+                let rssi = 0;
+                if (data.posConnected && data.audioConnected) {
+                    rssi = 100 - (lat * 0.3) - (jit * 1.5) - (loss * 8);
+                    rssi = Math.max(0, Math.min(100, Math.round(rssi)));
+                }
+
+                const lblLat = document.getElementById('lbl-latency');
+                if (lblLat) lblLat.textContent = data.latency;
+                const lblJit = document.getElementById('lbl-jitter');
+                if (lblJit) lblJit.textContent = data.jitter;
+                const lblLoss = document.getElementById('lbl-packetloss');
+                if (lblLoss) lblLoss.textContent = data.packetLoss;
+                const lblRssi = document.getElementById('lbl-rssi-pct');
+                if (lblRssi) lblRssi.textContent = rssi + '%';
+
+                networkHistory.push({ lat, jit, loss, rssi });
+                if (networkHistory.length > 50) networkHistory.shift();
+
             } catch (err) {
                 console.error(err);
             }
@@ -1518,6 +1657,84 @@ public class CompanionAppService : IDisposable
             postAction('set_volume', { channel: channel, volume: parseFloat(val) });
         }
 
+        function changeNoiseGateThreshold(val) {
+            document.getElementById('val-noise-gate').textContent = val + ' dB';
+            postAction('set_noise_gate_threshold', { threshold: parseFloat(val) });
+        }
+
+        function drawNetwork() {
+            const canvas = document.getElementById('network-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width;
+            const h = rect.height;
+            ctx.clearRect(0, 0, w, h);
+
+            if (networkHistory.length === 0) {
+                ctx.fillStyle = 'rgba(255,255,255,0.2)';
+                ctx.font = '12px Outfit';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('Waiting for connection...', w / 2, h / 2);
+                return;
+            }
+
+            const primaryRgb = getComputedStyle(document.documentElement).getPropertyValue('--primary-rgb').trim() || '0, 242, 254';
+
+            // Draw grid lines
+            ctx.strokeStyle = 'rgba(' + primaryRgb + ', 0.05)';
+            ctx.lineWidth = 1;
+            for (let y = 0.25; y <= 0.75; y += 0.25) {
+                ctx.beginPath();
+                ctx.moveTo(0, h * y);
+                ctx.lineTo(w, h * y);
+                ctx.stroke();
+            }
+
+            // Draw RSSI gradient line
+            ctx.beginPath();
+            const step = w / 49;
+            for (let i = 0; i < networkHistory.length; i++) {
+                const x = i * step;
+                const y = h - 15 - (networkHistory[i].rssi / 100) * (h - 30);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = 'var(--primary)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Fill under RSSI line
+            ctx.lineTo((networkHistory.length - 1) * step, h);
+            ctx.lineTo(0, h);
+            ctx.closePath();
+            const grad = ctx.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, 'rgba(' + primaryRgb + ', 0.15)');
+            grad.addColorStop(1, 'rgba(' + primaryRgb + ', 0)');
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            // Draw Latency as a thin dotted red line on the same graph
+            ctx.beginPath();
+            ctx.setLineDash([2, 4]);
+            for (let i = 0; i < networkHistory.length; i++) {
+                const x = i * step;
+                const y = h - 15 - (Math.min(150, networkHistory[i].lat) / 150) * (h - 30);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = 'var(--danger)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.setLineDash([]); // Reset dash
+        }
+
         // Radar Canvas drawing loop
         function initRadar() {
             const canvas = document.getElementById('radar-canvas');
@@ -1525,6 +1742,9 @@ public class CompanionAppService : IDisposable
             const ctx = canvas.getContext('2d');
             
             function draw() {
+                // Draw Network Graph as well
+                drawNetwork();
+
                 const dpr = window.devicePixelRatio || 1;
                 const rect = canvas.getBoundingClientRect();
                 canvas.width = rect.width * dpr;
@@ -1590,7 +1810,6 @@ public class CompanionAppService : IDisposable
                     const scale = radius / currentRange;
                     Object.keys(remotePositions).forEach(name => {
                         const rp = remotePositions[name];
-                        // Check if in same zone
                         if (rp.zone !== localPos.zone) return;
                         
                         const dx = rp.x - localPos.x;
@@ -1723,6 +1942,11 @@ public class CompanionAppService : IDisposable
         document.getElementById('slide-vol-profile').addEventListener('mouseup', () => isDraggingVolProfile = false);
         document.getElementById('slide-vol-profile').addEventListener('touchstart', () => isDraggingVolProfile = true);
         document.getElementById('slide-vol-profile').addEventListener('touchend', () => isDraggingVolProfile = false);
+
+        document.getElementById('slide-noise-gate').addEventListener('mousedown', () => isDraggingNoiseGate = true);
+        document.getElementById('slide-noise-gate').addEventListener('mouseup', () => { isDraggingNoiseGate = false; changeNoiseGateThreshold(document.getElementById('slide-noise-gate').value); });
+        document.getElementById('slide-noise-gate').addEventListener('touchstart', () => isDraggingNoiseGate = true);
+        document.getElementById('slide-noise-gate').addEventListener('touchend', () => { isDraggingNoiseGate = false; changeNoiseGateThreshold(document.getElementById('slide-noise-gate').value); });
 
         function toggleOledMode() {
             const active = document.body.classList.toggle('oled-theme');

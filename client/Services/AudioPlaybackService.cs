@@ -4,6 +4,7 @@ using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using System;
 using System.Collections.Generic;
+using XuruVoipClient.Models;
 
 namespace XuruVoipClient.Services;
 
@@ -38,6 +39,11 @@ public class AudioPlaybackService : IDisposable
     private static readonly float[] HailConnectedChime;
     private static readonly float[] HailDisconnectedChime;
 
+    private float[] _outgoingHailChime = Array.Empty<float>();
+    private float[] _incomingHailChime = Array.Empty<float>();
+    private float[] _hailConnectedChime = Array.Empty<float>();
+    private float[] _hailDisconnectedChime = Array.Empty<float>();
+
     private string _pttChimeType = "Military";
     public string PttChimeType
     {
@@ -48,6 +54,20 @@ public class AudioPlaybackService : IDisposable
             {
                 _pttChimeType = value;
                 RegeneratePttChimes();
+            }
+        }
+    }
+
+    private string _hailRingtoneProfile = "Aegis";
+    public string HailRingtoneProfile
+    {
+        get => _hailRingtoneProfile;
+        set
+        {
+            if (_hailRingtoneProfile != value)
+            {
+                _hailRingtoneProfile = value;
+                RegenerateHailChimes();
             }
         }
     }
@@ -64,6 +84,7 @@ public class AudioPlaybackService : IDisposable
     public AudioPlaybackService()
     {
         RegeneratePttChimes();
+        RegenerateHailChimes();
     }
 
     public void RegeneratePttChimes()
@@ -858,6 +879,68 @@ public class AudioPlaybackService : IDisposable
         }
     }
 
+    public void PlayCalibrationAudio(short[] pcmData, AppConfig config)
+    {
+        if (_mixer == null || pcmData == null || pcmData.Length == 0) return;
+
+        PlayerAudioTrack track;
+        lock (_lock)
+        {
+            if (!_tracks.TryGetValue("__local_loopback", out track!))
+            {
+                track = CreateTrack("__local_loopback");
+                _tracks["__local_loopback"] = track;
+            }
+        }
+
+        track.Panning.Pan = 0f;
+        track.Volume.Volume = 1.0f;
+
+        int sampleCount = pcmData.Length;
+        float[] floatBuf = new float[sampleCount];
+        for (int i = 0; i < sampleCount; i++)
+        {
+            floatBuf[i] = pcmData[i] / 32768f;
+        }
+
+        var localModulator = new VoiceModulator();
+        if (config.EnableCustomModulator)
+        {
+            localModulator.ProcessCustom(
+                floatBuf,
+                sampleCount,
+                config.CustomPitchShift,
+                config.CustomRingModFreq,
+                config.CustomRingModMix,
+                config.CustomFlangerDepth,
+                config.CustomFlangerRate,
+                config.CustomFlangerFeedback,
+                config.CustomBitcrushEnabled,
+                config.CustomBitcrushBits);
+        }
+        else if (config.EnableVoiceChanger)
+        {
+            localModulator.Process(floatBuf, sampleCount, config.VoiceChangerType, config.VoicePitchFactor);
+        }
+
+        byte audioType = config.AudioType;
+        if (audioType == 0x03)
+        {
+            track.MegaphoneFilter.Process(floatBuf, sampleCount);
+        }
+        else if (audioType == 0x01 || audioType == 0x02)
+        {
+            var localRadioFilter = new RadioDspFilter
+            {
+                EnableHelmetModulator = config.EnableHelmetModulator,
+                DegradationFactor = 0.0
+            };
+            localRadioFilter.Process(floatBuf, sampleCount);
+        }
+
+        WriteFloatBuffer(track.Buffer, floatBuf);
+    }
+
     private PlayerAudioTrack CreateTrack(string playerName)
     {
         var decoder = OpusCodecFactory.CreateDecoder(SampleRate, Channels);
@@ -989,7 +1072,7 @@ public class AudioPlaybackService : IDisposable
         }
         track.Panning.Pan = 0f;
         track.Volume.Volume = 0.5f;
-        WriteFloatBuffer(track.Buffer, OutgoingHailChime);
+        WriteFloatBuffer(track.Buffer, _outgoingHailChime);
     }
 
     public void PlayIncomingHailFeedback()
@@ -1005,7 +1088,7 @@ public class AudioPlaybackService : IDisposable
         }
         track.Panning.Pan = 0f;
         track.Volume.Volume = 0.5f;
-        WriteFloatBuffer(track.Buffer, IncomingHailChime);
+        WriteFloatBuffer(track.Buffer, _incomingHailChime);
     }
 
     public void PlayHailConnectedFeedback()
@@ -1021,7 +1104,7 @@ public class AudioPlaybackService : IDisposable
         }
         track.Panning.Pan = 0f;
         track.Volume.Volume = 0.5f;
-        WriteFloatBuffer(track.Buffer, HailConnectedChime);
+        WriteFloatBuffer(track.Buffer, _hailConnectedChime);
     }
 
     public void PlayHailDisconnectedFeedback()
@@ -1037,7 +1120,7 @@ public class AudioPlaybackService : IDisposable
         }
         track.Panning.Pan = 0f;
         track.Volume.Volume = 0.5f;
-        WriteFloatBuffer(track.Buffer, HailDisconnectedChime);
+        WriteFloatBuffer(track.Buffer, _hailDisconnectedChime);
     }
 
     private static float[] GenerateOutgoingHailChime()
@@ -1425,6 +1508,397 @@ public class AudioPlaybackService : IDisposable
             }
             return samplesRead;
         }
+    }
+
+    public void RegenerateHailChimes()
+    {
+        lock (_lock)
+        {
+            string profile = _hailRingtoneProfile;
+            if (App.ViewModel?.Config?.Config != null)
+            {
+                profile = App.ViewModel.Config.Config.HailRingtoneProfile;
+            }
+
+            switch (profile?.ToLowerInvariant())
+            {
+                case "aegis":
+                    _outgoingHailChime = GenerateAegisOutgoingHailChime();
+                    _incomingHailChime = GenerateAegisIncomingHailChime();
+                    _hailConnectedChime = GenerateAegisHailConnectedChime();
+                    _hailDisconnectedChime = GenerateAegisHailDisconnectedChime();
+                    break;
+                case "anvil":
+                    _outgoingHailChime = GenerateAnvilOutgoingHailChime();
+                    _incomingHailChime = GenerateAnvilIncomingHailChime();
+                    _hailConnectedChime = GenerateAnvilHailConnectedChime();
+                    _hailDisconnectedChime = GenerateAnvilHailDisconnectedChime();
+                    break;
+                case "drake":
+                    _outgoingHailChime = GenerateDrakeOutgoingHailChime();
+                    _incomingHailChime = GenerateDrakeIncomingHailChime();
+                    _hailConnectedChime = GenerateDrakeHailConnectedChime();
+                    _hailDisconnectedChime = GenerateDrakeHailDisconnectedChime();
+                    break;
+                case "origin":
+                    _outgoingHailChime = GenerateOriginOutgoingHailChime();
+                    _incomingHailChime = GenerateOriginIncomingHailChime();
+                    _hailConnectedChime = GenerateOriginHailConnectedChime();
+                    _hailDisconnectedChime = GenerateOriginHailDisconnectedChime();
+                    break;
+                case "rsi":
+                default:
+                    _outgoingHailChime = OutgoingHailChime;
+                    _incomingHailChime = IncomingHailChime;
+                    _hailConnectedChime = HailConnectedChime;
+                    _hailDisconnectedChime = HailDisconnectedChime;
+                    break;
+            }
+        }
+    }
+
+    private static float[] GenerateAegisOutgoingHailChime()
+    {
+        int samples = 48000 * 600 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            double freq = 523.25;
+            if (i >= 7200 && i < 14400) freq = 659.25;
+            else if (i >= 14400) freq = 783.99;
+
+            float sample = (float)Math.Sin(2 * Math.PI * freq * t);
+            float env = 1.0f;
+            if (i < 480) env = i / 480.0f;
+            else if (i > samples - 960) env = (samples - i) / 960.0f;
+            
+            if (i >= 7000 && i < 7400) env *= Math.Abs(7200 - i) / 200.0f;
+            if (i >= 14200 && i < 14600) env *= Math.Abs(14400 - i) / 200.0f;
+
+            buffer[i] = sample * env * 0.15f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateAegisIncomingHailChime()
+    {
+        int samples = 48000 * 400 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float sample = 0f;
+            if (i < 7200)
+            {
+                sample = (float)Math.Sin(2 * Math.PI * 880.0 * t);
+                float env = 1.0f;
+                if (i < 240) env = i / 240.0f;
+                else if (i > 6960) env = (7200 - i) / 240.0f;
+                sample *= env;
+            }
+            else if (i >= 9600)
+            {
+                double t2 = (double)(i - 9600) / 48000.0;
+                sample = (float)Math.Sin(2 * Math.PI * 987.77 * t2);
+                float env = 1.0f;
+                int elapsed = i - 9600;
+                if (elapsed < 240) env = elapsed / 240.0f;
+                else if (i > samples - 240) env = (samples - i) / 240.0f;
+                sample *= env;
+            }
+            buffer[i] = sample * 0.15f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateAegisHailConnectedChime()
+    {
+        int samples = 48000 * 300 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            double freq = 523.25;
+            if (i >= 3600 && i < 7200) freq = 659.25;
+            else if (i >= 7200 && i < 10800) freq = 783.99;
+            else if (i >= 10800) freq = 1046.50;
+
+            float sample = (float)Math.Sin(2 * Math.PI * freq * t);
+            float env = 1.0f;
+            if (i < 240) env = i / 240.0f;
+            else if (i > samples - 480) env = (samples - i) / 480.0f;
+
+            buffer[i] = sample * env * 0.15f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateAegisHailDisconnectedChime()
+    {
+        int samples = 48000 * 300 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            double freq = 783.99;
+            if (i >= 4800 && i < 9600) freq = 659.25;
+            else if (i >= 9600) freq = 523.25;
+
+            float sample = (float)Math.Sin(2 * Math.PI * freq * t);
+            float env = 1.0f;
+            if (i < 240) env = i / 240.0f;
+            else if (i > samples - 480) env = (samples - i) / 480.0f;
+
+            buffer[i] = sample * env * 0.15f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateAnvilOutgoingHailChime()
+    {
+        int samples = 48000 * 600 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float s1 = (float)Math.Sin(2 * Math.PI * 220.0 * t);
+            float s2 = (float)Math.Sin(2 * Math.PI * 277.18 * t);
+            float sample = (s1 + s2) * 0.5f;
+
+            float env = 1.0f;
+            if (i < 480) env = i / 480.0f;
+            else if (i > samples - 960) env = (samples - i) / 960.0f;
+
+            buffer[i] = sample * env * 0.2f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateAnvilIncomingHailChime()
+    {
+        int samples = 48000 * 400 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float s1 = (float)Math.Sin(2 * Math.PI * 329.63 * t);
+            float s2 = (float)Math.Sin(2 * Math.PI * 415.30 * t);
+            float sample = (s1 + s2) * 0.5f;
+
+            float env = 1.0f;
+            if (i < 480) env = i / 480.0f;
+            else if (i > samples - 480) env = (samples - i) / 480.0f;
+
+            buffer[i] = sample * env * 0.2f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateAnvilHailConnectedChime()
+    {
+        int samples = 48000 * 400 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float sample = 0f;
+            if (i < 4800)
+            {
+                sample = (float)Math.Sin(2 * Math.PI * 440.0 * t);
+            }
+            else if (i >= 7200 && i < 12000)
+            {
+                sample = (float)Math.Sin(2 * Math.PI * 440.0 * t);
+            }
+            else if (i >= 14400 && i < 19200)
+            {
+                sample = (float)Math.Sin(2 * Math.PI * 440.0 * t);
+            }
+
+            float env = 1.0f;
+            if (i < 240) env = i / 240.0f;
+            else if (i > samples - 240) env = (samples - i) / 240.0f;
+
+            buffer[i] = sample * env * 0.15f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateAnvilHailDisconnectedChime()
+    {
+        int samples = 48000 * 300 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float s1 = (float)Math.Sin(2 * Math.PI * 220.0 * t);
+            float s2 = (float)Math.Sin(2 * Math.PI * 110.0 * t);
+            float sample = (s1 + s2) * 0.5f;
+
+            float env = 1.0f - ((float)i / samples);
+            buffer[i] = sample * env * 0.2f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateDrakeOutgoingHailChime()
+    {
+        int samples = 48000 * 600 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float sample = Math.Sin(2 * Math.PI * 300.0 * t) >= 0 ? 1.0f : -1.0f;
+            float env = 1.0f;
+            if (i < 480) env = i / 480.0f;
+            else if (i > samples - 960) env = (samples - i) / 960.0f;
+            buffer[i] = sample * env * 0.08f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateDrakeIncomingHailChime()
+    {
+        int samples = 48000 * 400 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float sample = 0f;
+            if (i < 7200 || (i >= 9600 && i < 16800))
+            {
+                float s1 = Math.Sin(2 * Math.PI * 440.0 * t) >= 0 ? 1.0f : -1.0f;
+                float s2 = Math.Sin(2 * Math.PI * 460.0 * t) >= 0 ? 1.0f : -1.0f;
+                sample = (s1 + s2) * 0.5f;
+            }
+            float env = 1.0f;
+            if (i < 480) env = i / 480.0f;
+            else if (i > samples - 480) env = (samples - i) / 480.0f;
+            buffer[i] = sample * env * 0.08f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateDrakeHailConnectedChime()
+    {
+        int samples = 48000 * 200 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float sample = 0f;
+            if (i < 3600 || (i >= 4800 && i < 8400))
+            {
+                sample = Math.Sin(2 * Math.PI * 600.0 * t) >= 0 ? 1.0f : -1.0f;
+            }
+            float env = 1.0f;
+            if (i < 240) env = i / 240.0f;
+            else if (i > samples - 240) env = (samples - i) / 240.0f;
+            buffer[i] = sample * env * 0.08f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateDrakeHailDisconnectedChime()
+    {
+        int samples = 48000 * 300 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float sample = Math.Sin(2 * Math.PI * 200.0 * t) >= 0 ? 1.0f : -1.0f;
+            float env = 1.0f - ((float)i / samples);
+            buffer[i] = sample * env * 0.08f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateOriginOutgoingHailChime()
+    {
+        int samples = 48000 * 800 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float sample = 0f;
+            
+            if (i >= 0) sample += (float)(Math.Sin(2 * Math.PI * 440.0 * t) * Math.Exp(-t * 6));
+            if (i >= 2400) sample += (float)(Math.Sin(2 * Math.PI * 554.37 * (t - 0.05)) * Math.Exp(-(t - 0.05) * 5));
+            if (i >= 4800) sample += (float)(Math.Sin(2 * Math.PI * 659.25 * (t - 0.10)) * Math.Exp(-(t - 0.10) * 4));
+            if (i >= 7200) sample += (float)(Math.Sin(2 * Math.PI * 880.0 * (t - 0.15)) * Math.Exp(-(t - 0.15) * 3));
+
+            float env = 1.0f;
+            if (i < 480) env = i / 480.0f;
+            else if (i > samples - 1920) env = (samples - i) / 1920.0f;
+
+            buffer[i] = sample * env * 0.12f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateOriginIncomingHailChime()
+    {
+        int samples = 48000 * 500 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float sample = 0f;
+            if (i >= 0) sample += (float)(Math.Sin(2 * Math.PI * 880.0 * t) * Math.Exp(-t * 8));
+            if (i >= 2400) sample += (float)(Math.Sin(2 * Math.PI * 1109.0 * (t - 0.05)) * Math.Exp(-(t - 0.05) * 7));
+            if (i >= 4800) sample += (float)(Math.Sin(2 * Math.PI * 1318.5 * (t - 0.10)) * Math.Exp(-(t - 0.10) * 6));
+
+            float env = 1.0f;
+            if (i < 480) env = i / 480.0f;
+            else if (i > samples - 960) env = (samples - i) / 960.0f;
+
+            buffer[i] = sample * env * 0.12f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateOriginHailConnectedChime()
+    {
+        int samples = 48000 * 500 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float sample = 0f;
+            if (i >= 0) sample += (float)(Math.Sin(2 * Math.PI * 523.25 * t) * Math.Exp(-t * 12));
+            if (i >= 1200) sample += (float)(Math.Sin(2 * Math.PI * 659.25 * (t - 0.025)) * Math.Exp(-(t - 0.025) * 10));
+            if (i >= 2400) sample += (float)(Math.Sin(2 * Math.PI * 783.99 * (t - 0.05)) * Math.Exp(-(t - 0.05) * 8));
+            if (i >= 3600) sample += (float)(Math.Sin(2 * Math.PI * 1046.5 * (t - 0.075)) * Math.Exp(-(t - 0.075) * 6));
+            if (i >= 4800) sample += (float)(Math.Sin(2 * Math.PI * 1318.5 * (t - 0.10)) * Math.Exp(-(t - 0.10) * 5));
+
+            float env = 1.0f;
+            if (i < 240) env = i / 240.0f;
+            else if (i > samples - 480) env = (samples - i) / 480.0f;
+
+            buffer[i] = sample * env * 0.12f;
+        }
+        return buffer;
+    }
+
+    private static float[] GenerateOriginHailDisconnectedChime()
+    {
+        int samples = 48000 * 400 / 1000;
+        float[] buffer = new float[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            double t = (double)i / 48000.0;
+            float sample = 0f;
+            if (i >= 0) sample += (float)(Math.Sin(2 * Math.PI * 659.25 * t) * Math.Exp(-t * 8));
+            if (i >= 2400) sample += (float)(Math.Sin(2 * Math.PI * 523.25 * (t - 0.05)) * Math.Exp(-(t - 0.05) * 6));
+
+            float env = 1.0f;
+            if (i < 240) env = i / 240.0f;
+            else if (i > samples - 480) env = (samples - i) / 480.0f;
+
+            buffer[i] = sample * env * 0.12f;
+        }
+        return buffer;
     }
 }
 

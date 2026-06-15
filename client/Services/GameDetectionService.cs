@@ -99,6 +99,7 @@ public class GameDetectionService : IDisposable
     public event Action<double>? GForceReceived;
     public event Action<double>? ExertionReceived;
     public event Action<IntercomDegradationState>? IntercomStateChanged;
+    public event Action<string, string>? ChatReceived;
 
     private static readonly Regex HelmetRegex = new(
         @"<AttachmentReceived>\s+Player\[(?<player>[^\]]+)\]\s+Attachment\[(?<att>[^\]]+)\]\s+Status\[(?<status>[^\]]+)\]\s+Port\[(?<port>[^\]]+)\]",
@@ -134,6 +135,10 @@ public class GameDetectionService : IDisposable
 
     private static readonly Regex QuantumEndRegex = new(
         @"QuantumTravel\s+end|Quantum\s+travel\s+ended|Exiting\s+Quantum",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    private static readonly Regex ChatRegex = new(
+        @"(?:\[Chat\]|Chat:)\s*(?:\[[^\]]+\]\s*)?(?<sender>[^:]+):\s*(?<message>.+)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public bool IsGameRunning => _gameProcess != null && !_gameProcess.HasExited;
@@ -454,6 +459,15 @@ public class GameDetectionService : IDisposable
         {
             _isQuantumActive = false;
             UpdateIntercomState();
+        }
+
+        // 6. Check for Chat message
+        var chatMatch = ChatRegex.Match(line);
+        if (chatMatch.Success)
+        {
+            string sender = chatMatch.Groups["sender"].Value.Trim();
+            string msg = chatMatch.Groups["message"].Value.Trim();
+            ChatReceived?.Invoke(sender, msg);
         }
     }
 

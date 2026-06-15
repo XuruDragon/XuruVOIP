@@ -52,7 +52,9 @@ public enum VoiceCommandAction
     ShipDecoyBurstReset,
     ShipWipeVisor,
     ShipHailTarget,
-    ShipScreenshot
+    ShipScreenshot,
+    ShipPrepareForLanding,
+    ShipPrepareForCombat
 }
 
 public class VoiceCommandResult
@@ -573,6 +575,28 @@ public class VoiceCommandService
         { "zh", new[] { "截图", "截屏", "屏幕截图" } }
     };
 
+    private static readonly Dictionary<string, string[]> ShipPrepareForLandingTriggers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        { "en", new[] { "prepare for landing", "landing configuration", "landing mode", "prepare landing" } },
+        { "fr", new[] { "preparation pour l'atterrissage", "mode atterrissage", "preparer l'atterrissage", "configuration d'atterrissage" } },
+        { "de", new[] { "landung vorbereiten", "landemodus", "landekonfiguration" } },
+        { "es", new[] { "preparar aterrizaje", "modo aterrizaje", "configuracion de aterrizaje" } },
+        { "pt", new[] { "preparar pouso", "modo pouso", "configuracao de pouso" } },
+        { "ja", new[] { "着陸準備", "着陸モード切り替え", "ランディングモード" } },
+        { "zh", new[] { "准备降落", "降落配置", "降落模式" } }
+    };
+
+    private static readonly Dictionary<string, string[]> ShipPrepareForCombatTriggers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        { "en", new[] { "prepare for combat", "combat configuration", "combat mode", "prepare combat", "red alert" } },
+        { "fr", new[] { "preparation pour le combat", "mode combat", "preparer le combat", "configuration de combat", "alerte rouge" } },
+        { "de", new[] { "kampf vorbereiten", "kampfmodus", "kampfkonfiguration", "roter alarm" } },
+        { "es", new[] { "preparar combate", "modo combate", "configuracion de combate", "alerta roja" } },
+        { "pt", new[] { "preparar combate", "modo combate", "configuracao de combate", "alerta vermelha" } },
+        { "ja", new[] { "戦闘準備", "戦闘モード切り替え", "バトルモード", "レッドアラート" } },
+        { "zh", new[] { "准备战斗", "战斗配置", "战斗模式", "红色警报" } }
+    };
+
     // Voice Changer Profiles localized
     private static readonly string[] ProfileAlienNames = new[] { "alien", "extraterrestre", "alienígena", "エイリアン", "外星人" };
     private static readonly string[] ProfileCyborgNames = new[] { "cyborg", "ciborg", "サイボーグ", "半机械人", "改造人" };
@@ -619,6 +643,8 @@ public class VoiceCommandService
     public event Action? ShipWipeVisorRequested;
     public event Action? ShipHailTargetRequested;
     public event Action? ShipScreenshotRequested;
+    public event Action? ShipPrepareForLandingRequested;
+    public event Action? ShipPrepareForCombatRequested;
 
     public VoiceCommandResult ParseAndExecute(string text, string appLang, IEnumerable<string> availableChannels, double confidence = 0.5)
     {
@@ -639,6 +665,24 @@ public class VoiceCommandService
             result.Action = VoiceCommandAction.ShipScreenshot;
             result.Similarity = sim;
             ShipScreenshotRequested?.Invoke();
+            return result;
+        }
+
+        // Prepare for Landing
+        if (MatchesTrigger(cleanText, lang, ShipPrepareForLandingTriggers, confidence, out sim))
+        {
+            result.Action = VoiceCommandAction.ShipPrepareForLanding;
+            result.Similarity = sim;
+            ShipPrepareForLandingRequested?.Invoke();
+            return result;
+        }
+
+        // Prepare for Combat
+        if (MatchesTrigger(cleanText, lang, ShipPrepareForCombatTriggers, confidence, out sim))
+        {
+            result.Action = VoiceCommandAction.ShipPrepareForCombat;
+            result.Similarity = sim;
+            ShipPrepareForCombatRequested?.Invoke();
             return result;
         }
 

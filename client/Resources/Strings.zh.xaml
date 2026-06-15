@@ -294,7 +294,15 @@
     <sys:String x:Key="LblSquelchDuration">静噪尾音持续时间: </sys:String>
     <sys:String x:Key="MsgWhisperModeActivated">耳语模式：已激活</sys:String>
     <sys:String x:Key="MsgWhisperModeDeactivated">耳语模式：已停用</sys:String>
+
+    <sys:String x:Key="LblEnableTts">启用文本转语音 (TTS) 辅助播报</sys:String>
+    <sys:String x:Key="LblEnablePttLatch">启用按键发言锁定模式</sys:String>
+    <sys:String x:Key="LblEnableNoiseGate">启用麦克风噪音门</sys:String>
+    <sys:String x:Key="LblHailRingtoneProfile">呼叫铃声配置文件</sys:String>
+    <sys:String x:Key="LblNoiseGateThreshold">噪音门阈值: </sys:String>
+    <sys:String x:Key="LblEnableWakeWord">启用语音唤醒词引擎</sys:String>
 </ResourceDictionary>
+
 
 
 
