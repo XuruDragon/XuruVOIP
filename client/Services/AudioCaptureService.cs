@@ -28,10 +28,12 @@ public class AudioCaptureService : IDisposable
 
     private readonly BiquadFilter _breathHp = new();
     private readonly BiquadFilter _breathLp = new();
+    private readonly BiquadFilter _whisperHp = new();
     private double _breathPhase = 0;
     private double _humPhase50 = 0;
     private double _humPhase100 = 0;
     private readonly Random _random = new();
+    private DateTime _lastClipTime = DateTime.MinValue;
 
     // G-Force & Exertion state
     private double _tremoloPhase = 0;
@@ -42,6 +44,7 @@ public class AudioCaptureService : IDisposable
     {
         _breathHp.SetHpCoefficients(650, SampleRate);
         _breathLp.SetLpCoefficients(1600, SampleRate);
+        _whisperHp.SetHpCoefficients(400, SampleRate);
     }
 
     // Rolling buffer to accumulate exactly one Opus frame worth of PCM
@@ -63,6 +66,8 @@ public class AudioCaptureService : IDisposable
 
     /// <summary>Current RMS level 0..1 for VU meter.</summary>
     public float InputLevel { get; private set; }
+
+    public bool IsClipping => (DateTime.UtcNow - _lastClipTime).TotalMilliseconds < 800;
 
     public AudioMode Mode { get; set; } = AudioMode.PTT;
 
@@ -94,16 +99,17 @@ public class AudioCaptureService : IDisposable
             encoder.SignalType = OpusSignal.OPUS_SIGNAL_VOICE;
 
             // VAD
+            bool isWhisper = App.ViewModel?.Config?.Config?.WhisperModeActive ?? false;
             var vad = new WebRtcVad
             {
-                OperatingMode = vadSensitivity switch
+                OperatingMode = isWhisper ? OperatingMode.HighQuality : (vadSensitivity switch
                 {
                     0 => OperatingMode.HighQuality,
                     1 => OperatingMode.LowBitrate,
                     2 => OperatingMode.Aggressive,
                     3 => OperatingMode.VeryAggressive,
                     _ => OperatingMode.Aggressive
-                }
+                })
             };
 
             lock (_bufLock)
@@ -145,13 +151,35 @@ public class AudioCaptureService : IDisposable
 
         Span<short> incoming = stackalloc short[sampleCount];
 
+        bool isWhisper = App.ViewModel?.Config?.Config?.WhisperModeActive ?? false;
+        double currentGainLinear = gainLinear;
+        if (isWhisper)
+        {
+            currentGainLinear *= 2.0; // pre-VAD amplification gain x2.0 / +6dB
+        }
+
         float sumSq = 0;
         for (int i = 0; i < sampleCount; i++)
         {
             short sample = BitConverter.ToInt16(e.Buffer, i * 2);
             // Apply gain
-            double amplified = sample * gainLinear;
-            incoming[i] = (short)Math.Clamp(amplified, short.MinValue, short.MaxValue);
+            double amplified = sample * currentGainLinear;
+
+            if (amplified > 32767.0 || amplified < -32768.0)
+            {
+                _lastClipTime = DateTime.UtcNow;
+            }
+
+            short outSample = (short)Math.Clamp(amplified, short.MinValue, short.MaxValue);
+
+            if (isWhisper)
+            {
+                float fSample = outSample / 32768f;
+                fSample = _whisperHp.Process(fSample);
+                outSample = (short)Math.Clamp(fSample * 32768f, short.MinValue, short.MaxValue);
+            }
+
+            incoming[i] = outSample;
             sumSq += incoming[i] * incoming[i];
         }
         InputLevel = (float)Math.Sqrt(sumSq / sampleCount) / 32768f;
@@ -218,6 +246,26 @@ public class AudioCaptureService : IDisposable
 
         if (_encoder == null) return;
         if (Mode == AudioMode.VAD && _vad == null) return;
+
+        if (_vad != null)
+        {
+            var cfg = App.ViewModel?.Config?.Config;
+            if (cfg != null)
+            {
+                var targetMode = cfg.WhisperModeActive ? OperatingMode.HighQuality : (cfg.VadSensitivity switch
+                {
+                    0 => OperatingMode.HighQuality,
+                    1 => OperatingMode.LowBitrate,
+                    2 => OperatingMode.Aggressive,
+                    3 => OperatingMode.VeryAggressive,
+                    _ => OperatingMode.Aggressive
+                });
+                if (_vad.OperatingMode != targetMode)
+                {
+                    _vad.OperatingMode = targetMode;
+                }
+            }
+        }
 
         bool shouldTransmit = false;
         byte txType = _currentTxType;

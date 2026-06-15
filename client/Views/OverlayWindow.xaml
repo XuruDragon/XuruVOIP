@@ -244,5 +244,8 @@
                            VerticalAlignment="Center"/>
             </StackPanel>
         </Border>
+        <!-- Full-screen flashing borders for notifications -->
+        <Border x:Name="ScreenshotFlashBorder" BorderThickness="4" BorderBrush="#00FF00" Opacity="0" IsHitTestVisible="False"/>
+        <Border x:Name="ClippingFlashBorder" BorderThickness="4" BorderBrush="#FF0000" Opacity="0" IsHitTestVisible="False"/>
     </Grid>
 </Window>

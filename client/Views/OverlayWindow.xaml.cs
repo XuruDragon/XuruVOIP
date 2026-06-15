@@ -58,6 +58,7 @@ public partial class OverlayWindow : Window
         _timer.Start();
 
         _vm.Stt.CaptionDecoded += OnCaptionDecoded;
+        _vm.ScreenshotCaptured += OnScreenshotCaptured;
 
         Loaded += OverlayWindow_Loaded;
     }
@@ -75,6 +76,9 @@ public partial class OverlayWindow : Window
     private void Timer_Tick(object? sender, EventArgs e)
     {
         var cfg = _vm.Config.Config;
+        
+        // Clipping indicator
+        ClippingFlashBorder.Opacity = _vm.IsMicClipping ? 1.0 : 0.0;
         
         // 1. If overlay is disabled, hide it
         if (!cfg.EnableOverlay)
@@ -659,7 +663,22 @@ public partial class OverlayWindow : Window
     {
         _timer.Stop();
         _vm.Stt.CaptionDecoded -= OnCaptionDecoded;
+        _vm.ScreenshotCaptured -= OnScreenshotCaptured;
         Close();
+    }
+
+    private void OnScreenshotCaptured()
+    {
+        Dispatcher.Invoke(() =>
+        {
+            var anim = new System.Windows.Media.Animation.DoubleAnimation
+            {
+                From = 1.0,
+                To = 0.0,
+                Duration = TimeSpan.FromMilliseconds(500)
+            };
+            ScreenshotFlashBorder.BeginAnimation(OpacityProperty, anim);
+        });
     }
 }
 
