@@ -113,3 +113,19 @@ This file tracks features that are proposed but rejected or marked as "no-go". T
 ## 27. Feature 27: Companion App Day/Night Dynamic Theme Switching
 * **Status:** No-Go
 * **Description:** Dynamically swapping light/dark web themes depending on planet daylight cycles or telemetry time.
+
+## 28. Feature 28: Voice-Triggered In-Game Screenshot Capturer (Voice Screenshots)
+* **Status:** No-Go
+* **Description:** Exposing a voice command trigger to capture the game client window and save it locally.
+
+## 29. Feature 29: Visor HUD Compass Speaker Indicators (HUD Compass Tape)
+* **Status:** No-Go
+* **Description:** Renders a horizontal compass tape overlay indicating speakers' headings.
+
+## 30. Feature 30: Shield Bubble Acoustic Interference (Shield Occlusion)
+* **Status:** No-Go
+* **Description:** Dampening and adding static to proximity voice streams passing through active ship shield bubbles.
+
+## 31. Feature 31: Tactical Sonar Audio Beacons (Sonar Beacons)
+* **Status:** No-Go
+* **Description:** Plays localized 3D sonar clicking pings pointing towards squad beacons.
