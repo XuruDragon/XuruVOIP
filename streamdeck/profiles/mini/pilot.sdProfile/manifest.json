@@ -1,15 +1,12 @@
 {
+  "DeviceType": 1,
+  "DeviceModel": "XuruVOIP_mini",
+  "Version": "1.0.0",
   "Rooms": {
     "0": {
       "Keys": {
-        "1,1": {
-          "Action": "com.xurudragon.xuruvoip.action.intercom-status",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "2,1": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-whisper",
+        "0,0": {
+          "Action": "com.xurudragon.xuruvoip.action.proximity-mute",
           "Settings": {
             "port": 8891
           }
@@ -20,14 +17,20 @@
             "port": 8891
           }
         },
-        "0,0": {
-          "Action": "com.xurudragon.xuruvoip.action.proximity-mute",
+        "0,1": {
+          "Action": "com.xurudragon.xuruvoip.action.pa-broadcast",
           "Settings": {
             "port": 8891
           }
         },
-        "0,1": {
-          "Action": "com.xurudragon.xuruvoip.action.pa-broadcast",
+        "1,1": {
+          "Action": "com.xurudragon.xuruvoip.action.intercom-status",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "2,1": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-whisper",
           "Settings": {
             "port": 8891
           }
@@ -41,8 +44,5 @@
       }
     }
   },
-  "DeviceType": 1,
-  "Name": "XuruVOIP Pilot - Mini",
-  "DeviceModel": "XuruVOIP_mini",
-  "Version": "1.0.0"
+  "Name": "XuruVOIP Pilot - Mini"
 }

@@ -1,29 +1,12 @@
 {
+  "DeviceType": 2,
+  "DeviceModel": "XuruVOIP_xl",
+  "Version": "1.0.0",
   "Rooms": {
     "0": {
       "Keys": {
-        "2,2": {
-          "Action": "com.xurudragon.xuruvoip.action.voice-command",
-          "Settings": {
-            "command": "unmute proximity",
-            "port": 8891
-          }
-        },
-        "3,0": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-helmet",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "0,2": {
-          "Action": "com.xurudragon.xuruvoip.action.voice-command",
-          "Settings": {
-            "command": "status report",
-            "port": 8891
-          }
-        },
-        "6,2": {
-          "Action": "com.xurudragon.xuruvoip.action.capture-screenshot",
+        "1,0": {
+          "Action": "com.xurudragon.xuruvoip.action.radio-mute",
           "Settings": {
             "port": 8891
           }
@@ -31,12 +14,25 @@
         "0,3": {
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
-            "command": "set channel to alpha",
+            "port": 8891,
+            "command": "set channel to alpha"
+          }
+        },
+        "7,1": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-hrtf",
+          "Settings": {
             "port": 8891
           }
         },
-        "6,1": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-translation",
+        "2,3": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-command",
+          "Settings": {
+            "port": 8891,
+            "command": "toggle voice changer"
+          }
+        },
+        "3,0": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-helmet",
           "Settings": {
             "port": 8891
           }
@@ -47,58 +43,21 @@
             "port": 8891
           }
         },
-        "4,0": {
-          "Action": "com.xurudragon.xuruvoip.action.cycle-radio",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "8,2": {
-          "Action": "com.xurudragon.xuruvoip.action.cycle-theme",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "3,1": {
-          "Action": "com.xurudragon.xuruvoip.action.hail-initiate",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "1,2": {
-          "Action": "com.xurudragon.xuruvoip.action.voice-command",
-          "Settings": {
-            "command": "mute proximity",
-            "port": 8891
-          }
-        },
-        "6,0": {
-          "Action": "com.xurudragon.xuruvoip.action.beacon-repeater",
-          "Settings": {
-            "port": 8891
-          }
-        },
         "5,1": {
           "Action": "com.xurudragon.xuruvoip.action.hail-decline",
           "Settings": {
             "port": 8891
           }
         },
-        "2,3": {
+        "1,3": {
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
-            "command": "toggle voice changer",
-            "port": 8891
+            "port": 8891,
+            "command": "set channel to beta"
           }
         },
-        "4,1": {
-          "Action": "com.xurudragon.xuruvoip.action.hail-accept",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "4,2": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-whisper",
+        "7,3": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-wake-word",
           "Settings": {
             "port": 8891
           }
@@ -109,14 +68,64 @@
             "port": 8891
           }
         },
+        "4,2": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-whisper",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "2,2": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-command",
+          "Settings": {
+            "port": 8891,
+            "command": "unmute proximity"
+          }
+        },
+        "3,3": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-command",
+          "Settings": {
+            "port": 8891,
+            "command": "change voice to cyborg"
+          }
+        },
+        "5,2": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-loopback",
+          "Settings": {
+            "port": 8891
+          }
+        },
         "5,0": {
           "Action": "com.xurudragon.xuruvoip.action.pa-broadcast",
           "Settings": {
             "port": 8891
           }
         },
-        "2,1": {
-          "Action": "com.xurudragon.xuruvoip.action.audio-profile-mute",
+        "8,2": {
+          "Action": "com.xurudragon.xuruvoip.action.cycle-theme",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "6,3": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-tts",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "6,0": {
+          "Action": "com.xurudragon.xuruvoip.action.beacon-repeater",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "4,1": {
+          "Action": "com.xurudragon.xuruvoip.action.hail-accept",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "0,0": {
+          "Action": "com.xurudragon.xuruvoip.action.proximity-mute",
           "Settings": {
             "port": 8891
           }
@@ -133,33 +142,8 @@
             "port": 8891
           }
         },
-        "5,2": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-loopback",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "0,1": {
-          "Action": "com.xurudragon.xuruvoip.action.audio-proximity-mute",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "1,0": {
-          "Action": "com.xurudragon.xuruvoip.action.radio-mute",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "1,3": {
-          "Action": "com.xurudragon.xuruvoip.action.voice-command",
-          "Settings": {
-            "command": "set channel to beta",
-            "port": 8891
-          }
-        },
-        "7,1": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-hrtf",
+        "5,3": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-ptt-latch",
           "Settings": {
             "port": 8891
           }
@@ -170,10 +154,21 @@
             "port": 8891
           }
         },
-        "3,3": {
-          "Action": "com.xurudragon.xuruvoip.action.voice-command",
+        "4,3": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-noise-gate",
           "Settings": {
-            "command": "change voice to cyborg",
+            "port": 8891
+          }
+        },
+        "2,1": {
+          "Action": "com.xurudragon.xuruvoip.action.audio-profile-mute",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "0,1": {
+          "Action": "com.xurudragon.xuruvoip.action.audio-proximity-mute",
+          "Settings": {
             "port": 8891
           }
         },
@@ -183,17 +178,46 @@
             "port": 8891
           }
         },
-        "0,0": {
-          "Action": "com.xurudragon.xuruvoip.action.proximity-mute",
+        "6,2": {
+          "Action": "com.xurudragon.xuruvoip.action.capture-screenshot",
           "Settings": {
             "port": 8891
+          }
+        },
+        "6,1": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-translation",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "1,2": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-command",
+          "Settings": {
+            "port": 8891,
+            "command": "mute proximity"
+          }
+        },
+        "3,1": {
+          "Action": "com.xurudragon.xuruvoip.action.hail-initiate",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "4,0": {
+          "Action": "com.xurudragon.xuruvoip.action.cycle-radio",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "0,2": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-command",
+          "Settings": {
+            "port": 8891,
+            "command": "status report"
           }
         }
       }
     }
   },
-  "DeviceType": 2,
-  "Name": "XuruVOIP Infantry - XL",
-  "DeviceModel": "XuruVOIP_xl",
-  "Version": "1.0.0"
+  "Name": "XuruVOIP Infantry - XL"
 }

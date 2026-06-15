@@ -1,29 +1,12 @@
 {
+  "DeviceType": 2,
+  "DeviceModel": "XuruVOIP_plus_xl",
+  "Version": "1.0.0",
   "Rooms": {
     "0": {
       "Keys": {
-        "2,2": {
-          "Action": "com.xurudragon.xuruvoip.action.voice-command",
-          "Settings": {
-            "command": "status report",
-            "port": 8891
-          }
-        },
-        "3,0": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-helmet",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "0,2": {
-          "Action": "com.xurudragon.xuruvoip.action.voice-command",
-          "Settings": {
-            "command": "open hangar",
-            "port": 8891
-          }
-        },
-        "6,2": {
-          "Action": "com.xurudragon.xuruvoip.action.capture-screenshot",
+        "1,0": {
+          "Action": "com.xurudragon.xuruvoip.action.radio-mute",
           "Settings": {
             "port": 8891
           }
@@ -31,12 +14,18 @@
         "0,3": {
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
-            "command": "power up shields",
+            "port": 8891,
+            "command": "power up shields"
+          }
+        },
+        "7,1": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-hrtf",
+          "Settings": {
             "port": 8891
           }
         },
-        "6,1": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-translation",
+        "3,0": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-helmet",
           "Settings": {
             "port": 8891
           }
@@ -47,63 +36,14 @@
             "port": 8891
           }
         },
-        "4,0": {
-          "Action": "com.xurudragon.xuruvoip.action.cycle-radio",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "8,2": {
-          "Action": "com.xurudragon.xuruvoip.action.cycle-theme",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "1,4": {
-          "Action": "com.xurudragon.xuruvoip.action.adjust-exertion",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "2,4": {
-          "Action": "com.xurudragon.xuruvoip.action.voice-changer-dial",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "1,2": {
-          "Action": "com.xurudragon.xuruvoip.action.voice-command",
-          "Settings": {
-            "command": "request landing",
-            "port": 8891
-          }
-        },
-        "6,0": {
-          "Action": "com.xurudragon.xuruvoip.action.beacon-repeater",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "3,1": {
-          "Action": "com.xurudragon.xuruvoip.action.hail-initiate",
-          "Settings": {
-            "port": 8891
-          }
-        },
         "5,1": {
           "Action": "com.xurudragon.xuruvoip.action.hail-decline",
           "Settings": {
             "port": 8891
           }
         },
-        "4,1": {
-          "Action": "com.xurudragon.xuruvoip.action.hail-accept",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "4,2": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-whisper",
+        "7,3": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-wake-word",
           "Settings": {
             "port": 8891
           }
@@ -114,14 +54,63 @@
             "port": 8891
           }
         },
+        "4,2": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-whisper",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "2,2": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-command",
+          "Settings": {
+            "port": 8891,
+            "command": "status report"
+          }
+        },
+        "8,2": {
+          "Action": "com.xurudragon.xuruvoip.action.cycle-theme",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "5,2": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-loopback",
+          "Settings": {
+            "port": 8891
+          }
+        },
         "5,0": {
           "Action": "com.xurudragon.xuruvoip.action.pa-broadcast",
           "Settings": {
             "port": 8891
           }
         },
-        "2,1": {
-          "Action": "com.xurudragon.xuruvoip.action.audio-profile-mute",
+        "6,3": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-tts",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "0,4": {
+          "Action": "com.xurudragon.xuruvoip.action.cycle-radio-dial",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "6,0": {
+          "Action": "com.xurudragon.xuruvoip.action.beacon-repeater",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "4,1": {
+          "Action": "com.xurudragon.xuruvoip.action.hail-accept",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "0,0": {
+          "Action": "com.xurudragon.xuruvoip.action.proximity-mute",
           "Settings": {
             "port": 8891
           }
@@ -138,45 +127,8 @@
             "port": 8891
           }
         },
-        "5,2": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-loopback",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "0,1": {
-          "Action": "com.xurudragon.xuruvoip.action.audio-proximity-mute",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "1,0": {
-          "Action": "com.xurudragon.xuruvoip.action.radio-mute",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "3,2": {
-          "Action": "com.xurudragon.xuruvoip.action.voice-command",
-          "Settings": {
-            "command": "close visor",
-            "port": 8891
-          }
-        },
-        "0,4": {
-          "Action": "com.xurudragon.xuruvoip.action.cycle-radio-dial",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "7,1": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-hrtf",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "3,4": {
-          "Action": "com.xurudragon.xuruvoip.action.theme-dial",
+        "5,3": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-ptt-latch",
           "Settings": {
             "port": 8891
           }
@@ -187,23 +139,95 @@
             "port": 8891
           }
         },
+        "1,4": {
+          "Action": "com.xurudragon.xuruvoip.action.adjust-exertion",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "4,3": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-noise-gate",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "2,4": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-changer-dial",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "3,4": {
+          "Action": "com.xurudragon.xuruvoip.action.theme-dial",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "2,1": {
+          "Action": "com.xurudragon.xuruvoip.action.audio-profile-mute",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "0,1": {
+          "Action": "com.xurudragon.xuruvoip.action.audio-proximity-mute",
+          "Settings": {
+            "port": 8891
+          }
+        },
         "2,0": {
           "Action": "com.xurudragon.xuruvoip.action.profile-mute",
           "Settings": {
             "port": 8891
           }
         },
-        "0,0": {
-          "Action": "com.xurudragon.xuruvoip.action.proximity-mute",
+        "0,2": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-command",
+          "Settings": {
+            "port": 8891,
+            "command": "open hangar"
+          }
+        },
+        "6,2": {
+          "Action": "com.xurudragon.xuruvoip.action.capture-screenshot",
           "Settings": {
             "port": 8891
+          }
+        },
+        "6,1": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-translation",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "1,2": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-command",
+          "Settings": {
+            "port": 8891,
+            "command": "request landing"
+          }
+        },
+        "3,1": {
+          "Action": "com.xurudragon.xuruvoip.action.hail-initiate",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "4,0": {
+          "Action": "com.xurudragon.xuruvoip.action.cycle-radio",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "3,2": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-command",
+          "Settings": {
+            "port": 8891,
+            "command": "close visor"
           }
         }
       }
     }
   },
-  "DeviceType": 2,
-  "Name": "XuruVOIP Pilot - Plus XL",
-  "DeviceModel": "XuruVOIP_plus_xl",
-  "Version": "1.0.0"
+  "Name": "XuruVOIP Pilot - Plus XL"
 }

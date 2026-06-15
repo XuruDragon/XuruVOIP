@@ -581,6 +581,86 @@
       "PropertyInspectorPath": "pi/pi.html",
       "SupportedInMultiActions": true,
       "Tooltip": "Capture an in-game Star Citizen screenshot"
+    },
+    {
+      "UUID": "com.xurudragon.xuruvoip.action.toggle-noise-gate",
+      "Name": "Toggle Noise Gate",
+      "Icon": "icons/pluginIcon",
+      "States": [
+        {
+          "Image": "icons/pluginIcon",
+          "Title": "",
+          "ShowTitle": true
+        },
+        {
+          "Image": "icons/pluginIcon",
+          "Title": "",
+          "ShowTitle": true
+        }
+      ],
+      "PropertyInspectorPath": "pi/pi.html",
+      "SupportedInMultiActions": true,
+      "Tooltip": "Toggle Microphone Noise Gate"
+    },
+    {
+      "UUID": "com.xurudragon.xuruvoip.action.toggle-ptt-latch",
+      "Name": "Toggle PTT Latch",
+      "Icon": "icons/pluginIcon",
+      "States": [
+        {
+          "Image": "icons/pluginIcon",
+          "Title": "",
+          "ShowTitle": true
+        },
+        {
+          "Image": "icons/pluginIcon",
+          "Title": "",
+          "ShowTitle": true
+        }
+      ],
+      "PropertyInspectorPath": "pi/pi.html",
+      "SupportedInMultiActions": true,
+      "Tooltip": "Toggle Push-to-Talk Latch Mode"
+    },
+    {
+      "UUID": "com.xurudragon.xuruvoip.action.toggle-tts",
+      "Name": "Toggle TTS Relay",
+      "Icon": "icons/pluginIcon",
+      "States": [
+        {
+          "Image": "icons/pluginIcon",
+          "Title": "",
+          "ShowTitle": true
+        },
+        {
+          "Image": "icons/pluginIcon",
+          "Title": "",
+          "ShowTitle": true
+        }
+      ],
+      "PropertyInspectorPath": "pi/pi.html",
+      "SupportedInMultiActions": true,
+      "Tooltip": "Toggle Text-To-Speech Accessibility Relay"
+    },
+    {
+      "UUID": "com.xurudragon.xuruvoip.action.toggle-wake-word",
+      "Name": "Toggle Wake Word",
+      "Icon": "icons/pluginIcon",
+      "States": [
+        {
+          "Image": "icons/pluginIcon",
+          "Title": "",
+          "ShowTitle": true
+        },
+        {
+          "Image": "icons/pluginIcon",
+          "Title": "",
+          "ShowTitle": true
+        }
+      ],
+      "PropertyInspectorPath": "pi/pi.html",
+      "SupportedInMultiActions": true,
+      "Tooltip": "Toggle Voice Wake-Word Engine"
     }
   ]
 }

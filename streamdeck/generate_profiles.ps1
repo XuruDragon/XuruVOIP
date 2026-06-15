@@ -209,6 +209,12 @@ function Get-XLBase($rolePilot, $roleInfantry) {
     $keys["25"] = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-voice-commands"; Settings = @{ port = $port } }
     $keys["26"] = @{ UUID = "com.xurudragon.xuruvoip.action.cycle-theme"; Settings = @{ port = $port } }
     
+    # Acoustics & Voice Extras (Keys 31-34)
+    $keys["31"] = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-noise-gate"; Settings = @{ port = $port } }
+    $keys["32"] = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-ptt-latch"; Settings = @{ port = $port } }
+    $keys["33"] = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-tts"; Settings = @{ port = $port } }
+    $keys["34"] = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-wake-word"; Settings = @{ port = $port } }
+    
     return $keys
 }
 

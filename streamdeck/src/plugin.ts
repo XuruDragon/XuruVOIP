@@ -257,6 +257,22 @@ async function updateStreamDeckStates(port: number, status: any) {
         state = 0;
         title = "SCREEN\nSHOT";
         break;
+      case "com.xurudragon.xuruvoip.action.toggle-noise-gate":
+        state = status.enableNoiseGate ? 1 : 0;
+        title = status.enableNoiseGate ? "GATE\nON" : "GATE\nOFF";
+        break;
+      case "com.xurudragon.xuruvoip.action.toggle-ptt-latch":
+        state = status.enablePttLatch ? 1 : 0;
+        title = status.enablePttLatch ? "LATCH\nON" : "LATCH\nOFF";
+        break;
+      case "com.xurudragon.xuruvoip.action.toggle-tts":
+        state = status.enableTts ? 1 : 0;
+        title = status.enableTts ? "TTS\nON" : "TTS\nOFF";
+        break;
+      case "com.xurudragon.xuruvoip.action.toggle-wake-word":
+        state = status.enableWakeWord ? 1 : 0;
+        title = status.enableWakeWord ? "WAKE\nON" : "WAKE\nOFF";
+        break;
     }
 
     await actionInstance.setState(state);
@@ -473,6 +489,38 @@ export class CaptureScreenshotAction extends SingletonAction {
   }
 }
 
+@action({ UUID: "com.xurudragon.xuruvoip.action.toggle-noise-gate" })
+export class ToggleNoiseGateAction extends SingletonAction {
+  async onKeyDown(ev: KeyDownEvent): Promise<void> {
+    const settings = await ev.action.getSettings<{ port?: number }>();
+    await postAction(settings.port || 8891, "toggle_noise_gate", {}, ev.action);
+  }
+}
+
+@action({ UUID: "com.xurudragon.xuruvoip.action.toggle-ptt-latch" })
+export class TogglePttLatchAction extends SingletonAction {
+  async onKeyDown(ev: KeyDownEvent): Promise<void> {
+    const settings = await ev.action.getSettings<{ port?: number }>();
+    await postAction(settings.port || 8891, "toggle_ptt_latch", {}, ev.action);
+  }
+}
+
+@action({ UUID: "com.xurudragon.xuruvoip.action.toggle-tts" })
+export class ToggleTtsAction extends SingletonAction {
+  async onKeyDown(ev: KeyDownEvent): Promise<void> {
+    const settings = await ev.action.getSettings<{ port?: number }>();
+    await postAction(settings.port || 8891, "toggle_tts", {}, ev.action);
+  }
+}
+
+@action({ UUID: "com.xurudragon.xuruvoip.action.toggle-wake-word" })
+export class ToggleWakeWordAction extends SingletonAction {
+  async onKeyDown(ev: KeyDownEvent): Promise<void> {
+    const settings = await ev.action.getSettings<{ port?: number }>();
+    await postAction(settings.port || 8891, "toggle_wake_word", {}, ev.action);
+  }
+}
+
 @action({ UUID: "com.xurudragon.xuruvoip.action.theme-dial" })
 export class ThemeDialAction extends SingletonAction {
   async onDialRotate(ev: DialRotateEvent): Promise<void> {
@@ -625,6 +673,10 @@ streamDeck.actions.registerAction(new ThemeDialAction());
 streamDeck.actions.registerAction(new ToggleWhisperAction());
 streamDeck.actions.registerAction(new ToggleLoopbackAction());
 streamDeck.actions.registerAction(new CaptureScreenshotAction());
+streamDeck.actions.registerAction(new ToggleNoiseGateAction());
+streamDeck.actions.registerAction(new TogglePttLatchAction());
+streamDeck.actions.registerAction(new ToggleTtsAction());
+streamDeck.actions.registerAction(new ToggleWakeWordAction());
 
 // Initialize plugin and start polling
 async function main() {

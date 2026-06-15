@@ -1,4 +1,7 @@
 {
+  "DeviceType": 0,
+  "DeviceModel": "XuruVOIP_classic",
+  "Version": "1.0.0",
   "Rooms": {
     "0": {
       "Keys": {
@@ -8,34 +11,21 @@
             "port": 8891
           }
         },
-        "4,2": {
+        "1,1": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-whisper",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "2,2": {
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
-            "command": "simulate quantum spool",
-            "port": 8891
+            "port": 8891,
+            "command": "simulate shield hit"
           }
         },
-        "3,0": {
-          "Action": "com.xurudragon.xuruvoip.action.intercom-status",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "3,2": {
-          "Action": "com.xurudragon.xuruvoip.action.voice-command",
-          "Settings": {
-            "command": "simulate power loss",
-            "port": 8891
-          }
-        },
-        "0,1": {
-          "Action": "com.xurudragon.xuruvoip.action.audio-proximity-mute",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "4,0": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-helmet",
+        "2,0": {
+          "Action": "com.xurudragon.xuruvoip.action.pa-broadcast",
           "Settings": {
             "port": 8891
           }
@@ -46,8 +36,33 @@
             "port": 8891
           }
         },
-        "2,0": {
-          "Action": "com.xurudragon.xuruvoip.action.pa-broadcast",
+        "4,2": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-command",
+          "Settings": {
+            "port": 8891,
+            "command": "simulate quantum spool"
+          }
+        },
+        "3,1": {
+          "Action": "com.xurudragon.xuruvoip.action.hail-initiate",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "4,0": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-helmet",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "0,0": {
+          "Action": "com.xurudragon.xuruvoip.action.proximity-mute",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "3,0": {
+          "Action": "com.xurudragon.xuruvoip.action.intercom-status",
           "Settings": {
             "port": 8891
           }
@@ -58,27 +73,21 @@
             "port": 8891
           }
         },
-        "2,2": {
-          "Action": "com.xurudragon.xuruvoip.action.voice-command",
-          "Settings": {
-            "command": "simulate shield hit",
-            "port": 8891
-          }
-        },
-        "1,1": {
-          "Action": "com.xurudragon.xuruvoip.action.toggle-whisper",
-          "Settings": {
-            "port": 8891
-          }
-        },
-        "3,1": {
-          "Action": "com.xurudragon.xuruvoip.action.hail-initiate",
-          "Settings": {
-            "port": 8891
-          }
-        },
         "4,1": {
           "Action": "com.xurudragon.xuruvoip.action.hail-accept",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "3,2": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-command",
+          "Settings": {
+            "port": 8891,
+            "command": "simulate power loss"
+          }
+        },
+        "0,1": {
+          "Action": "com.xurudragon.xuruvoip.action.audio-proximity-mute",
           "Settings": {
             "port": 8891
           }
@@ -88,18 +97,9 @@
           "Settings": {
             "port": 8891
           }
-        },
-        "0,0": {
-          "Action": "com.xurudragon.xuruvoip.action.proximity-mute",
-          "Settings": {
-            "port": 8891
-          }
         }
       }
     }
   },
-  "DeviceType": 0,
-  "Name": "XuruVOIP Captain - Classic",
-  "DeviceModel": "XuruVOIP_classic",
-  "Version": "1.0.0"
+  "Name": "XuruVOIP Captain - Classic"
 }
