@@ -167,7 +167,7 @@ async function updateStreamDeckStates(port: number, status: any) {
         break;
       case "com.xurudragon.xuruvoip.action.voice-command":
         state = status.isListening ? 1 : 0;
-        title = status.isListening ? "LISTENING" : (settings.command || "Voice Cmd");
+        title = status.isMicClipping ? "CLIP!" : (status.isListening ? "LISTENING" : (settings.command || "Voice Cmd"));
         break;
       case "com.xurudragon.xuruvoip.action.intercom-status": {
         const intercom = status.intercomState || "Normal";
@@ -244,6 +244,18 @@ async function updateStreamDeckStates(port: number, status: any) {
       case "com.xurudragon.xuruvoip.action.cycle-theme":
         state = 0;
         title = `THEME:\n${status.hudTheme || "RSI"}`;
+        break;
+      case "com.xurudragon.xuruvoip.action.toggle-whisper":
+        state = status.whisperModeActive ? 1 : 0;
+        title = status.whisperModeActive ? "STEALTH\nON" : "STEALTH\nOFF";
+        break;
+      case "com.xurudragon.xuruvoip.action.toggle-loopback":
+        state = status.enableMicLoopback ? 1 : 0;
+        title = status.enableMicLoopback ? "LOOP\nON" : "LOOP\nOFF";
+        break;
+      case "com.xurudragon.xuruvoip.action.capture-screenshot":
+        state = 0;
+        title = "SCREEN\nSHOT";
         break;
     }
 
@@ -437,6 +449,30 @@ export class CycleThemeAction extends SingletonAction {
   }
 }
 
+@action({ UUID: "com.xurudragon.xuruvoip.action.toggle-whisper" })
+export class ToggleWhisperAction extends SingletonAction {
+  async onKeyDown(ev: KeyDownEvent): Promise<void> {
+    const settings = await ev.action.getSettings<{ port?: number }>();
+    await postAction(settings.port || 8891, "toggle_whisper", {}, ev.action);
+  }
+}
+
+@action({ UUID: "com.xurudragon.xuruvoip.action.toggle-loopback" })
+export class ToggleLoopbackAction extends SingletonAction {
+  async onKeyDown(ev: KeyDownEvent): Promise<void> {
+    const settings = await ev.action.getSettings<{ port?: number }>();
+    await postAction(settings.port || 8891, "toggle_loopback", {}, ev.action);
+  }
+}
+
+@action({ UUID: "com.xurudragon.xuruvoip.action.capture-screenshot" })
+export class CaptureScreenshotAction extends SingletonAction {
+  async onKeyDown(ev: KeyDownEvent): Promise<void> {
+    const settings = await ev.action.getSettings<{ port?: number }>();
+    await postAction(settings.port || 8891, "capture_screenshot", {}, ev.action);
+  }
+}
+
 @action({ UUID: "com.xurudragon.xuruvoip.action.theme-dial" })
 export class ThemeDialAction extends SingletonAction {
   async onDialRotate(ev: DialRotateEvent): Promise<void> {
@@ -586,6 +622,9 @@ streamDeck.actions.registerAction(new ToggleSpectrogramAction());
 streamDeck.actions.registerAction(new ToggleVoiceCommandsAction());
 streamDeck.actions.registerAction(new CycleThemeAction());
 streamDeck.actions.registerAction(new ThemeDialAction());
+streamDeck.actions.registerAction(new ToggleWhisperAction());
+streamDeck.actions.registerAction(new ToggleLoopbackAction());
+streamDeck.actions.registerAction(new CaptureScreenshotAction());
 
 // Initialize plugin and start polling
 async function main() {

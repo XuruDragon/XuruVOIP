@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72">
+    <rect width="72" height="72" rx="14" fill="#15191d"/>
+    <!-- Camera Icon -->
+    <rect x="18" y="24" width="36" height="26" rx="6" fill="none" stroke="#10b981" stroke-width="4"/>
+    <path d="M28 24l2-6h12l2 6" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="36" cy="37" r="6" fill="none" stroke="#10b981" stroke-width="4"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72">
+    <rect width="72" height="72" rx="14" fill="#15191d"/>
+    <!-- Slashed Speech bubble -->
+    <path d="M18 24h36c3.3 0 6 2.7 6 6v16c0 3.3-2.7 6-6 6h-8l-8 8-8-8H18c-3.3 0-6-2.7-6-6V30c0-3.3 2.7-6 6-6z" fill="none" stroke="#64748b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="28" cy="38" r="2.5" fill="#64748b"/>
+    <circle cx="36" cy="38" r="2.5" fill="#64748b"/>
+    <circle cx="44" cy="38" r="2.5" fill="#64748b"/>
+    <line x1="16" y1="16" x2="56" y2="56" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
+</svg>

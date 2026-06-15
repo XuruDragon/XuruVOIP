@@ -526,6 +526,61 @@
       },
       "SupportedInMultiActions": false,
       "Tooltip": "Rotate to change active manufacturer accent theme, press to cycle"
+    },
+    {
+      "UUID": "com.xurudragon.xuruvoip.action.toggle-whisper",
+      "Name": "Toggle Whisper Mode",
+      "Icon": "icons/whisper_off",
+      "States": [
+        {
+          "Image": "icons/whisper_off",
+          "Title": "",
+          "ShowTitle": true
+        },
+        {
+          "Image": "icons/whisper_on",
+          "Title": "",
+          "ShowTitle": true
+        }
+      ],
+      "PropertyInspectorPath": "pi/pi.html",
+      "SupportedInMultiActions": true,
+      "Tooltip": "Toggle Whisper / Stealth voice mode"
+    },
+    {
+      "UUID": "com.xurudragon.xuruvoip.action.toggle-loopback",
+      "Name": "Toggle Mic Loopback",
+      "Icon": "icons/loopback_off",
+      "States": [
+        {
+          "Image": "icons/loopback_off",
+          "Title": "",
+          "ShowTitle": true
+        },
+        {
+          "Image": "icons/loopback_on",
+          "Title": "",
+          "ShowTitle": true
+        }
+      ],
+      "PropertyInspectorPath": "pi/pi.html",
+      "SupportedInMultiActions": true,
+      "Tooltip": "Toggle microphone loopback diagnostics"
+    },
+    {
+      "UUID": "com.xurudragon.xuruvoip.action.capture-screenshot",
+      "Name": "Capture Screenshot",
+      "Icon": "icons/screenshot",
+      "States": [
+        {
+          "Image": "icons/screenshot",
+          "Title": "",
+          "ShowTitle": true
+        }
+      ],
+      "PropertyInspectorPath": "pi/pi.html",
+      "SupportedInMultiActions": true,
+      "Tooltip": "Capture an in-game Star Citizen screenshot"
     }
   ]
 }

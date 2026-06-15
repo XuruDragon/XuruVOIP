@@ -1,84 +1,84 @@
 {
-  "Name": "XuruVOIP Captain - Plus",
-  "DeviceModel": "XuruVOIP_plus",
-  "Version": "1.0.0",
   "Rooms": {
     "0": {
       "Keys": {
-        "1,1": {
+        "3,2": {
+          "Action": "com.xurudragon.xuruvoip.action.theme-dial",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.location-telemetry"
-        },
-        "0,0": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.proximity-mute"
+          }
         },
         "0,2": {
+          "Action": "com.xurudragon.xuruvoip.action.cycle-radio-dial",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.cycle-radio-dial"
+          }
         },
         "3,1": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-whisper",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.toggle-translation"
+          }
         },
-        "1,2": {
+        "1,1": {
+          "Action": "com.xurudragon.xuruvoip.action.capture-screenshot",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.adjust-exertion"
-        },
-        "1,0": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.radio-mute"
-        },
-        "3,2": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.theme-dial"
-        },
-        "2,2": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.voice-changer-dial"
-        },
-        "0,1": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.toggle-helmet"
+          }
         },
         "2,1": {
+          "Action": "com.xurudragon.xuruvoip.action.audio-proximity-mute",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.audio-proximity-mute"
+          }
+        },
+        "0,1": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-helmet",
+          "Settings": {
+            "port": 8891
+          }
         },
         "2,0": {
+          "Action": "com.xurudragon.xuruvoip.action.pa-broadcast",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.pa-broadcast"
+          }
         },
         "3,0": {
+          "Action": "com.xurudragon.xuruvoip.action.intercom-status",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.intercom-status"
+          }
+        },
+        "0,0": {
+          "Action": "com.xurudragon.xuruvoip.action.proximity-mute",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "1,0": {
+          "Action": "com.xurudragon.xuruvoip.action.radio-mute",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "2,2": {
+          "Action": "com.xurudragon.xuruvoip.action.voice-changer-dial",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "1,2": {
+          "Action": "com.xurudragon.xuruvoip.action.adjust-exertion",
+          "Settings": {
+            "port": 8891
+          }
         }
       }
     }
   },
-  "DeviceType": 7
+  "DeviceType": 7,
+  "Name": "XuruVOIP Captain - Plus",
+  "DeviceModel": "XuruVOIP_plus",
+  "Version": "1.0.0"
 }

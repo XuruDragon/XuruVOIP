@@ -96,7 +96,7 @@ $miniPilot = @{
     "2" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-helmet"; Settings = @{ port = $port } }
     "3" = @{ UUID = "com.xurudragon.xuruvoip.action.pa-broadcast"; Settings = @{ port = $port } }
     "4" = @{ UUID = "com.xurudragon.xuruvoip.action.intercom-status"; Settings = @{ port = $port } }
-    "5" = @{ UUID = "com.xurudragon.xuruvoip.action.location-telemetry"; Settings = @{ port = $port } }
+    "5" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-whisper"; Settings = @{ port = $port } }
 }
 $miniInfantry = @{
     "0" = @{ UUID = "com.xurudragon.xuruvoip.action.proximity-mute"; Settings = @{ port = $port } }
@@ -104,7 +104,7 @@ $miniInfantry = @{
     "2" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-helmet"; Settings = @{ port = $port } }
     "3" = @{ UUID = "com.xurudragon.xuruvoip.action.cycle-radio"; Settings = @{ port = $port } }
     "4" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "status report" } }
-    "5" = @{ UUID = "com.xurudragon.xuruvoip.action.location-telemetry"; Settings = @{ port = $port } }
+    "5" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-whisper"; Settings = @{ port = $port } }
 }
 $miniCaptain = @{
     "0" = @{ UUID = "com.xurudragon.xuruvoip.action.proximity-mute"; Settings = @{ port = $port } }
@@ -112,7 +112,7 @@ $miniCaptain = @{
     "2" = @{ UUID = "com.xurudragon.xuruvoip.action.pa-broadcast"; Settings = @{ port = $port } }
     "3" = @{ UUID = "com.xurudragon.xuruvoip.action.intercom-status"; Settings = @{ port = $port } }
     "4" = @{ UUID = "com.xurudragon.xuruvoip.action.cycle-radio"; Settings = @{ port = $port } }
-    "5" = @{ UUID = "com.xurudragon.xuruvoip.action.location-telemetry"; Settings = @{ port = $port } }
+    "5" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-whisper"; Settings = @{ port = $port } }
 }
 
 Write-ProfileManifest "mini" "pilot" "XuruVOIP Pilot - Mini" 1 $miniPilot
@@ -127,11 +127,11 @@ $classicPilot = @{
     "3" = @{ UUID = "com.xurudragon.xuruvoip.action.cycle-radio"; Settings = @{ port = $port } }
     "4" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-helmet"; Settings = @{ port = $port } }
     "5" = @{ UUID = "com.xurudragon.xuruvoip.action.pa-broadcast"; Settings = @{ port = $port } }
-    "6" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-translation"; Settings = @{ port = $port } }
+    "6" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-whisper"; Settings = @{ port = $port } }
     "7" = @{ UUID = "com.xurudragon.xuruvoip.action.intercom-status"; Settings = @{ port = $port } }
     "8" = @{ UUID = "com.xurudragon.xuruvoip.action.hail-initiate"; Settings = @{ port = $port } }
     "9" = @{ UUID = "com.xurudragon.xuruvoip.action.hail-accept"; Settings = @{ port = $port } }
-    "10" = @{ UUID = "com.xurudragon.xuruvoip.action.location-telemetry"; Settings = @{ port = $port } }
+    "10" = @{ UUID = "com.xurudragon.xuruvoip.action.capture-screenshot"; Settings = @{ port = $port } }
     "11" = @{ UUID = "com.xurudragon.xuruvoip.action.audio-proximity-mute"; Settings = @{ port = $port } }
     "12" = @{ UUID = "com.xurudragon.xuruvoip.action.audio-radio-mute"; Settings = @{ port = $port } }
     "13" = @{ UUID = "com.xurudragon.xuruvoip.action.audio-profile-mute"; Settings = @{ port = $port } }
@@ -146,8 +146,8 @@ $classicInfantry = @{
     "5" = @{ UUID = "com.xurudragon.xuruvoip.action.audio-proximity-mute"; Settings = @{ port = $port } }
     "6" = @{ UUID = "com.xurudragon.xuruvoip.action.audio-radio-mute"; Settings = @{ port = $port } }
     "7" = @{ UUID = "com.xurudragon.xuruvoip.action.beacon-repeater"; Settings = @{ port = $port } }
-    "8" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "mute proximity" } }
-    "9" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "unmute proximity" } }
+    "8" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-whisper"; Settings = @{ port = $port } }
+    "9" = @{ UUID = "com.xurudragon.xuruvoip.action.capture-screenshot"; Settings = @{ port = $port } }
     "10" = @{ UUID = "com.xurudragon.xuruvoip.action.location-telemetry"; Settings = @{ port = $port } }
     "11" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "set channel to alpha" } }
     "12" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "set channel to beta" } }
@@ -161,11 +161,11 @@ $classicCaptain = @{
     "3" = @{ UUID = "com.xurudragon.xuruvoip.action.intercom-status"; Settings = @{ port = $port } }
     "4" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-helmet"; Settings = @{ port = $port } }
     "5" = @{ UUID = "com.xurudragon.xuruvoip.action.audio-proximity-mute"; Settings = @{ port = $port } }
-    "6" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-translation"; Settings = @{ port = $port } }
+    "6" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-whisper"; Settings = @{ port = $port } }
     "7" = @{ UUID = "com.xurudragon.xuruvoip.action.hail-decline"; Settings = @{ port = $port } }
     "8" = @{ UUID = "com.xurudragon.xuruvoip.action.hail-initiate"; Settings = @{ port = $port } }
     "9" = @{ UUID = "com.xurudragon.xuruvoip.action.hail-accept"; Settings = @{ port = $port } }
-    "10" = @{ UUID = "com.xurudragon.xuruvoip.action.location-telemetry"; Settings = @{ port = $port } }
+    "10" = @{ UUID = "com.xurudragon.xuruvoip.action.capture-screenshot"; Settings = @{ port = $port } }
     "11" = @{ UUID = "com.xurudragon.xuruvoip.action.cycle-radio"; Settings = @{ port = $port } }
     "12" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "simulate shield hit" } }
     "13" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "simulate power loss" } }
@@ -203,6 +203,9 @@ function Get-XLBase($rolePilot, $roleInfantry) {
     $keys["15"] = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-translation"; Settings = @{ port = $port } }
     $keys["16"] = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-hrtf"; Settings = @{ port = $port } }
     $keys["17"] = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-spectrogram"; Settings = @{ port = $port } }
+    $keys["22"] = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-whisper"; Settings = @{ port = $port } }
+    $keys["23"] = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-loopback"; Settings = @{ port = $port } }
+    $keys["24"] = @{ UUID = "com.xurudragon.xuruvoip.action.capture-screenshot"; Settings = @{ port = $port } }
     $keys["25"] = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-voice-commands"; Settings = @{ port = $port } }
     $keys["26"] = @{ UUID = "com.xurudragon.xuruvoip.action.cycle-theme"; Settings = @{ port = $port } }
     
@@ -247,9 +250,9 @@ $plusPilot = @{
     "2" = @{ UUID = "com.xurudragon.xuruvoip.action.profile-mute"; Settings = @{ port = $port } }
     "3" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-helmet"; Settings = @{ port = $port } }
     "4" = @{ UUID = "com.xurudragon.xuruvoip.action.pa-broadcast"; Settings = @{ port = $port } }
-    "5" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-translation"; Settings = @{ port = $port } }
+    "5" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-whisper"; Settings = @{ port = $port } }
     "6" = @{ UUID = "com.xurudragon.xuruvoip.action.intercom-status"; Settings = @{ port = $port } }
-    "7" = @{ UUID = "com.xurudragon.xuruvoip.action.location-telemetry"; Settings = @{ port = $port } }
+    "7" = @{ UUID = "com.xurudragon.xuruvoip.action.capture-screenshot"; Settings = @{ port = $port } }
     # Dials:
     "8" = @{ UUID = "com.xurudragon.xuruvoip.action.cycle-radio-dial"; Settings = @{ port = $port } }
     "9" = @{ UUID = "com.xurudragon.xuruvoip.action.adjust-exertion"; Settings = @{ port = $port } }
@@ -260,11 +263,11 @@ $plusInfantry = @{
     "0" = @{ UUID = "com.xurudragon.xuruvoip.action.proximity-mute"; Settings = @{ port = $port } }
     "1" = @{ UUID = "com.xurudragon.xuruvoip.action.radio-mute"; Settings = @{ port = $port } }
     "2" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-helmet"; Settings = @{ port = $port } }
-    "3" = @{ UUID = "com.xurudragon.xuruvoip.action.location-telemetry"; Settings = @{ port = $port } }
+    "3" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-whisper"; Settings = @{ port = $port } }
     "4" = @{ UUID = "com.xurudragon.xuruvoip.action.audio-proximity-mute"; Settings = @{ port = $port } }
     "5" = @{ UUID = "com.xurudragon.xuruvoip.action.audio-radio-mute"; Settings = @{ port = $port } }
     "6" = @{ UUID = "com.xurudragon.xuruvoip.action.pa-broadcast"; Settings = @{ port = $port } }
-    "7" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "status report" } }
+    "7" = @{ UUID = "com.xurudragon.xuruvoip.action.capture-screenshot"; Settings = @{ port = $port } }
     # Dials:
     "8" = @{ UUID = "com.xurudragon.xuruvoip.action.cycle-radio-dial"; Settings = @{ port = $port } }
     "9" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-changer-dial"; Settings = @{ port = $port } }
@@ -277,9 +280,9 @@ $plusCaptain = @{
     "2" = @{ UUID = "com.xurudragon.xuruvoip.action.pa-broadcast"; Settings = @{ port = $port } }
     "3" = @{ UUID = "com.xurudragon.xuruvoip.action.intercom-status"; Settings = @{ port = $port } }
     "4" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-helmet"; Settings = @{ port = $port } }
-    "5" = @{ UUID = "com.xurudragon.xuruvoip.action.location-telemetry"; Settings = @{ port = $port } }
+    "5" = @{ UUID = "com.xurudragon.xuruvoip.action.capture-screenshot"; Settings = @{ port = $port } }
     "6" = @{ UUID = "com.xurudragon.xuruvoip.action.audio-proximity-mute"; Settings = @{ port = $port } }
-    "7" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-translation"; Settings = @{ port = $port } }
+    "7" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-whisper"; Settings = @{ port = $port } }
     # Dials:
     "8" = @{ UUID = "com.xurudragon.xuruvoip.action.cycle-radio-dial"; Settings = @{ port = $port } }
     "9" = @{ UUID = "com.xurudragon.xuruvoip.action.adjust-exertion"; Settings = @{ port = $port } }

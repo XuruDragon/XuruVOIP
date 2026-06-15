@@ -1,102 +1,102 @@
 {
-  "Name": "XuruVOIP Pilot - Classic",
-  "DeviceModel": "XuruVOIP_classic",
-  "Version": "1.0.0",
   "Rooms": {
     "0": {
       "Keys": {
-        "3,0": {
+        "2,1": {
+          "Action": "com.xurudragon.xuruvoip.action.intercom-status",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.cycle-radio"
-        },
-        "1,0": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.radio-mute"
-        },
-        "0,0": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.proximity-mute"
+          }
         },
         "4,2": {
+          "Action": "com.xurudragon.xuruvoip.action.hail-decline",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.hail-decline"
+          }
         },
-        "1,2": {
+        "3,0": {
+          "Action": "com.xurudragon.xuruvoip.action.cycle-radio",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.audio-proximity-mute"
-        },
-        "4,1": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.hail-accept"
-        },
-        "3,1": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.hail-initiate"
-        },
-        "1,1": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.toggle-translation"
-        },
-        "0,1": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.pa-broadcast"
-        },
-        "2,2": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.audio-radio-mute"
-        },
-        "0,2": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.location-telemetry"
-        },
-        "2,1": {
-          "Settings": {
-            "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.intercom-status"
+          }
         },
         "3,2": {
+          "Action": "com.xurudragon.xuruvoip.action.audio-profile-mute",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.audio-profile-mute"
+          }
         },
-        "2,0": {
+        "0,1": {
+          "Action": "com.xurudragon.xuruvoip.action.pa-broadcast",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.profile-mute"
+          }
         },
         "4,0": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-helmet",
           "Settings": {
             "port": 8891
-          },
-          "Action": "com.xurudragon.xuruvoip.action.toggle-helmet"
+          }
+        },
+        "1,0": {
+          "Action": "com.xurudragon.xuruvoip.action.radio-mute",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "2,0": {
+          "Action": "com.xurudragon.xuruvoip.action.profile-mute",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "0,2": {
+          "Action": "com.xurudragon.xuruvoip.action.capture-screenshot",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "2,2": {
+          "Action": "com.xurudragon.xuruvoip.action.audio-radio-mute",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "1,1": {
+          "Action": "com.xurudragon.xuruvoip.action.toggle-whisper",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "3,1": {
+          "Action": "com.xurudragon.xuruvoip.action.hail-initiate",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "4,1": {
+          "Action": "com.xurudragon.xuruvoip.action.hail-accept",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "1,2": {
+          "Action": "com.xurudragon.xuruvoip.action.audio-proximity-mute",
+          "Settings": {
+            "port": 8891
+          }
+        },
+        "0,0": {
+          "Action": "com.xurudragon.xuruvoip.action.proximity-mute",
+          "Settings": {
+            "port": 8891
+          }
         }
       }
     }
   },
-  "DeviceType": 0
+  "DeviceType": 0,
+  "Name": "XuruVOIP Pilot - Classic",
+  "DeviceModel": "XuruVOIP_classic",
+  "Version": "1.0.0"
 }
