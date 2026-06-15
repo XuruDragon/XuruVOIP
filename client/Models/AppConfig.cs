@@ -44,6 +44,8 @@ public class AppConfig
     public string AcceptHailKey { get; set; } = "None";
     public string DeclineHailKey { get; set; } = "None";
     public int VadSensitivity { get; set; } = 2; // 0=Very Low, 1=Low, 2=Medium, 3=High
+    public bool WhisperModeActive { get; set; } = false;
+    public string WhisperModeHotkey { get; set; } = "Alt + W";
 
     // --- Audio Devices & Gain ---
     public int InputDeviceIndex { get; set; } = 0;
@@ -64,6 +66,10 @@ public class AppConfig
     public bool EnablePttChimes { get; set; } = true;
     public string PttChimeType { get; set; } = "Military";
     public bool EnableCustomChimes { get; set; } = false;
+    public int ChimeFrequency { get; set; } = 900;
+    public int ChimeDuration { get; set; } = 50;
+    public int SquelchDuration { get; set; } = 180;
+    public bool EnableMicLoopback { get; set; } = false;
     public bool EnableEnvironmentalAcoustics { get; set; } = true;
     public bool EnableHelmetModulator { get; set; } = true;
     public bool EnableVoiceChanger { get; set; } = false;

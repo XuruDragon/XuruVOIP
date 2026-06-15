@@ -549,6 +549,46 @@
                                       IsChecked="{Binding Config.EnableCustomChimes, UpdateSourceTrigger=PropertyChanged}"
                                       Foreground="{StaticResource TextPrimary}"
                                       VerticalContentAlignment="Center" FontSize="12" Margin="0,4,0,8"/>
+
+                            <!-- PTT Chime Profile ComboBox -->
+                            <StackPanel x:Name="PttChimeTypePanel" Margin="16,0,0,8">
+                                <TextBlock Text="{DynamicResource LblPttChimeType}" Style="{StaticResource LabelStyle}" Margin="0,0,0,2"/>
+                                <ComboBox x:Name="CbPttChimeType" Style="{StaticResource ComboStyle}" Margin="0,0,0,8"
+                                          SelectionChanged="CbPttChimeType_SelectionChanged"/>
+                            </StackPanel>
+
+                            <!-- Chime Frequency Slider -->
+                            <StackPanel Margin="16,0,0,8">
+                                <TextBlock Style="{StaticResource LabelStyle}">
+                                    <Run Text="{DynamicResource LblChimeFrequency}"/>
+                                    <Run x:Name="ChimeFrequencyLabel" Text="900 Hz"/>
+                                </TextBlock>
+                                <Slider x:Name="SlChimeFrequency" Minimum="300" Maximum="2000"
+                                        Foreground="{DynamicResource Accent}"
+                                        ValueChanged="SlChimeFrequency_Changed" Margin="0,0,0,8"/>
+                            </StackPanel>
+
+                            <!-- Chime Duration Slider -->
+                            <StackPanel Margin="16,0,0,8">
+                                <TextBlock Style="{StaticResource LabelStyle}">
+                                    <Run Text="{DynamicResource LblChimeDuration}"/>
+                                    <Run x:Name="ChimeDurationLabel" Text="50 ms"/>
+                                </TextBlock>
+                                <Slider x:Name="SlChimeDuration" Minimum="10" Maximum="500"
+                                        Foreground="{DynamicResource Accent}"
+                                        ValueChanged="SlChimeDuration_Changed" Margin="0,0,0,8"/>
+                            </StackPanel>
+
+                            <!-- Squelch Duration Slider -->
+                            <StackPanel Margin="16,0,0,8">
+                                <TextBlock Style="{StaticResource LabelStyle}">
+                                    <Run Text="{DynamicResource LblSquelchDuration}"/>
+                                    <Run x:Name="SquelchDurationLabel" Text="180 ms"/>
+                                </TextBlock>
+                                <Slider x:Name="SlSquelchDuration" Minimum="50" Maximum="1000"
+                                        Foreground="{DynamicResource Accent}"
+                                        ValueChanged="SlSquelchDuration_Changed" Margin="0,0,0,8"/>
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
@@ -557,6 +597,29 @@
                 <TabItem Header="{DynamicResource TabModulation}">
                     <ScrollViewer Style="{StaticResource SettingsScrollViewerStyle}" Width="523">
                         <StackPanel Margin="0,4,0,0">
+                            <!-- Whisper Mode checkbox -->
+                            <CheckBox x:Name="CbWhisperModeActive"
+                                      Content="{DynamicResource LblWhisperMode}"
+                                      IsChecked="{Binding Config.WhisperModeActive, UpdateSourceTrigger=PropertyChanged}"
+                                      Foreground="{StaticResource TextPrimary}"
+                                      VerticalContentAlignment="Center" FontSize="12" Margin="0,4,0,4"/>
+
+                            <!-- Whisper Mode Hotkey -->
+                            <StackPanel Margin="16,0,0,12">
+                                <TextBlock Text="{DynamicResource LblWhisperModeHotkey}" Style="{StaticResource LabelStyle}" Margin="0,0,0,2"/>
+                                <TextBox x:Name="TxWhisperModeHotkey"
+                                         Text="{Binding Config.WhisperModeHotkey, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource InputStyle}"
+                                         KeyDown="Hotkey_KeyDown" Margin="0,0,0,4"/>
+                            </StackPanel>
+
+                            <!-- Mic Loopback checkbox -->
+                            <CheckBox x:Name="CbEnableMicLoopback"
+                                      Content="{DynamicResource LblEnableMicLoopback}"
+                                      IsChecked="{Binding Config.EnableMicLoopback, UpdateSourceTrigger=PropertyChanged}"
+                                      Foreground="{StaticResource TextPrimary}"
+                                      VerticalContentAlignment="Center" FontSize="12" Margin="0,4,0,12"/>
+
                             <!-- Helmet/Suit modulator toggle -->
                             <CheckBox x:Name="CbEnableHelmetModulator"
                                       Content="Enable Helmet/Suit Comms Modulator"

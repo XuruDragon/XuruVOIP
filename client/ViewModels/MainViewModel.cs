@@ -212,6 +212,29 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private bool _posConnected;
     public bool PosConnected { get => _posConnected; set => Set(ref _posConnected, value); }
 
+    private bool _whisperModeActive;
+    public bool WhisperModeActive
+    {
+        get => _whisperModeActive;
+        set
+        {
+            if (Set(ref _whisperModeActive, value))
+            {
+                Config.Config.WhisperModeActive = value;
+                SaveConfig();
+                _ = _posWs.SendProxShortAsync(value);
+                
+                string msgKey = value ? "MsgWhisperModeActivated" : "MsgWhisperModeDeactivated";
+                StatusMessage = Application.Current?.TryFindResource(msgKey) as string 
+                    ?? $"Whisper Mode: {(value ? "ENABLED" : "DISABLED")}";
+            }
+        }
+    }
+
+    public bool IsMicClipping => _capture.IsClipping;
+
+    public event Action? ScreenshotCaptured;
+
     private bool _isUpdateAvailable;
     public bool IsUpdateAvailable { get => _isUpdateAvailable; set => Set(ref _isUpdateAvailable, value); }
 
@@ -526,6 +549,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public MainViewModel()
     {
         Config.Load();
+        _whisperModeActive = Config.Config.WhisperModeActive;
         InitializeServicesAsync();
 
         // Localize initial values if Application is running
@@ -614,6 +638,10 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 else if (IsHotkeyTriggered(cfg.RadioCycleKey, key))
                 {
                     CycleRadioChannel();
+                }
+                else if (IsHotkeyTriggered(cfg.WhisperModeHotkey, key))
+                {
+                    WhisperModeActive = !WhisperModeActive;
                 }
                 else if (IsHotkeyTriggered(cfg.MuteProximityKey, key))
                 {
@@ -765,6 +793,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             // Ensure server is synchronized with local Helmet Mode (OFF on start)
             await _posWs.SetHelmetAsync(IsHelmetOn);
             await _posWs.SendToggleRepeaterAsync(Config.Config.IsRadioRepeater);
+            await _posWs.SendProxShortAsync(Config.Config.WhisperModeActive);
         });
         _posWs.Disconnected += msg => Application.Current.Dispatcher.Invoke(() =>
         {
@@ -1133,11 +1162,16 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
         _capture.EncodedFrameReady += async (frame, txType) =>
         {
+            if (Config.Config.EnableMicLoopback && frame.Length > 0)
+            {
+                _playback.SubmitLoopbackFrame(frame);
+            }
             await _audioWs.SendAudioFrameAsync(txType, frame);
         };
 
         // Voice Command Service wiring
         _voiceCommand.VisorToggleRequested += () => { if (!IsCalibrationActive) ToggleHelmet(); };
+        _voiceCommand.ShipScreenshotRequested += () => { if (!IsCalibrationActive) CaptureGameScreenshot(); };
         _voiceCommand.ChannelChangeRequested += chan => { if (!IsCalibrationActive) _ = ChangeRadioChannelAsync(chan); };
         _voiceCommand.ShipPowerToggleRequested += () => 
             InputSimulator.SimulateHotkey(Config.Config.VoiceCommandPowerKey);
@@ -1294,6 +1328,54 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
         }
         NotifyMicStatusChanged();
+    }
+
+    public void CaptureGameScreenshot()
+    {
+        var rect = _gameDetector.GetGameClientRectInScreenCoords();
+        if (rect == null)
+        {
+            AddEventLog("SCREENSHOT", "Failed: Star Citizen window not found.");
+            return;
+        }
+
+        int x = rect.Value.Left;
+        int y = rect.Value.Top;
+        int width = rect.Value.Right - rect.Value.Left;
+        int height = rect.Value.Bottom - rect.Value.Top;
+
+        if (width <= 0 || height <= 0)
+        {
+            AddEventLog("SCREENSHOT", "Failed: Invalid window dimensions.");
+            return;
+        }
+
+        try
+        {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string screenshotsDir = System.IO.Path.Combine(baseDir, "Screenshots");
+            System.IO.Directory.CreateDirectory(screenshotsDir);
+
+            string fileName = $"sc_screenshot_{DateTime.Now:yyyyMMdd_HHmmss}.png";
+            string filePath = System.IO.Path.Combine(screenshotsDir, fileName);
+
+            using (var bitmap = new System.Drawing.Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+            {
+                using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+                {
+                    graphics.CopyFromScreen(x, y, 0, 0, new System.Drawing.Size(width, height), System.Drawing.CopyPixelOperation.SourceCopy);
+                }
+                bitmap.Save(filePath, System.Drawing.Imaging.ImageFormat.Png);
+            }
+
+            AddEventLog("SCREENSHOT", $"Saved: {fileName}");
+            ScreenshotCaptured?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            LogService.Error("Failed to capture screenshot", ex);
+            AddEventLog("SCREENSHOT", $"Failed: {ex.Message}");
+        }
     }
 
     public async void ToggleHelmet()
@@ -1755,6 +1837,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _playback.IntercomCriticalPowerEnabled = Config.Config.IntercomCriticalPowerEnabled;
         _playback.IntercomQuantumTravelEnabled = Config.Config.IntercomQuantumTravelEnabled;
         _discordRpc.Enabled = Config.Config.EnableDiscordRpc;
+        WhisperModeActive = Config.Config.WhisperModeActive;
 
         // Sync position tracking source
         ApplyTrackingSource();
@@ -1822,6 +1905,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             _playback.Stop();
             StartAudio();
         }
+        _playback.RegeneratePttChimes();
         NotifyMicStatusChanged();
     }
 

@@ -281,6 +281,35 @@ public partial class SettingsWindow : Window
             TranslationWarningPanel.Visibility = (Cfg.EnableTranslationSubtitles && _vm?.Stt != null && !_vm.Stt.IsModelReady) ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // New Chimes settings loading
+        if (CbPttChimeType != null)
+        {
+            CbPttChimeType.Items.Clear();
+            CbPttChimeType.Items.Add(new { Code = "Military", Name = "Military" });
+            CbPttChimeType.Items.Add(new { Code = "Vintage", Name = "Vintage" });
+            CbPttChimeType.Items.Add(new { Code = "Industrial", Name = "Industrial" });
+            CbPttChimeType.Items.Add(new { Code = "Alien", Name = "Alien" });
+            CbPttChimeType.DisplayMemberPath = "Name";
+            CbPttChimeType.SelectedValuePath = "Code";
+            CbPttChimeType.SelectedValue = Cfg.PttChimeType ?? "Military";
+        }
+
+        if (SlChimeFrequency != null)
+        {
+            SlChimeFrequency.Value = Cfg.ChimeFrequency;
+            ChimeFrequencyLabel.Text = $"{Cfg.ChimeFrequency:F0} Hz";
+        }
+        if (SlChimeDuration != null)
+        {
+            SlChimeDuration.Value = Cfg.ChimeDuration;
+            ChimeDurationLabel.Text = $"{Cfg.ChimeDuration:F0} ms";
+        }
+        if (SlSquelchDuration != null)
+        {
+            SlSquelchDuration.Value = Cfg.SquelchDuration;
+            SquelchDurationLabel.Text = $"{Cfg.SquelchDuration:F0} ms";
+        }
+
         // OCR region display
         UpdateRegionDisplay();
     }
@@ -367,6 +396,30 @@ public partial class SettingsWindow : Window
 
     private void CbOutput_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         => Cfg.OutputDeviceIndex = CbOutput.SelectedIndex;
+
+    private void CbPttChimeType_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (Cfg == null || CbPttChimeType.SelectedValue == null) return;
+        Cfg.PttChimeType = (string)CbPttChimeType.SelectedValue;
+    }
+
+    private void SlChimeFrequency_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (ChimeFrequencyLabel != null) ChimeFrequencyLabel.Text = $"{e.NewValue:F0} Hz";
+        if (Cfg != null) Cfg.ChimeFrequency = (int)e.NewValue;
+    }
+
+    private void SlChimeDuration_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (ChimeDurationLabel != null) ChimeDurationLabel.Text = $"{e.NewValue:F0} ms";
+        if (Cfg != null) Cfg.ChimeDuration = (int)e.NewValue;
+    }
+
+    private void SlSquelchDuration_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (SquelchDurationLabel != null) SquelchDurationLabel.Text = $"{e.NewValue:F0} ms";
+        if (Cfg != null) Cfg.SquelchDuration = (int)e.NewValue;
+    }
 
     private void SlInputGain_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
