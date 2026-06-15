@@ -204,15 +204,47 @@ XuruVOIP includes special features that make voice communication match your game
 ### 🎙️ 19. Whisper Voice Command Calibration Wizard
 * **What it does:** Provides a dedicated testing panel to speak commands and preview transcription matching, confidence scores, and actions in real-time. Crucially, when calibration is active, all simulated game keystrokes are suppressed so you do not trigger ship controls during testing.
 * **How to configure it:**
-  1. Go to **Settings** -> **Voice Commands** tab.
-  2. Find the **Voice Command Calibration Wizard** panel.
-  3. Click **Start Calibration** (the button turns red and reads **Stop Calibration**).
-  4. Speak a command (e.g. *"computer, toggle visor"* or *"open doors"*).
-  5. The panel displays:
+  * Go to **Settings** -> **Voice Commands** tab.
+  * Find the **Voice Command Calibration Wizard** panel.
+  * Click **Start Calibration** (the button turns red and reads **Stop Calibration**).
+  * Speak a command (e.g. *"computer, toggle visor"* or *"open doors"*).
+  * The panel displays:
      * **Detected Text:** The transcribed output from the Whisper model.
      * **Confidence:** The similarity confidence score.
      * **Matched Action:** The resolved control binding that would ordinarily be triggered in-game.
-  6. Click **Stop Calibration** when done.
+  * Click **Stop Calibration** when done.
+
+### 🤫 20. Whisper Mode (Stealth Comms)
+* **What it does:** Restricts your proximity voice range dynamically to a tight **10-meter** radius (both client and server) and applies audio filtering to optimize quiet whispering in combat zones.
+* **How to configure it:**
+  * Toggle Whisper Mode in real-time using the **Alt + W** hotkey (default, customizable in the Hotkeys tab).
+  * The state can also be toggled in the settings window under the **Acoustics** tab.
+  * When active, a `(Whisper)` notice displays on your visor HUD overlay next to the microphone icon.
+
+### 📸 21. Voice-Triggered In-Game Screenshot Capturer
+* **What it does:** Takes a screenshot of your active Star Citizen window client boundary when you speak a localized command (e.g. `"take screenshot"`, `"capturer ecran"`), saving it locally and flashing a green visor overlay confirmation.
+* **How to configure it:**
+  * Turn on **Enable Voice Commands** under the General settings tab.
+  * Hold your **Voice Command Key (PTT)** (default `V`), speak the command, and release it.
+  * Captures are stored as PNG files inside the `/Screenshots` directory in the client installation folder.
+
+### 🎙️ 22. Visor HUD Microphone Clipping Indicator
+* **What it does:** Monitors your microphone level and flashes a red warning border showing `🎙️ OVERGAIN / CLIPPING` on your visor overlay at 2Hz for 800ms when your capture audio clips.
+* **How to configure it:**
+  * This is fully automated. If your mic is clipping, the warning displays on the HUD overlay. You can adjust your **Microphone Gain (dB)** slider in the Audio settings tab to prevent clipping.
+
+### 📻 23. Custom Radio Squelch & Tone Generator
+* **What it does:** Restores the radio chime profile selection (Military, Industrial, Alien, Vintage) and adds manual frequency/duration sliders for the mechanical radio sounds.
+* **How to configure it:**
+  * Go to Settings -> **Acoustics** tab.
+  * Select your radio chirp preset in the **Radio Chime** dropdown.
+  * Tweak **Tone Frequency (Hz)**, **Tone Duration (ms)**, and **Squelch Duration (ms)** sliders to design your custom chimes.
+
+### 🎙️ 24. Local Voice Loopback Diagnostic Mode
+* **What it does:** Relays your own captured mic voice back through your headphones with a **200ms delay** to let you test and diagnose voice changers and sound levels.
+* **How to configure it:**
+  * Go to Settings -> **Acoustics** tab.
+  * Check **Local Mic Loopback Diagnostic** to turn on delayed side-tone playback.
 
 ---
 
@@ -231,6 +263,7 @@ The Companion App allows you to control XuruVOIP from your smartphone, tablet, o
      * Displays real-time speaking status (pulsating green rings around active speakers).
      * Includes **Heading-Up** (map rotates with your movement direction) and **North-Up** orientation modes.
      * Range slider to adjust radar zoom levels from 10 meters up to 1000 meters.
+   * **📱 OLED High-Contrast Theme:** Toggle the OLED button in the app header to switch the interface to a pitch-black (#000000) flat theme. This theme choice is persisted across refreshes using browser localStorage.
 
 ---
 

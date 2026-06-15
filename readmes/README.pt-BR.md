@@ -376,9 +376,35 @@ graph TB
 * **Histórico de legendas:** Exibe uma lista cronológica das últimas 30 legendas de transcrição de voz e comandos de voz offline com carimbos de data/hora e metadados do remetente.
 
 ### 25. 🎙️ Assistente de Calibração de Comando de Voz do Whisper
-* **Simulação Suprimida:** Ativar o modo de calibração bloqueia teclas simuladas e ações do ViewModel C#, permitindo que você teste comandos de voz com segurança.
-* **Correspondências em Tempo Real:** Exibe o texto transcrito, o percentual de confiança e a ação correspondente diretamente na guia de configurações conforme você fala.
+* **Simulação Supressa:** A ativação do modo de calibração bloqueia pressionamentos de teclas simulados de baixo nível e ações do ViewModel C#, garantindo que você possa testar comandos de voz com segurança.
+* **Correspondências em Tempo Real:** Exibe o texto transcrito, a porcentagem de confiança de similaridade e a ação do jogo correspondente diretamente na guia de configurações enquanto você fala.
 
+### 26. 🤫 Modo sussurro (Stealth Comms) com limite de proximidade de 10m
+* **Alcance de 10m:** Limita a proximidade dinamicamente no cliente e servidor para **10,0m** para sussurrar.
+* **DSP de sussurro otimizado:** Força o VAD no modo `HighQuality`, amplifica o ganho em **+6dB (2,0x)** e aplica um **filtro passa-alta de 400Hz** para remover ruídos.
+* **Alerta de HUD:** Mostra `(Sussurrar)` ao lado do microfone no HUD. Ativado pelo atalho **Alt + W**.
+
+### 27. 📸 Capturador de tela por comando de voz em jogo
+* **Comando mãos livres:** Reconhece comandos de voz localizados (ex: `"capturar tela"`, `"tirar print"`) usando o Whisper offline.
+* **Captura de janela ativa:** Captura a janela ativa do Star Citizen via GDI+ `CopyFromScreen`.
+* **Salvamento e flash HUD:** Salva como PNG na pasta `/Screenshots` e pisca uma borda verde a 2Hz por 3 segundos no HUD.
+
+### 28. 🎙️ Indicador de saturação do microfone no HUD
+* **Verificação em tempo real:** Monitora amostras de áudio antes do corte de ganho na thread de captura.
+* **Retenção de pico de 800ms:** Mantém o alerta ativo por 800ms após detectar amostra estourando os limites de 16 bits (>32767 ou <-32768).
+* **Alerta no HUD:** Pisca uma borda vermelha com `🎙️ OVERGAIN / CLIPPING` a 2Hz no HUD.
+
+### 29. 📻 Silenciador de rádio (Squelch) e gerador de tons personalizado
+* **Menu suspenso restaurado:** Restaura a escolha dos perfis de bips PTT (Military, Industrial, Alien, Vintage).
+* **Parâmetros personalizáveis:** Adiciona controles para frequência do tom (Hz), duração do tom (ms) e duração do squelch (ms).
+
+### 30. 🎙️ Modo de diagnóstico de loopback de voz local
+* **Teste de latência:** Redireciona os pacotes capturados do microfone de volta para o buffer de produção.
+* **Atraso de 200ms:** Aplica um atraso de 200ms para simular a latence de rede e evitar eco imediato.
+
+### 31. 📱 Tema OLED de alto contraste para o aplicativo companheiro
+* **Preto absoluto:** Adiciona opção de tema preto puro (#000000) plano no cabeçalho do app companheiro.
+* **Persistência de tema:** Salva a escolha do usuário no `localStorage` do navegador.
 
 ---
 

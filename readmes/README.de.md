@@ -381,6 +381,33 @@ graph TB
 * **Unterdrückte Simulation:** Die Aktivierung des Kalibrierungsmodus blockiert simulierte Tastenanschläge und C#-ViewModel-Aktionen, sodass Sie Sprachbefehle sicher testen können.
 * **Echtzeit-Treffer:** Zeigt den transkribierten Text, den Konfidenz-Prozentsatz und die übereinstimmende Aktion direkt auf der Einstellungsseite an, während Sie sprechen.
 
+### 26. 🤫 Flüstermodus (Stealth Comms) mit 10m Proximity-Limit
+* **10m Proximity-Bereich:** Begrenzt die Reichweite dynamisch auf Client und Server auf **10,0m** für heimliches Flüstern.
+* **Optimiertes Flüster-DSP:** Erzwingt VAD-Modus `HighQuality`, verstärkt das Eingangssignal um **+6dB (2,0x)** und wendet einen **400Hz Hochpassfilter** an, um tiefe Hintergrundgeräusche zu eliminieren.
+* **HUD-Anzeige:** Mikrofonstatus zeigt `(Flüstern)` neben dem Mikrofonsymbol auf dem HUD-Overlay an. Aktiviert über den globalen Hotkey **Alt + W**.
+
+### 27. 📸 Sprachgesteuerter In-Game-Screenshot-Maker
+* **Freihändiger Screenshot-Befehl:** Erkennt lokalisierte Screenshot-Trigger (z. B. `"screenshot machen"`), um einen Screenshot über das Offline-Whisper-Modell aufzunehmen.
+* **Fensteraufnahme:** Erkennt die aktiven Star Citizen-Fensterkoordinaten und nimmt das Bild mit GDI+ `CopyFromScreen` auf.
+* **Speichern und HUD-Effekt:** Speichert PNG-Dateien im Ordner `/Screenshots` und lässt eine grüne HUD-Bordüre 3 Sekunden lang bei 2Hz blinken.
+
+### 28. 🎙️ Mikrofon-Übersteuerungsanzeige auf dem HUD (Clipping)
+* **Echtzeit-Clipping-Prüfung:** Erkennt Clipping (>32767 oder <-32768) im Audioaufnahme-Thread vor dem Limitieren.
+* **800ms Peak-Hold-Alarm:** Hält den Alarm für 800ms nach dem Erkennen eines übersteuerten Werts.
+* **HUD-Bordüre:** Lässt eine rote HUD-Bordüre mit `🎙️ OVERGAIN / CLIPPING` bei 2Hz auf dem Overlay blinken.
+
+### 29. 📻 Einstellbarer Funk-Squelch und Ton-Generator
+* **Dropdown-Menü wiederhergestellt:** Stellt die Auswahl der Radio-Chime-Profile (Military, Industrial, Alien, Vintage) wieder her.
+* **Tongeber-Parameter:** Bietet Schieberegler für Tonfrequenz (Hz), Tondauer (ms) und Squelch-Rauschen-Dauer (ms) zur Generierung benutzerdefinierter Funksounds.
+
+### 30. 🎙️ Lokaler Mikrofon-Rückhör-Diagnosemodus (Loopback)
+* **Latenz-Testmodus:** Diagnoseeinstellung, die das aufgenommene Mikrofonaudio zurück in den Wiedergabepuffer leitet.
+* **200ms Verzögerung:** Verzögert die Audiowiedergabe um genau 200ms, um Netzwerklatenz zu simulieren und Rückkopplungsschleifen zu verhindern.
+
+### 31. 📱 OLED-High-Contrast-Design für die Companion App
+* **Tiefschwarzes Thema:** Bietet ein komplett flaches, tiefschwarzes Thema (`#000000`) im App-Header, um Akku auf OLED-Displays zu sparen.
+* **Speicherzustand:** Speichert das gewählte Thema im `localStorage` des Webbrowsers.
+
 ---
 
 ## 🎮 Aufschlüsselung der Registerkarte „XuruVoip-Client-Einstellungen“.

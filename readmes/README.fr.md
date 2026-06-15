@@ -381,6 +381,33 @@ graph TB
 * **Simulation supprimée :** L'activation du mode de calibration bloque les simulations de touches et les actions du ViewModel C#, vous permettant de tester les commandes vocales en toute sécurité.
 * **Correspondances en temps réel :** Affiche le texte transcrit, le pourcentage de confiance et l'action correspondante directement dans l'onglet des paramètres à mesure que vous parlez.
 
+### 26. 🤫 Mode Chuchotement (Whisper Mode) avec limite de proximité de 10m
+* **Portée de proximité de 10m :** Limite dynamiquement la portée à 10,0m sur le client et le serveur pour chuchoter discrètement.
+* **DSP de chuchotement optimisé :** Force le VAD en mode de haute qualité (HighQuality), amplifie le gain de capture de +6dB (2,0x) et applique un filtre passe-haut de 400Hz pour éliminer les bruits de fond.
+* **Alerte HUD de visière :** Le statut affiche « (Chuchoter) » à côté de l'icône du micro sur l'overlay HUD lorsque le mode est actif. Activé via le raccourci Alt + W.
+
+### 27. 📸 Capture d'écran en jeu déclenchée par la voix
+* **Commande de capture mains libres :** Reconnaît les phrases clés localisées (ex: « capturer ecran ») pour déclencher la capture via le modèle Whisper hors ligne.
+* **Capture du client actif :** Détecte la fenêtre active de Star Citizen et effectue une capture à l'aide de GDI+ CopyFromScreen.
+* **Enregistrement et flash HUD :** Enregistre au format PNG dans le dossier local /Screenshots et fait clignoter une bordure verte à 2Hz pendant 3 secondes sur le HUD.
+
+### 28. 🎙️ Indicateur de saturation du microphone sur le HUD
+* **Contrôle de sur-gain en temps réel :** Surveille les échantillons du microphone avant tout traitement dans le thread audio.
+* **Alerte de maintien de crête de 800ms :** Reste actif pendant 800ms après la détection d'un échantillon atteignant les limites 16 bits (>32767 ou <-32768).
+* **Bannière d'alerte HUD :** Fait clignoter une bordure rouge avec le message « 🎙️ SATURATION / CLIPPING » à 2Hz sur le HUD de la visière.
+
+### 29. 📻 Silencieux radio (Squelch) et générateur de tonalité personnalisés
+* **Menu déroulant restauré :** Restaure le choix des profils de carillon PTT (Militaire, Industriel, Extraterrestre, Vintage) dans les paramètres.
+* **Paramètres de synthèse :** Ajoute des curseurs pour régler la fréquence du carillon (Hz), la durée du carillon (ms) et la durée du bruit de squelch (ms).
+
+### 30. 🎙️ Mode de diagnostic par retour vocal local (Loopback)
+* **Test de latence :** Option permettant de renvoyer l'audio capturé du microphone vers le tampon de lecture.
+* **Délai d'insertion de 200ms :** Tamponne l'audio et applique un délai de 200ms pour simuler la latence réseau et éviter les retours Larsen.
+
+### 31. 📱 Thème OLED haute visibilité pour l'application compagnon
+* **Mode noir absolu :** Propose un thème noir pur (#000000) dans l'application compagnon pour économiser de la batterie et améliorer la lisibilité.
+* **Persistance du thème :** Enregistre la préférence dans le stockage local du navigateur (localStorage).
+
 ---
 
 ## 🎮 Répartition de l'onglet Paramètres du client XuruVoip

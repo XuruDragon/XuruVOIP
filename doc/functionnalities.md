@@ -38,6 +38,12 @@ Use the summary table below to navigate between the various features implemented
 | **24** | [🛰️ Server-Side AAR 3D Playback](#24-server-side-aar-3d-playback) | Synchronized path replay Canvas | *Web Portal* |
 | **25** | [💬 In-App Speech Caption Logs Viewer](#25-in-app-speech-caption-logs-viewer) | History of speech captions & commands | General |
 | **26** | [🎙️ Voice Command Calibration Wizard](#26-whisper-voice-command-calibration-wizard) | Real-time speech command testing | Hotkeys / Settings |
+| **27** | [🤫 Whisper Mode (Stealth Comms)](#27-whisper-mode-stealth-comms-with-10m-proximity-limit) | 10m short-range proximity whispering | Hotkeys / Acoustics |
+| **28** | [📸 Voice-Triggered Screenshot Capturer](#28-voice-triggered-in-game-screenshot-capturer) | Captures game screen via speech command | Hotkeys / Settings |
+| **29** | [🎙️ Visor HUD Microphone Clipping Indicator](#29-visor-hud-microphone-clipping-indicator) | HUD flash for microphone clipping/overgain | Overlay |
+| **30** | [📻 Custom Radio Squelch & Tone Generator](#30-custom-radio-squelch--tone-generator) | Custom chime frequency, chime/squelch duration | Acoustics |
+| **31** | [🎙️ Local Voice Loopback Diagnostic Mode](#31-local-voice-loopback-diagnostic-mode) | Playback local microphone with 200ms delay | Acoustics |
+| **32** | [📱 Companion App OLED High-Contrast Theme](#32-companion-app-oled-high-contrast-theme) | Absolute flat black interface theme | Companion App |
 
 ---
 
@@ -557,6 +563,105 @@ Provides a safe, dedicated testing panel in the client configuration window to s
 4. Speak a command (e.g., *"computer, toggle visor"*, French *"ouvrir les portes"*).
 5. Review the **Detected Text**, **Confidence**, and **Matched Action** fields. No key actions will be simulated.
 6. Click **Stop Calibration** to return the client to normal operation.
+
+---
+
+## 🤫 27. Whisper Mode (Stealth Comms) with 10m Proximity Limit
+
+### Description
+Allows players to engage in tactical stealth communication (whispering) that restricts voice transmission to a short **10-meter** radius and optimizes mic captures for quiet spoken voices.
+
+### How It Works
+* **10m Proximity Limit:** When Whisper Mode is active, the client reports a `prox_short` position status to the server. The Go server's position and audio processing loops dynamically constrain audio packet distribution to other players within a tight **10.0-meter** radius (instead of the standard 50.0m proximity distance).
+* **Stealth DSP Boost:** Upon activation, the client automatically forces the local `WebRtcVad` engine to operate in `OperatingMode.HighQuality` (which is more sensitive to low-amplitude speech). Outgoing microphone samples undergo a **+6dB (2.0x)** pre-VAD amplification gain boost, and pass through a **400Hz High-Pass (HP) filter** to eliminate low-frequency room rumbles or keyboard taps.
+* **HUD Overlay Integration:** The main window HUD and spatial overlay render a `(Whisper)` status indicator next to the microphone icon to confirm stealth mode is active.
+
+### How to Use
+1. Toggled using the default global hotkey **Alt + W** (configurable in Hotkeys settings).
+2. The Whisper Mode state checkbox can be manually toggled in Settings under the **Acoustics** tab.
+
+---
+
+## 📸 28. Voice-Triggered In-Game Screenshot Capturer
+
+### Description
+Allows players to take local screenshots of their active Star Citizen game window hands-free using an offline voice command.
+
+### How It Works
+* **Localized Trigger Recognition:** The local Whisper model matches voice commands against localized screenshot phrase dictionaries (e.g. English `"take screenshot"`, `"capture screenshot"`, `"screenshot"`; French `"capturer ecran"`, `"capture d'ecran"`; German `"screenshot machen"`; Spanish `"capturar pantalla"`; Portuguese `"capturar tela"`, `"tirar print"`; Japanese `"スクリーンショット"`; Chinese `"截屏"`, `"截图"`).
+* **Active Window Capture:** When triggered, the client fetches the coordinates of the active Star Citizen window client boundary from the OS. It uses GDI+ `CopyFromScreen` to capture the frame.
+* **Screenshots Directory:** Saves the captured frame as a PNG inside a local `/Screenshots` folder, formatted as `Screenshot_yyyyMMdd_HHmmss.png`.
+* **Green HUD Overlay Flash:** Displays a flashing translucent green banner reading `📸 SCREENSHOT CAPTURED: [filename]` at 2Hz for 3 seconds on the visor HUD overlay.
+
+### How to Use
+1. Ensure **Enable Voice Commands (Hands-Free PTT)** is active in Settings -> General tab.
+2. Hold your **Voice Command Key (PTT)** (default `V`), speak the command (e.g. `"computer, take screenshot"`), and release the key.
+
+---
+
+## 🎙️ 29. Visor HUD Microphone Clipping Indicator
+
+### Description
+Monitors microphone capture amplitude in real-time to alert the player via a flashing HUD overlay if their voice is clipping or too loud.
+
+### How It Works
+* **Pre-Clamp Clipping Check:** Inside the high-priority capture thread, the client examines microphone samples before applying any output clamping or clipping. If a sample meets or exceeds the 16-bit limits (`>32767` or `<-32768`), a clipping timestamp is recorded.
+* **800ms Peak Hold:** The VM exposes a clipping flag that holds active for 800 milliseconds after a clipping event is detected.
+* **Red HUD Overlay Flash:** If the clipping flag is active, a translucent red HUD border showing `🎙️ OVERGAIN / CLIPPING` flashes at 2Hz on the visor overlay, indicating the user needs to lower their microphone gain or stand further away.
+
+### How to Use
+* Speaks loudly or increase **Microphone Gain (dB)** in settings to verify the red alert flashes. No manual activation is needed as long as the Overlay is enabled.
+
+---
+
+## 📻 30. Custom Radio Squelch & Tone Generator
+
+### Description
+Allows players to customize the tone frequency and duration of PTT chimes and mechanical squelch sounds, restoring individual profile chimes.
+
+### How It Works
+* **Restored Dropdown:** The Settings tab restores the **Radio Chime** profile ComboBox (options: `Military`, `Industrial`, `Alien`, `Vintage`).
+* **Tone Math Generation:** Uses manual configuration parameters for audio synthesis:
+  * **ChimeFrequency:** Tone pitch frequency in Hz (default: 900Hz).
+  * **ChimeDuration:** The key-down chime play duration in milliseconds (default: 50ms).
+  * **SquelchDuration:** The key-up squelch noise duration in milliseconds (default: 180ms).
+* **Generation Engine:** When keys are pressed/released on radio channels, the C# client dynamically computes the mathematical sine waves and squelch white-noise parameters to match these properties in real-time.
+
+### How to Use
+1. Open Settings and select the **Acoustics** sub-tab.
+2. Change the **Radio Chime** dropdown to choose standard profiles.
+3. Slide the **Tone Frequency (Hz)**, **Tone Duration (ms)**, and **Squelch Duration (ms)** sliders to design your custom mechanical sound signature.
+
+---
+
+## 🎙️ 31. Local Voice Loopback Diagnostic Mode
+
+### Description
+Allows players to hear their own modulated microphone voice with a realistic transmission delay for testing and configuration.
+
+### How It Works
+* **Delayed Sidetone Playback:** When loopback is enabled, incoming local captured audio frames are encoded/decoded and queued into the playback buffer.
+* **200ms Delay Buffer:** To simulate natural network latency and prevent acoustic echo loops, packets are buffered and delayed by exactly **200 milliseconds** before being mixed and played back through the local output device.
+
+### How to Use
+1. Open Settings -> **Acoustics** sub-tab.
+2. Check the **Local Mic Loopback Diagnostic** checkbox.
+
+---
+
+## 📱 32. Companion App OLED High-Contrast Theme
+
+### Description
+Provides an absolute flat black theme option in the Companion App to maximize legibility on secondary monitors and reduce battery drain on OLED smartphones.
+
+### How It Works
+* **Absolute Black CSS:** The Web Server app template exposes a theme override toggle. When active, it injects CSS styles replacing default dark gradient backgrounds with flat absolute black `#000000` styling.
+* **Theme State Persistence:** The Companion App header includes a toggle button. The selected theme choice is stored in browser `localStorage` to persist theme preferences across page refreshes.
+
+### How to Use
+1. Open the Companion App in a mobile/tablet browser.
+2. Click the **OLED** button in the top header to toggle between the default Sci-Fi theme and the high-contrast flat black theme.
+
 
 
 

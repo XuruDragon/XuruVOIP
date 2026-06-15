@@ -387,6 +387,33 @@ graph TB
 * **Suppressed Simulation:** Activating calibration mode blocks low-level simulated keystrokes and C# ViewModel actions, ensuring you can test voice commands safely.
 * **Real-Time Matches:** Displays the transcribed text, confidence similarity percentage, and matched game action directly in the settings tab as you speak.
 
+### 26. 🤫 Whisper Mode (Stealth Comms) with 10m Proximity Limit
+* **10m Proximity Range:** Limits range dynamically on both client and server to **10.0m** (short proximity) for stealth whispering.
+* **Optimized Whisper DSP:** Forces VAD to `HighQuality` mode, boosts capture gain by **+6dB (2.0x)**, and applies a **400Hz High-Pass filter** to eliminate low-frequency rumbles.
+* **Visor HUD Alert:** Outgoing microphone status displays `(Whisper)` next to the microphone icon on the HUD overlay when active. Toggled via global hotkey **Alt + W**.
+
+### 27. 📸 Voice-Triggered In-Game Screenshot Capturer
+* **Hands-Free Screenshot Command:** Recognizes localized screenshot triggers (e.g. English `"take screenshot"`, French `"capturer ecran"`) to capture screenshots via the offline Whisper model.
+* **Active Client Capture:** Detects the active Star Citizen window client coords and captures frames using GDI+ `CopyFromScreen`.
+* **Saving & HUD Flash:** Saves PNG files under local `/Screenshots` folder and flashes a green translucent border banner at 2Hz for 3 seconds on the overlay HUD.
+
+### 28. 🎙️ Visor HUD Microphone Clipping Indicator
+* **Real-Time Overgain Check:** Examines capture audio samples before clipping or clamping in the audio thread.
+* **800ms Peak Hold Alert:** Holds active for 800ms after detecting a sample meeting or exceeding 16-bit limits (`>32767` or `<-32768`).
+* **HUD Overlay Alert:** Flashes a translucent red border showing `🎙️ OVERGAIN / CLIPPING` at 2Hz on the visor HUD to warn the player.
+
+### 29. 📻 Custom Radio Squelch & Tone Generator
+* **Restored Dropdown:** Restores the Settings dropdown for radio PTT chime profiles (Military, Industrial, Alien, Vintage).
+* **Synthesized Parameters:** Adds settings sliders for Tone Frequency (Hz), Tone Duration (ms), and Squelch Duration (ms) to mathematically generate custom chime and squelch audio.
+
+### 30. 🎙️ Local Voice Loopback Diagnostic Mode
+* **Latency Testing Mode:** A diagnostic settings toggle that routes captured microphone packets back to the playback buffer.
+* **200ms Delayed Insertion:** Buffers and schedules playback with a 200ms delay to simulate network sidetone latency and prevent immediate feedback loops.
+
+### 31. 📱 Companion App OLED High-Contrast Theme
+* **Absolute Black Mode:** Toggles a flat absolute black theme (`#000000`) in the companion web header.
+* **Theme State Memory:** Saves theme preferences locally using browser `localStorage` to persist across page refreshes.
+
 ---
 
 ## 🎮 XuruVoip Client Settings Tab Breakdown
