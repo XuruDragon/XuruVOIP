@@ -424,7 +424,7 @@ graph TB
 * **Local Speech Synthesizer:** Reads incoming text chats, subtitles, and system alerts locally to only the player using Windows Speech Synthesis, preserving user privacy.
 
 ### 35. 🤖 Voice Macro Sequence Executor
-* **Command Key Simulator:** Translates spoken commands (e.g., "Prepare for Landing") into precise sequences of simulated Star Citizen keystrokes with configurable delays.
+* **Visual Macro Builder:** Provides a settings tab to manage macros, reorder steps, interactively record simulated key bindings, and set step delays.
 
 ### 36. 📞 Manufacturer-Specific Hailing Ringtone Profiles
 * **Corporate Audioscapes:** Generates corporate hailing chimes representing major ship manufacturers (Aegis, Anvil, Drake, Origin, RSI) using mathematical NAudio wave synthesis.
@@ -433,7 +433,7 @@ graph TB
 * **Local Diagnostics Buffer:** Records a rolling 5-second microphone audio buffer and plays it back locally with active voice modulators and DSP effects for testing.
 
 ### 38. 📊 Companion App RSSI Canvas Graph
-* **Real-Time Diagnostics:** Plots latency, jitter, packet loss, and RSSI metrics on a real-time canvas-based scrolling wave graph in the Companion Web UI.
+* **Active Diagnostics Hub:** Plots real-time latency, jitter, packet loss, and RSSI metrics on a scrolling wave graph, with an active diagnostics trigger button that draws scan lines on the web canvas.
 
 ### 39. 🎙️ Voice Wake-Word Engine
 * **Hands-Free Activation:** Utilizes offline Whisper speech-to-text to automatically capture and execute voice commands upon detecting a configured wake-word trigger (e.g. "computer") on local voice segments.

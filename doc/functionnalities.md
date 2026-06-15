@@ -628,12 +628,14 @@ Monitors microphone capture amplitude in real-time to alert the player via a fla
 Allows players to customize the tone frequency and duration of PTT chimes and mechanical squelch sounds, restoring individual profile chimes.
 
 ### How It Works
-* **Restored Dropdown:** The Settings tab restores the **Radio Chime** profile ComboBox (options: `Military`, `Industrial`, `Alien`, `Vintage`).
-* **Tone Math Generation:** Uses manual configuration parameters for audio synthesis:
-  * **ChimeFrequency:** Tone pitch frequency in Hz (default: 900Hz).
-  * **ChimeDuration:** The key-down chime play duration in milliseconds (default: 50ms).
-  * **SquelchDuration:** The key-up squelch noise duration in milliseconds (default: 180ms).
-* **Generation Engine:** When keys are pressed/released on radio channels, the C# client dynamically computes the mathematical sine waves and squelch white-noise parameters to match these properties in real-time.
+* **Restored Dropdown:** The Settings tab restores the **Radio Chime** profile ComboBox (options: `Military`, `Industrial`, `Alien`, `Vintage`, `Custom`).
+* **Interactive Chime Designer:** Selecting the `Custom` profile unlocks the Custom PTT Chime Designer:
+  * **Waveform Selection:** Choose between Sine, Triangle, Square, and Sawtooth.
+  * **Sweep Frequency Sliders:** Configure Start and End Frequency (300Hz - 3000Hz) to create frequency sweeps.
+  * **Envelope Sliders:** Attack (0 - 200ms) and Decay (0 - 500ms) sliders to mathematically shape the sound envelope.
+  * **Visual Canvas Preview:** Displays a real-time graph of the attack/decay envelope polygon and the generated sweep wave path.
+  * **Play Preview Button:** Instantly plays the designed custom chime locally on the sidetone track.
+* **Tone Math Generation:** Synthesizes the sweep using phase formula: $\theta(t) = 2\pi (f_{start} \cdot t + \frac{f_{end} - f_{start}}{2T} \cdot t^2)$ and scales to 15% volume.
 
 ### How to Use
 1. Open Settings and select the **Acoustics** sub-tab.
@@ -735,8 +737,12 @@ Improves accessibility for visually impaired players or during high-stress situa
 Runs predefined, multi-key sequences in Star Citizen using voice commands (e.g., "Prepare for Landing").
 
 ### How It Works
-* **Macro Mapping:** Maps complex macros (like "Prepare for Landing" which lowers speed limits, sets VTOL, deploys landing gear, and requests landing) to structured macro scripts.
-* **Input Simulation:** Upon command validation, the voice command service uses the Win32 input simulator to execute sequence steps with precise delay intervals (e.g., 200ms) between keystrokes.
+* **Visual Macro Builder:** A dedicated **Voice Macros** settings tab allows pilots to construct custom voice macro scripts:
+  * **Master List:** Add or delete macros, and configure the unique Trigger Phrase.
+  * **Step Editor:** Add, delete, and reorder steps using ▲/▼ buttons.
+  * **Interactive Key Recording:** Press any key (with modifier keys like Ctrl, Alt, Shift) to record the simulated key binding. Press Backspace to clear.
+  * **Step Delay Slider:** Configure a delay (10ms - 2000ms) for each key step.
+* **Input Simulation:** Upon command validation, the background thread executes the steps sequentially to simulate low-level hardware keystrokes using Win32 API.
 
 ### How to Use
 1. Ensure Voice Commands are enabled under Settings -> General.
@@ -797,7 +803,8 @@ Renders real-time network diagnostic metrics (RSSI, latency, jitter, packet loss
 
 ### How It Works
 * **Telemetry Collection:** The client tracks communication latency, network jitter, packet sequence numbers, and computes a pseudo-RSSI (Received Signal Strength Indicator) based on signal quality.
-* **Canvas Drawing:** This is pushed to the Companion App web server via JSON. The web dashboard draws these variables on a dynamic canvas grid at 10Hz.
+* **Diagnostics Hub:** A "Run Network Diagnostics" button is available in both the WPF Settings Connection tab and the Companion App Network view. Clicking it triggers active UDP echo pings to Go server ports (audio & positions) to measure exact metrics, during which vertical scan lines scroll across the web canvas.
+* **Canvas Drawing:** Drawn dynamically on a canvas grid at 10Hz.
 
 ### How to Use
 1. Ensure the Companion Server is enabled in client settings.

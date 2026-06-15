@@ -397,8 +397,8 @@ graph TB
 * **Bannière d'alerte HUD :** Fait clignoter une bordure rouge avec le message « 🎙️ SATURATION / CLIPPING » à 2Hz sur le HUD de la visière.
 
 ### 29. 📻 Silencieux radio (Squelch) et générateur de tonalité personnalisés
-* **Menu déroulant restauré :** Restaure le choix des profils de carillon PTT (Militaire, Industriel, Extraterrestre, Vintage) dans les paramètres.
-* **Paramètres de synthèse :** Ajoute des curseurs pour régler la fréquence du carillon (Hz), la durée du carillon (ms) et la durée du bruit de squelch (ms).
+* **Menu déroulant restauré :** Restaure le choix des profils de carillon PTT (Militaire, Industriel, Extraterrestre, Vintage, Personnalisé) dans les paramètres.
+* **Paramètres de synthèse :** Ajoute des curseurs pour la fréquence, la durée et l'enveloppe avec un concepteur interactif (forme d'onde, canevas graphique et bouton d'aperçu de sifflet d'écoute).
 
 ### 30. 🎙️ Mode de diagnostic par retour vocal local (Loopback)
 * **Test de latence :** Option permettant de renvoyer l'audio capturé du microphone vers le tampon de lecture.
@@ -420,7 +420,7 @@ graph TB
 * **Synthèse vocale locale :** Lit les sous-titres, alertes système et messages de chat en jeu localement à l'aide de l'API Windows Speech Synthesis, respectant la vie privée de l'utilisateur.
 
 ### 35. 🤖 Exécuteur de macros de commandes vocales
-* **Simulateur de touches complexes :** Déclenche des macros (comme des demandes d'atterrissage, configurations d'énergie, train d'atterrissage) via des commandes vocales en simulant des pressions avec des délais configurables.
+* **Simulateur de touches complexes :** Créateur visuel de macros pour gérer les commandes vocales, réordonner les étapes, enregistrer interactivement des combinaisons de touches et définir des délais.
 
 ### 36. 📞 Profils de sonnerie d'appel par constructeur
 * **Acoustique immersive :** Génère des sonneries de hailing cockpit personnalisées représentant les constructeurs de vaisseaux (Aegis, Anvil, Drake, Origin, RSI) par synthèse mathématique NAudio.
@@ -429,7 +429,7 @@ graph TB
 * **Enregistrement de test local :** Enregistre un tampon microphone de 5 secondes et le rejoue localement avec tous les effets de voix et filtres DSP appliqués pour le réglage.
 
 ### 38. 📊 Graphique RSSI de l'application compagnon
-* **Diagnostics en temps réel :** Trace la latence, la gigue, les pertes de paquets et la qualité du signal RSSI sur un graphique dynamique à défilement dans l'interface web compagnon.
+* **Diagnostics en temps réel :** Hub de diagnostics actifs traçant la latence, la gigue, les pertes de paquets et le RSSI avec un bouton de test qui dessine des lignes de balayage sur le graphique web.
 
 ### 39. 🎙️ Moteur de commande vocale par mot d'activation
 * **Déclenchement mains libres :** Utilise Whisper en mode local pour transcrire et exécuter automatiquement des commandes vocales après détection d'un mot d'activation (ex. « computer »).

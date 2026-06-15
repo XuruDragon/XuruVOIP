@@ -420,7 +420,7 @@ graph TB
 * **Lokale Sprachausgabe:** Liest eingehende Chats, Untertitel und Systemwarnungen mithilfe der Windows-Sprachsynthese nur für den lokalen Spieler vor, um die Privatsphäre zu schützen.
 
 ### 35. 🤖 Sprachmakro-Sequenz-Executor
-* **Simulierter Tastatur-Controller:** Übersetzt gesprochene Befehle (z. B. „Prepare for Landing“) in präzise Folgen simulierter Star Citizen-Tastaturanschläge mit konfigurierbaren Verzögerungen.
+* **Simulierter Tastatur-Controller:** Visual Macro Builder: Bietet eine Einstellungsregisterkarte zum Verwalten von Makros, Ändern der Schrittreihenfolge und interaktiven Aufzeichnen von Tastenkombinationen.
 
 ### 36. 📞 Herstellerspezifische Ruftonprofile
 * **Interaktive Rufchimes:** Generiert korporative Ruftöne für Raumschiffhersteller (Aegis, Anvil, Drake, Origin, RSI) mithilfe mathematischer NAudio-Wellensynthese.

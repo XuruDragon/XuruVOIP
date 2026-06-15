@@ -427,7 +427,7 @@ graph TB
 * **Búfer de diagnóstico local:** Graba un búfer de micrófono de 5 segundos y lo reproduce con los moduladores de voz y efectos DSP activos aplicados para realizar pruebas.
 
 ### 38. 📊 Gráfico RSSI en la aplicación compañera
-* **Métricas en tiempo real:** Muestra métricas de latencia, fluctuación (jitter), pérdida de paquetes y RSSI en un gráfico de ondas en tiempo real en la interfaz web.
+* **Métricas en tiempo real:** Hub de diagnóstico activo: traza latencia, jitter, pérdida y RSSI en un gráfico dinámico, con un botón de prueba que dibuja líneas de escaneo en el lienzo.
 
 ### 39. 🎙️ Motor de palabras de activación por voz
 * **Activación manos libres:** Utiliza Whisper de forma local para capturar y ejecutar comandos de voz al detectar palabras clave (ej., "computer") en la voz grabada.
