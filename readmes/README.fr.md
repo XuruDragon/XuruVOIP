@@ -243,6 +243,8 @@ graph TB
 * **Mini-radar tactique :** Comprend un radar HUD 2D aligné sur le cap qui affiche les joueurs parlant de manière relative, dessinant des anneaux sonores pulsés autour d'eux.
 * **Indicateurs d'élévation 3D :** Ajoute des flèches de direction verticales et des écarts de hauteur de pont (ex: `Bob (▲ 12m)`) à côté des icônes du radar lorsque la séparation verticale dépasse 2 mètres.
 * **Sous-titres parole-texte :** transcrit l'audio de radio/proximité entrant en sous-titres HUD localisés à l'aide d'un modèle Whisper léger et hors ligne (`ggml-tiny.bin`).
+### 8. Commandes vocales PTT mains libres
+
 * **Commandes vocales PTT mains libres :** Maintenir la touche dédiée aux commandes vocales désactive temporairement les flux vocaux de proximité/radio sortants et met en mémoire tampon l'audio du micro. Au relâchement, la voix est transcrite localement via le modèle Whisper pour déclencher des actions du vaisseau :
   * **Commandes prises en charge :** Bascule visière/casque, sourdine micro (proximité/radio/profil/tout), sélection du canal radio actif et préréglages du changeur de voix.
   * **Correspondance de mots-clés multilingue :** Prise en charge dans 8 langues (anglais, français, allemand, espagnol, portugais, japonais et chinois).
@@ -302,136 +304,136 @@ graph TB
     * **Essuyer visière :** `essuyer visiere`, `nettoyer visiere`, `essuyer le casque`
     * **Appeler la cible :** `appeler la cible`, `appeler vaisseau`
 
-### 8. Application compagnon et API REST
+### 9. Application compagnon et API REST
 * **Serveur Web HTTP local :** Héberge un tableau de bord local sur un port configurable (par défaut : `8891`, désactivé par défaut).
 * **Contrôleur Glassmorphic :** Se connecte à partir de téléphones ou d'écrans secondaires pour activer les sourdines, les cycles de canaux, les casques ou les changeurs de voix.
 * **API REST :** Expose les points de terminaison `GET /api/status` et `POST /api/action` pour les intégrations externes (y compris l'état de l'interphone et la simulation des pannes).
 
-### 9. Plugin Stream Deck
+### 10. Plugin Stream Deck
 * **Stream Deck Action Pack :** Présente 26 actions pour contrôler la sourdine du microphone, la sourdine audio, les visières de casque et les cycles de fréquence radio.
 * **Icônes de touches dynamiques :** Graphiques des boutons de mise à jour continue des WebSockets (cyan actif ou ambre muet) pour refléter l'état actuel du client.
 * **Titre de la fréquence en direct :** Affiche les noms des chaînes radio actives directement sur les boutons physiques du Stream Deck.
 
-### 10. Pont vocal Discord
+### 11. Pont vocal Discord
 * **Relais audio bidirectionnel :** Relaye les communications entre un canal radio du serveur Go et un canal vocal Discord.
 * **Mappage des surnoms :** capture le discours Discord et mappe les identifiants SSRC aux surnoms du serveur.
 * **Suivi dynamique de la fréquence :** Déplace automatiquement la connexion vocale du pont Discord pour suivre et refléter le canal actif des leaders configurés ou des profils Command/Leader.
 
-### 11. Radar de sécurité, de rotation des journaux et de toile d'administration
+### 12. Radar de sécurité, de rotation des journaux et de toile d'administration
 * **Rotation quotidienne des journaux :** L'archiveur de journaux de démarrage ne conserve que les 5 journaux les plus récents.
 * **Tableau de bord d'administration :** Panneau d'administration Web en temps réel avec sécurité de verrouillage, limitation de débit et carte interactive 2D HTML5 Canvas Live Radar permettant aux administrateurs de zoomer, de faire un panoramique et de tracer l'historique des traces des joueurs.
 
-### 12. Distorsion vocale due à la force G et à l'effort physique
+### 13. Distorsion vocale due à la force G et à l'effort physique
 * **Tremolo et Pitch Shifting :** Sous des forces G élevées, le son du microphone sortant est modulé dynamiquement avec un trémolo LFO (4-10 Hz, jusqu'à 40 % de profondeur) et diminué (facteur : 1,0 jusqu'à 0,85) pour simuler une contrainte physique, une panne d'électricité ou des états de redout.
 * **Superposition de respiration lourde :** Superpose automatiquement les bruits de respiration/halètement aléatoires, ajustant la vitesse du cycle de respiration en fonction des niveaux d'endurance du joueur analysés en temps réel à partir de « Game.log ».
 * **Contrôles manuels/API :** Basculable via les paramètres du client et les curseurs de l'interface utilisateur Web de l'application Companion pour le jeu de rôle ou les tests simulés.
 
-### 13. Relais radio tactique et balises répéteurs multi-sauts
+### 14. Relais radio tactique et balises répéteurs multi-sauts
 * **Routage du signal multi-sauts :** Les joueurs peuvent activer le « Mode balise » pour agir comme une balise de répéteur radio. Si deux joueurs sont hors de portée radio directe (au-delà de 1 500 m), le client récepteur exécute l'algorithme du chemin le plus court de Dijkstra sur tous les répéteurs actifs de la zone.
 * **Dégradation de la qualité du pire saut :** Si un chemin multi-sauts existe en dessous de la limite de 8 000 m pour un seul saut, le système achemine la communication et applique le facteur de dégradation du pire saut (qualité du signal) au lieu de la distance totale en ligne droite, permettant ainsi des réseaux radio planétaires/orbitaux à longue portée.
 * **État WebSocket dynamique :** Les états des répéteurs actifs sont synchronisés en temps réel via le canal de contrôle WebSocket du serveur.
 
-### 14. Expédier le système de diffusion de sonorisation publique (PA)
+### 15. Expédier le système de diffusion de sonorisation publique (PA)
 * **Diffusion audio à l'échelle du navire :** Les pilotes ou capitaines de navires à équipage multiple peuvent diffuser des annonces vocales à tous les membres d'équipage partageant le même « ContainerID » (navire) dans la même zone.
 * **PA DSP et Klaxon Chime :** Les transmissions PA contournent la proximité locale et les sourdines de la radio (sauf le volume principal/la sourdine), jouent en mono avec panoramique central, ajoutent une alerte carillon/klaxon bicolore de science-fiction et appliquent un filtre passe-bande et de réverbération pour mégaphone simulant l'acoustique intérieure d'un navire creux.
 
-### 15. Télémétrie de matériel externe (Sim-Pit UDP Sync)
+### 16. Télémétrie de matériel externe (Sim-Pit UDP Sync)
 * **Synchronisation UDP en temps réel :** Le client diffuse ses états de VoIP et de casque au format JSON vers `127.0.0.1:8895` toutes les 100 ms.
 * **Intégration matérielle :** Permet aux constructeurs de cockpits d'intégrer des LED physiques, des boutons ou des indicateurs réagissant aux communications.
 
-### 16. Simulation de densité de l'atmosphère planétaire
+### 17. Simulation de densité de l'atmosphère planétaire
 * **Échelle de portée :** La portée des voix de proximité s'adapte à la densité atmosphérique de la planète ou lune (par exemple, atténuation 3,5x plus rapide sur Cellin).
 * **Mufflement :** Applique un filtre passe-bas aux voix à l'extérieur dans les atmosphères minces, contourné automatiquement dans les intérieurs pressurisés.
 
-### 17. Enregistreur vocal Post-Op & Portail AAR
+### 18. Enregistreur vocal Post-Op & Portail AAR
 * **Conteneur Ogg/Opus sans surcharge :** Enregistre les paquets Opus directement dans des fichiers `.ogg` lisibles par le navigateur, sans transcodage serveur.
 * **Timeline Canvas interactive :** Permet aux administrateurs de visualiser, lire et supprimer les enregistrements vocaux des missions sur le portail d'administration.
 
-### 18. Système d'appel et de hailing de vaisseau à vaisseau
+### 19. Système d'appel et de hailing de vaisseau à vaisseau
 * **Appel de cockpit à cockpit :** Établit un canal vocal privé entre vaisseaux dans une limite de 5 000 m.
 * **Streaming mains libres :** Active automatiquement la transmission vocale VAD pendant l'appel, contournant les touches PTT standard.
 * **Carillons réalistes :** Synthétise des signaux de numérotation, de sonnerie et de connexion/déconnexion réalistes via NAudio.
 
-### 19. Traduction des sous-titres du HUD de la visière
+### 20. Traduction des sous-titres du HUD de la visière
 * **Traducteur dynamique :** Traduit les flux vocaux étrangers en temps réel en utilisant des dictionnaires militaires/de vol pour 7 langues.
 * **Préfixe HUD :** Affiche le texte traduit sur le HUD de la visière, préfixé par `[SOURCE -> CIBLE]`.
 * **Chargeur Whisper à la demande :** Télécharge automatiquement le modèle Whisper (~75 Mo) en arrière-plan lors de l'activation si nécessaire.
 
-### 20. Audio spatial HRTF binaural
+### 21. Audio spatial HRTF binaural
 * **Simulation d'oreille physique :** Simule la forme de l'oreille humaine et les effets d'ombre de la tête en utilisant l'ITD (Interaural Time Difference) et l'atténuation passe-bas ILD (Interaural Level Difference).
 * **Compatibilité stéréo :** Offre des repères audio 3D haute fidélité sur des écouteurs stéréo standard sans nécessiter de matériel de son surround.
 
-### 21. Spectrogramme 3D du HUD de la visière
+### 22. Spectrogramme 3D du HUD de la visière
 * **Superposition de télémétrie FFT :** Calcule des transformées de Fourier rapides (FFT) Radix-2 à 64 points en temps réel sur les flux vocaux des haut-parleurs entrants.
 * **Visualisation dynamique du HUD :** Regroupe les fréquences audio en 8 bandes spectrales à côté des haut-parleurs actifs sur le HUD Vulkan/DX, avec un déclin fluide.
 
-### 22. Commandes de vaisseau activées par la voix
+### 23. Commandes de vaisseau activées par la voix
 * **Traduction de la parole en raccourcis clavier :** Écoute les commandes vocales (par exemple, "open doors") et les associe à des dictionnaires localisés dans 8 langues.
 * **Simulations de touches matérielles directes :** Simule des pressions physiques sur les touches avec l'API Win32 de bas niveau `keybd_event` (touches maintenues enfoncées pendant 50 ms pour une capture fiable du jeu, prenant en charge les modificateurs).
 
-### 23. Lecture AAR 3D côté serveur
+### 24. Lecture AAR 3D côté serveur
 * **Journalisation des coordonnées :** Le serveur enregistre les coordonnées et les zones du joueur dans un fichier `<session_id>_positions.jsonl` toutes les 500 ms.
 * **Relecture WebGL 3D synchronisée :** Visualise la trajectoire 3D du joueur et les anneaux d'impulsion de parole sur une carte interactive Three.js WebGL 3D avec panoramique, zoom et rotation à la souris, entièrement synchronisée avec l'audio Ogg/Opus enregistré.
 
-### 24. Visionneuse de journaux de sous-titres audio intégrée
+### 25. Visionneuse de journaux de sous-titres audio intégrée
 * **Console WPF TabControl :** Remplace le panneau de console d'application statique par un contrôle d'onglet élégant et de style science-fiction.
 * **Historique des sous-titres :** Affiche une liste chronologique des 30 derniers sous-titres de transcription vocale et commandes vocales hors ligne avec horodatage et métadonnées de l'expéditeur.
 
-### 25. Assistant de calibration des commandes vocales Whisper
+### 26. Assistant de calibration des commandes vocales Whisper
 * **Simulation supprimée :** L'activation du mode de calibration bloque les simulations de touches et les actions du ViewModel C#, vous permettant de tester les commandes vocales en toute sécurité.
 * **Correspondances en temps réel :** Affiche le texte transcrit, le pourcentage de confiance et l'action correspondante directement dans l'onglet des paramètres à mesure que vous parlez.
 
-### 26. Mode Chuchotement (Whisper Mode) avec limite de proximité de 10m
+### 27. Mode Chuchotement (Whisper Mode) avec limite de proximité de 10m
 * **Portée de proximité de 10m :** Limite dynamiquement la portée à 10,0m sur le client et le serveur pour chuchoter discrètement.
 * **DSP de chuchotement optimisé :** Force le VAD en mode de haute qualité (HighQuality), amplifie le gain de capture de +6dB (2,0x) et applique un filtre passe-haut de 400Hz pour éliminer les bruits de fond.
 * **Alerte HUD de visière :** Le statut affiche « (Chuchoter) » à côté de l'icône du micro sur l'overlay HUD lorsque le mode est actif. Activé via le raccourci Alt + W.
 
-### 27. Capture d'écran en jeu déclenchée par la voix
+### 28. Capture d'écran en jeu déclenchée par la voix
 * **Commande de capture mains libres :** Reconnaît les phrases clés localisées (ex: « capturer ecran ») pour déclencher la capture via le modèle Whisper hors ligne.
 * **Capture du client actif :** Détecte la fenêtre active de Star Citizen et effectue une capture à l'aide de GDI+ CopyFromScreen.
 * **Enregistrement et flash HUD :** Enregistre au format PNG dans le dossier local /Screenshots et fait clignoter une bordure verte à 2Hz pendant 3 secondes sur le HUD.
 
-### 28. Indicateur de saturation du microphone sur le HUD
+### 29. Indicateur de saturation du microphone sur le HUD
 * **Contrôle de sur-gain en temps réel :** Surveille les échantillons du microphone avant tout traitement dans le thread audio.
 * **Alerte de maintien de crête de 800ms :** Reste actif pendant 800ms après la détection d'un échantillon atteignant les limites 16 bits (>32767 ou <-32768).
 * **Bannière d'alerte HUD :** Fait clignoter une bordure rouge avec le message « 🎙️ SATURATION / CLIPPING » à 2Hz sur le HUD de la visière.
 
-### 29. Silencieux radio (Squelch) et générateur de tonalité personnalisés
+### 30. Silencieux radio (Squelch) et générateur de tonalité personnalisés
 * **Menu déroulant restauré :** Restaure le choix des profils de carillon PTT (Militaire, Industriel, Extraterrestre, Vintage, Personnalisé) dans les paramètres.
 * **Paramètres de synthèse :** Ajoute des curseurs pour la fréquence, la durée et l'enveloppe avec un concepteur interactif (forme d'onde, canevas graphique et bouton d'aperçu de sifflet d'écoute).
 
-### 30. Mode de diagnostic par retour vocal local (Loopback)
+### 31. Mode de diagnostic par retour vocal local (Loopback)
 * **Test de latence :** Option permettant de renvoyer l'audio capturé du microphone vers le tampon de lecture.
 * **Délai d'insertion de 200ms :** Tamponne l'audio et applique un délai de 200ms pour simuler la latence réseau et éviter les retours Larsen.
 
-### 31. Thème OLED haute visibilité pour l'application compagnon
+### 32. Thème OLED haute visibilité pour l'application compagnon
 * **Mode noir absolu :** Propose un thème noir pur (#000000) dans l'application compagnon pour économiser de la batterie et améliorer la lisibilité.
 * **Persistance du thème :** Enregistre la préférence dans le stockage local du navigateur (localStorage).
 
 ---
 
-### 32. DSP de suppression de bruit (Noise Gate)
+### 33. DSP de suppression de bruit (Noise Gate)
 * **Seuil RMS de suppression :** Analyse l'amplitude Root-Mean-Square (RMS) des trames de capture audio. Supprime et met à zéro les trames inférieures à un seuil réglable (ex. -45 dB) avant transmission réseau pour éliminer les bruits de fond.
 
-### 33. Mode de verrouillage PTT (PTT Latch)
+### 34. Mode de verrouillage PTT (PTT Latch)
 * **Verrouillage d'émission :** Active la transmission vocale par simple pression sur la touche PTT et ignore le relâchement, gardant le canal ouvert jusqu'à une nouvelle pression.
 
-### 34. Relais d'accessibilité de synthèse vocale (TTS)
+### 35. Relais d'accessibilité de synthèse vocale (TTS)
 * **Synthèse vocale locale :** Lit les sous-titres, alertes système et messages de chat en jeu localement à l'aide de l'API Windows Speech Synthesis, respectant la vie privée de l'utilisateur.
 
-### 35. Exécuteur de macros de commandes vocales
+### 36. Exécuteur de macros de commandes vocales
 * **Simulateur de touches complexes :** Créateur visuel de macros pour gérer les commandes vocales, réordonner les étapes, enregistrer interactivement des combinaisons de touches et définir des délais.
 
-### 36. Profils de sonnerie d'appel par constructeur
+### 37. Profils de sonnerie d'appel par constructeur
 * **Acoustique immersive :** Génère des sonneries de hailing cockpit personnalisées représentant les constructeurs de vaisseaux (Aegis, Anvil, Drake, Origin, RSI) par synthèse mathématique NAudio.
 
-### 37. Assistant de calibration audio interactif
+### 38. Assistant de calibration audio interactif
 * **Enregistrement de test local :** Enregistre un tampon microphone de 5 secondes et le rejoue localement avec tous les effets de voix et filtres DSP appliqués pour le réglage.
 
-### 38. Graphique RSSI de l'application compagnon
+### 39. Graphique RSSI de l'application compagnon
 * **Diagnostics en temps réel :** Hub de diagnostics actifs traçant la latence, la gigue, les pertes de paquets et le RSSI avec un bouton de test qui dessine des lignes de balayage sur le graphique web.
 
-### 39. Moteur de commande vocale par mot d'activation
+### 40. Moteur de commande vocale par mot d'activation
 * **Déclenchement mains libres :** Utilise Whisper en mode local pour transcrire et exécuter automatiquement des commandes vocales après détection d'un mot d'activation (ex. « computer »).
 
 ---

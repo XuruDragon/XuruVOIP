@@ -1,9 +1,7 @@
-name: Release Build
+name: Publish build on-demand to winget
 
 on:
   workflow_dispatch:
-  release:
-    types: [created]
 
 permissions:
   contents: write
