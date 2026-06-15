@@ -306,7 +306,7 @@ graph TB
 * **API REST:** Expone los puntos finales `GET /api/status` y `POST /api/action` para integraciones externas (incluyendo el estado del intercomunicador y anulaciones de simulación).
 
 ### 9. 🎛️ Complemento Stream Deck
-* **Paquete de acción Stream Deck:** Expone 8 acciones para controlar el silenciamiento del micrófono, el silenciamiento del audio, los visores del casco y los ciclos de radiofrecuencia.
+* **Paquete de acción Stream Deck:** Expone 22 acciones para controlar el silenciamiento del micrófono, el silenciamiento del audio, los visores del casco y los ciclos de radiofrecuencia.
 * **Iconos de teclas dinámicas:** Gráficos del botón de actualización continua de WebSockets (cian activo frente a ámbar apagado) para reflejar el estado actual del cliente.
 * **Título de frecuencia en vivo:** Muestra los nombres de los canales de radio activos directamente en los botones físicos de Stream Deck.
 
@@ -717,10 +717,11 @@ El paquete de lanzamiento incluye el archivo `.streamDeckPlugin` preempaquetado.
 ---
 
 ### 3. Agregar y configurar acciones
-Puedes arrastrar y soltar cualquiera de las siguientes 19 acciones en las teclas de tu Stream Deck:
+Puedes arrastrar y soltar cualquiera de las siguientes 22 acciones en las teclas de tu Stream Deck:
 * 🎤 **Silenciamiento de proximidad**: alterna el silenciamiento del micrófono de proximidad saliente.
 * 📻 **Silenciar radio**: alterna el silenciamiento del micrófono de radio saliente.
 * 👤 **Silenciar perfil**: alterna el silenciamiento del micrófono del perfil saliente.
+* 🤫 **Toggle Whisper**: alterna el modo de susurro sigiloso (límite de proximidad de 10 m).
 * 🔊 **Silenciamiento de proximidad de audio**: alterna el silenciamiento de la reproducción de proximidad entrante.
 * 🔊 **Silenciar audio de radio**: alterna el silenciamiento de la reproducción de radio entrante.
 * 🔊 **Silenciar perfil de audio**: alterna el silenciamiento de la reproducción del perfil entrante.
@@ -729,6 +730,8 @@ Puedes arrastrar y soltar cualquiera de las siguientes 19 acciones en las teclas
 * 📢 **PA Broadcast**: Tecla Push-to-Talk para transmitir en el sistema de megafonía pública del barco (PA).
 * 📡 **Beacon Mode**: Alterna el modo repetidor de radio / baliza.
 * 🎙️ **Voice Command Macro**: Activa una macro de comando de voz personalizada simulada en segundo plano (configurable en los ajustes).
+* 🎧 **Toggle Loopback**: alterna el diagnóstico de bucle de retorno de micrófono local.
+* 📸 **Capture Screenshot**: activa una captura de pantalla en el juego.
 * 💬 **Intercom Status**: Muestra el estado del intercomunicador de la nave (`NORMAL`, `SHIELD HIT`, `CRIT PWR`, `QUANTUM`) y recorre los estados de la simulación al presionarla.
 * 🗺️ **Location Telemetry**: Muestra la zona actual del sistema y la telemetría de coordenadas $(X, Y, Z)$ en la tecla.
 * 📞 **Initiate Hail**: Inicia una llamada de nave a nave al jugador más cercano.

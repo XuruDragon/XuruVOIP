@@ -29,7 +29,7 @@ Getting the plugin installed into your Stream Deck software is very simple.
    * Your Elgato Stream Deck software will open and show a message asking if you want to install it. Click **Install**.
 3. **Verify:**
    * In your Elgato Stream Deck desktop app, look at the list of actions on the right side.
-   * Scroll down until you see a category named **XuruVOIP** containing 25 actions.
+   * Scroll down until you see a category named **XuruVOIP** containing 28 actions.
 
 ---
 
@@ -63,16 +63,17 @@ Now, let's configure the physical buttons on your device.
 
 ## 🎮 Available Actions & Visual Feedback
 
-The plugin features dynamic icons and text that change in real-time based on your settings. Below is the list of all 22 implemented actions and their associated icon states:
+The plugin features dynamic icons and text that change in real-time based on your settings. Below is the list of all 25 implemented actions and their associated icon states:
 
-### 🎤 Microphone Mute Keys
-Controls microphone mute status for various communication ranges.
+### 🎤 Microphone Mute & Range Keys
+Controls microphone mute status and range for various communication levels.
 
-| Action | UUID | Icon (Unmuted) | Icon (Muted) | Visual Feedback & Use |
+| Action | UUID | Icon (Unmuted / On) | Icon (Muted / Off) | Visual Feedback & Use |
 | :--- | :--- | :---: | :---: | :--- |
 | **Proximity Mute** | `com.xurudragon.xuruvoip.action.proximity-mute` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/proximity_unmuted.svg" width="32" height="32" /> | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/proximity_mute.svg" width="32" height="32" /> | Toggle local proximity mic. |
 | **Radio Mute** | `com.xurudragon.xuruvoip.action.radio-mute` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/radio_unmuted.svg" width="32" height="32" /> | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/radio_mute.svg" width="32" height="32" /> | Toggle ship radio mic. |
 | **Profile Mute** | `com.xurudragon.xuruvoip.action.profile-mute` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/profile_unmuted.svg" width="32" height="32" /> | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/profile_mute.svg" width="32" height="32" /> | Toggle user profile mic. |
+| **Toggle Whisper** | `com.xurudragon.xuruvoip.action.toggle-whisper` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/whisper_on.svg" width="32" height="32" /> | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/whisper_off.svg" width="32" height="32" /> | Toggle stealth whisper mode (10m proximity limit). |
 
 ### 🔊 Audio Playback Mute Keys
 Controls whether you hear audio from specific communication channels.
@@ -110,8 +111,16 @@ Speech recognition and macro execution.
 
 | Action | UUID | Icon (Ready / Off) | Icon (Listening / On) | Visual Feedback & Use |
 | :--- | :--- | :---: | :---: | :--- |
-| **Voice Command Macro** | `com.xurudragon.xuruvoip.action.voice-command` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/voice_ready.svg" width="32" height="32" /> | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/voice_listening.svg" width="32" height="32" /> | Triggers custom voice macros (green listening badge). |
+| **Voice Command Macro** | `com.xurudragon.xuruvoip.action.voice-command` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/voice_ready.svg" width="32" height="32" /> | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/voice_listening.svg" width="32" height="32" /> | Triggers custom voice macros (green listening badge). **Clipping Alert:** Key displays `CLIP!` dynamically when microphone audio clippings. |
 | **Toggle Voice Commands** | `com.xurudragon.xuruvoip.action.toggle-voice-commands` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/voice_ready.svg" width="32" height="32" /> | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/voice_listening.svg" width="32" height="32" /> | Toggles offline voice commands listening state (green badge when listening/active). |
+
+### 📸 Diagnostics & Screenshots
+Controls loopback diagnostics and quick screen capture.
+
+| Action | UUID | Icon (On / Active) | Icon (Off / Inactive) | Visual Feedback & Use |
+| :--- | :--- | :---: | :---: | :--- |
+| **Toggle Mic Loopback** | `com.xurudragon.xuruvoip.action.toggle-loopback` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/loopback_on.svg" width="32" height="32" /> | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/loopback_off.svg" width="32" height="32" /> | Toggle 200ms microphone loopback diagnostics. |
+| **Capture Screenshot** | `com.xurudragon.xuruvoip.action.capture-screenshot` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/screenshot.svg" width="32" height="32" /> | - | Captures an in-game Star Citizen screenshot immediately. |
 
 ### 💬 Intercom Status (Multi-State)
 Monitors intercom telemetry simulation states.
@@ -171,13 +180,13 @@ Designed for compact setups, prioritizing the most critical buttons.
 
 *   **Pilot:**
     *   **Row 1:** Proximity Mute, Radio Mute, Toggle Helmet
-    *   **Row 2:** PA Broadcast, Intercom Status, Location Telemetry
+    *   **Row 2:** PA Broadcast, Intercom Status, Toggle Whisper
 *   **Infantry:**
     *   **Row 1:** Proximity Mute, Radio Mute, Toggle Helmet
-    *   **Row 2:** Cycle Radio, *Macro: Status Report*, Location Telemetry
+    *   **Row 2:** Cycle Radio, *Macro: Status Report*, Toggle Whisper
 *   **Captain:**
     *   **Row 1:** Proximity Mute, Radio Mute, PA Broadcast
-    *   **Row 2:** Intercom Status, Cycle Radio, Location Telemetry
+    *   **Row 2:** Intercom Status, Cycle Radio, Toggle Whisper
 
 *Profile templates folder: [streamdeck/profiles/mini](../streamdeck/profiles/mini)*
 
@@ -190,21 +199,21 @@ The standard layout for a 15-key Stream Deck device.
     | | Column 1 | Column 2 | Column 3 | Column 4 | Column 5 |
     | :---: | :---: | :---: | :---: | :---: | :---: |
     | **Row 1** | Proximity Mute | Radio Mute | Profile Mute | Cycle Radio | Toggle Helmet |
-    | **Row 2** | PA Broadcast | Beacon Mode | Intercom Status | *Macro: Open Hangar* | *Macro: Req Landing* |
-    | **Row 3** | Location Telemetry | Audio Prox Mute | Audio Radio Mute | Audio Profile Mute | *Macro: Status Report* |
+    | **Row 2** | PA Broadcast | Toggle Whisper | Intercom Status | *Macro: Open Hangar* | *Macro: Req Landing* |
+    | **Row 3** | Capture Screenshot | Audio Prox Mute | Audio Radio Mute | Audio Profile Mute | *Macro: Status Report* |
 
 *   **Infantry:**
     | | Column 1 | Column 2 | Column 3 | Column 4 | Column 5 |
     | :---: | :---: | :---: | :---: | :---: | :---: |
     | **Row 1** | Proximity Mute | Radio Mute | Toggle Helmet | Cycle Radio | *Macro: Status Report* |
-    | **Row 2** | Audio Prox Mute | Audio Radio Mute | Beacon Mode | *Macro: Mute Prox* | *Macro: Unmute Prox* |
+    | **Row 2** | Audio Prox Mute | Audio Radio Mute | Beacon Mode | Toggle Whisper | Capture Screenshot |
     | **Row 3** | Location Telemetry | *Macro: Ch Alpha* | *Macro: Ch Beta* | *Macro: Toggle Changer* | *Macro: Voice Cyborg* |
 
 *   **Captain:**
     | | Column 1 | Column 2 | Column 3 | Column 4 | Column 5 |
     | :---: | :---: | :---: | :---: | :---: | :---: |
     | **Row 1** | Proximity Mute | Radio Mute | PA Broadcast | Intercom Status | Toggle Helmet |
-    | **Row 2** | Audio Prox Mute | Audio Radio Mute | Beacon Mode | *Macro: Power Shields* | *Macro: Status Check* |
+    | **Row 2** | Audio Prox Mute | Audio Radio Mute | Beacon Mode | Toggle Whisper | Capture Screenshot |
     | **Row 3** | Location Telemetry | Cycle Radio | *Simulate Shield Hit* | *Simulate Power Loss* | *Simulate Quantum* |
 
 *Profile templates folder: [streamdeck/profiles/classic](../streamdeck/profiles/classic)*
@@ -219,7 +228,7 @@ Provides a high-density 36-key layout for maximum physical control.
     | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
     | **Row 1** | Prox Mute | Radio Mute | Profile Mute | Toggle Helmet | Cycle Radio | PA Broadcast | Beacon Mode | Intercom Status | Location Telemetry |
     | **Row 2** | Audio Prox Mute | Audio Radio Mute | Audio Profile Mute | Initiate Hail | Accept/Answer Hail | Decline/End Hail | Toggle Translation | Toggle HRTF | Toggle Spectrogram |
-    | **Row 3** | *(Role-Specific)* | *(Role-Specific)* | *(Role-Specific)* | *(Role-Specific)* | - | - | - | Toggle Voice Commands | Cycle Theme |
+    | **Row 3** | *(Role-Specific)* | *(Role-Specific)* | *(Role-Specific)* | *(Role-Specific)* | Toggle Whisper | Toggle Loopback | Capture Screenshot | Toggle Voice Commands | Cycle Theme |
 
 *   **Role-Specific Mappings (Row 3 & 4):**
     *   **Pilot:**
@@ -243,11 +252,11 @@ Combines physical keys with rotary encoders and a touch strip display.
     | | Column 1 | Column 2 | Column 3 | Column 4 |
     | :---: | :---: | :---: | :---: | :---: |
     | **Row 1 (Pilot)** | Proximity Mute | Radio Mute | Profile Mute | Toggle Helmet |
-    | **Row 2 (Pilot)** | PA Broadcast | Beacon Mode | Intercom Status | Location Telemetry |
-    | **Row 1 (Infantry)** | Proximity Mute | Radio Mute | Toggle Helmet | Location Telemetry |
-    | **Row 2 (Infantry)** | Audio Prox Mute | Audio Radio Mute | PA Broadcast | Toggle Voice Commands |
+    | **Row 2 (Pilot)** | PA Broadcast | Toggle Whisper | Intercom Status | Capture Screenshot |
+    | **Row 1 (Infantry)** | Proximity Mute | Radio Mute | Toggle Helmet | Toggle Whisper |
+    | **Row 2 (Infantry)** | Audio Prox Mute | Audio Radio Mute | PA Broadcast | Capture Screenshot |
     | **Row 1 (Captain)** | Proximity Mute | Radio Mute | PA Broadcast | Intercom Status |
-    | **Row 2 (Captain)** | Toggle Helmet | Location Telemetry | Audio Prox Mute | Audio Radio Mute |
+    | **Row 2 (Captain)** | Toggle Helmet | Capture Screenshot | Audio Prox Mute | Toggle Whisper |
 
 *   **Rotary Encoders (Dials) & Touch Strip:**
     1.  **Dial 1: Radio Channel Dial** (`com.xurudragon.xuruvoip.action.cycle-radio-dial`)

@@ -306,7 +306,7 @@ graph TB
 * **API REST:** Expõe endpoints `GET /api/status` e `POST /api/action` para integrações externas (incluindo o status do intercomunicador e simulação de estados).
 
 ### 9. 🎛️ Plug-in de plataforma de streaming
-* **Stream Deck Action Pack:** Expõe 8 ações para controlar silenciamentos de microfone, silenciamentos de áudio, viseiras de capacete e ciclos de radiofrequência.
+* **Stream Deck Action Pack:** Expõe 22 ações para controlar silenciamentos de microfone, silenciamentos de áudio, viseiras de capacete e ciclos de radiofrequência.
 * **Ícones de teclas dinâmicas:** Gráficos de botão de atualização contínua de WebSockets (ciano ativo versus âmbar silenciado) para refletir o estado atual do cliente.
 * **Título de frequência ao vivo:** Exibe os nomes dos canais de rádio ativos diretamente nos botões físicos do Stream Deck.
 
@@ -717,10 +717,11 @@ O pacote de lançamento inclui o arquivo `.streamDeckPlugin` pré-empacotado.
 ---
 
 ### 3. Adicionando e configurando ações
-Você pode arrastar e soltar qualquer uma das 19 ações a seguir nas teclas do Stream Deck:
+Você pode arrastar e soltar qualquer uma das 22 ações a seguir nas teclas do Stream Deck:
 * 🎤 **Silenciar proximidade**: Alterna o silenciamento do microfone de proximidade de saída.
 * 📻 **Rádio Mudo**: Alterna o silenciamento do microfone do rádio de saída.
 * 👤 **Perfil mudo**: Alterna o silenciamento do microfone do perfil de saída.
+* 🤫 **Toggle Whisper**: Alterna o modo de sussurro furtivo (limite de proximidade de 10 m).
 * 🔊 **Audio Proximity Mute**: Alterna o silenciamento da reprodução de proximidade de entrada.
 * 🔊 **Audio Radio Mute**: Alterna o silenciamento da reprodução do rádio recebido.
 * 🔊 **Desativar perfil de áudio**: alterna o silenciamento da reprodução do perfil de entrada.
@@ -729,6 +730,8 @@ Você pode arrastar e soltar qualquer uma das 19 ações a seguir nas teclas do 
 * 📢 **PA Broadcast**: Tecla Push-to-Talk para transmitir no sistema de alto-falantes públicos (PA) da nave.
 * 📡 **Beacon Mode**: Alterna o modo repetidor de rádio / baliza.
 * 🎙️ **Voice Command Macro**: Aciona uma macro de comando de voz personalizada simulada em segundo plano (configurável nas configurações).
+* 🎧 **Toggle Loopback**: Alterna o diagnóstico de retorno de microfone local.
+* 📸 **Capture Screenshot**: Captura uma imagem do jogo Star Citizen imediatamente.
 * 💬 **Intercom Status**: Exibe o status do interfone da nave (`NORMAL`, `SHIELD HIT`, `CRIT PWR`, `QUANTUM`) e percorre os estados de simulação ao ser pressionado.
 * 🗺️ **Location Telemetry**: Exibe a zona atual do sistema e a telemetria das coordenadas $(X, Y, Z)$ na tecla.
 * 📞 **Initiate Hail**: Inicia uma chamada de nave para nave para o jogador mais próximo.

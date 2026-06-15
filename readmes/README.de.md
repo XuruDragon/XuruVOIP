@@ -308,7 +308,7 @@ graph TB
 * **REST API:** Macht die Endpunkte „GET /api/status“ und „POST /api/action“ für externe Integrationen verfügbar (einschließlich Intercom-Status und Simulationsbefehlen).
 
 ### 9. 🎛️ Stream Deck Plugin
-* **Stream Deck Action Pack:** Stellt 8 Aktionen zur Steuerung von Mikrofon-Stummschaltungen, Audio-Stummschaltungen, Helmvisieren und Radiofrequenzzyklen bereit.
+* **Stream Deck Action Pack:** Stellt 22 Aktionen zur Steuerung von Mikrofon-Stummschaltungen, Audio-Stummschaltungen, Helmvisieren und Radiofrequenzzyklen bereit.
 * **Dynamische Schlüsselsymbole:** Kontinuierliche WebSockets-Update-Schaltflächengrafiken (aktives Cyan vs. gedämpftes Gelb), um den aktuellen Client-Status widerzuspiegeln.
 * **Live-Frequenztitel:** Zeigt die Namen aktiver Radiosender direkt auf den physischen Stream-Deck-Schaltflächen an.
 
@@ -719,10 +719,11 @@ Das Release-Paket enthält die vorgefertigte Datei „.streamDeckPlugin“.
 ---
 
 ### 3. Aktionen hinzufügen und konfigurieren
-Sie können jede der folgenden 19 Aktionen per Drag & Drop auf Ihre Stream Deck-Tasten ziehen:
+Sie können jede der folgenden 22 Aktionen per Drag & Drop auf Ihre Stream Deck-Tasten ziehen:
 * 🎤 **Proximity Mute**: Schaltet die Stummschaltung des ausgehenden Näherungsmikrofons um.
 * 📻 **Radio-Stummschaltung**: Schaltet die Stummschaltung des ausgehenden Funkmikrofons um.
 * 👤 **Profil-Stummschaltung**: Schaltet die Stummschaltung des ausgehenden Profilmikrofons um.
+* 🤫 **Toggle Whisper**: Schaltet den Stealth-Flüstermodus um (10m-Näherungsbegrenzung).
 * 🔊 **Audio Proximity Mute**: Schaltet die Stummschaltung eingehender Proximity-Wiedergabe um.
 * 🔊 **Audio-Radio-Stummschaltung**: Schaltet die Stummschaltung der eingehenden Radiowiedergabe um.
 * 🔊 **Audioprofil-Stummschaltung**: Schaltet die Stummschaltung der eingehenden Profilwiedergabe um.
@@ -731,6 +732,8 @@ Sie können jede der folgenden 19 Aktionen per Drag & Drop auf Ihre Stream Deck-
 * 📢 **PA Broadcast**: Push-to-Talk-Taste für das schiffsweite Durchsagesystem (Public Address - PA).
 * 📡 **Beacon Mode**: Schaltet den Funkrelais- / Bakenmodus um.
 * 🎙️ **Voice Command Macro**: Löst ein benutzerdefiniertes Sprachbefehl-Makro aus, das im Hintergrund simuliert wird (über Einstellungen konfigurierbar).
+* 🎧 **Toggle Loopback**: Schaltet die lokale Mikrofon-Loopback-Rückkopplungsdiagnose um.
+* 📸 **Capture Screenshot**: Löst einen Screenshot im Spiel aus.
 * 💬 **Intercom Status**: Zeigt den Schiffs-Intercom-Status an (`NORMAL`, `SHIELD HIT`, `CRIT PWR`, `QUANTUM`) und schaltet Simulationszustände durch Drücken der Taste durch.
 * 🗺️ **Location Telemetry**: Zeigt die aktuelle Systemzone und die Koordinatendaten $(X, Y, Z)$ auf der Taste an.
 * 📞 **Initiate Hail**: Initiiert einen Schiff-zu-Schiff-Anruf zum nächsten Spieler.

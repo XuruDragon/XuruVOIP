@@ -311,7 +311,7 @@ graph TB
 * **REST API:** Exposes endpoints `GET /api/status` and `POST /api/action` for external integrations (including intercom state status and simulation overrides).
 
 ### 9. 🎛️ Stream Deck Plugin
-* **Stream Deck Action Pack:** Exposes 8 actions to control microphone mutes, audio mutes, helmet visors, and radio frequency cycles.
+* **Stream Deck Action Pack:** Exposes 22 actions to control microphone mutes, audio mutes, helmet visors, and radio frequency cycles.
 * **Dynamic Key Icons:** Continuous WebSockets update button graphics (active cyan vs muted amber) to reflect current client state.
 * **Live Frequency Title:** Displays active radio channel names directly on physical Stream Deck buttons.
 
@@ -758,10 +758,11 @@ The release package includes the pre-packaged `.streamDeckPlugin` file.
 ---
 
 ### 3. Adding and Configuring Actions
-You can drag and drop any of the following 19 actions onto your Stream Deck keys:
+You can drag and drop any of the following 22 actions onto your Stream Deck keys:
 * 🎤 **Proximity Mute**: Toggles outgoing proximity microphone muting.
 * 📻 **Radio Mute**: Toggles outgoing radio microphone muting.
 * 👤 **Profile Mute**: Toggles outgoing profile microphone muting.
+* 🤫 **Toggle Whisper**: Toggles stealth whisper mode (10m proximity limit).
 * 🔊 **Audio Proximity Mute**: Toggles incoming proximity playback muting.
 * 🔊 **Audio Radio Mute**: Toggles incoming radio playback muting.
 * 🔊 **Audio Profile Mute**: Toggles incoming profile playback muting.
@@ -770,6 +771,8 @@ You can drag and drop any of the following 19 actions onto your Stream Deck keys
 * 📢 **PA Broadcast**: Push-to-Talk key to broadcast on the Ship Public Address (PA) system.
 * 📡 **Beacon Mode**: Toggles Radio Repeater / Beacon mode.
 * 🎙️ **Voice Command Macro**: Triggers a custom voice command macro simulated headlessly (configured via settings).
+* 🎧 **Toggle Loopback**: Toggles local microphone loopback feedback diagnostics.
+* 📸 **Capture Screenshot**: Triggers an in-game Star Citizen screen capture.
 * 💬 **Intercom Status**: Displays the ship intercom status (`NORMAL`, `SHIELD HIT`, `CRIT PWR`, `QUANTUM`) and cycles states when pressed.
 * 🗺️ **Location Telemetry**: Displays your current system zone and coordinate telemetry $(X, Y, Z)$ on the key face.
 * 📞 **Initiate Hail**: Initiates a ship-to-ship call to the nearest player.

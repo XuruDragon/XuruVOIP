@@ -308,7 +308,7 @@ graph TB
 * **API REST :** Expose les points de terminaison `GET /api/status` et `POST /api/action` pour les intégrations externes (y compris l'état de l'interphone et la simulation des pannes).
 
 ### 9. 🎛️ Plugin Stream Deck
-* **Stream Deck Action Pack :** Présente 8 actions pour contrôler la sourdine du microphone, la sourdine audio, les visières de casque et les cycles de fréquence radio.
+* **Stream Deck Action Pack :** Présente 22 actions pour contrôler la sourdine du microphone, la sourdine audio, les visières de casque et les cycles de fréquence radio.
 * **Icônes de touches dynamiques :** Graphiques des boutons de mise à jour continue des WebSockets (cyan actif ou ambre muet) pour refléter l'état actuel du client.
 * **Titre de la fréquence en direct :** Affiche les noms des chaînes radio actives directement sur les boutons physiques du Stream Deck.
 
@@ -719,10 +719,11 @@ Le package de version inclut le fichier `.streamDeckPlugin` préemballé.
 ---
 
 ### 3. Ajout et configuration d'actions
-Vous pouvez glisser et déposer l'une des 19 actions suivantes sur vos touches Stream Deck :
+Vous pouvez glisser et déposer l'une des 22 actions suivantes sur vos touches Stream Deck :
 * 🎤 **Proximity Mute** : active la mise en sourdine du microphone de proximité sortant.
 * 📻 **Radio Mute** : active la mise en sourdine du microphone radio sortant.
 * 👤 **Profile Mute** : active la désactivation du microphone du profil sortant.
+* 🤫 **Toggle Whisper** : active/désactive le mode chuchotement furtif (limite de proximité de 10 m).
 * 🔊 **Audio Proximity Mute** : active la mise en sourdine de la lecture de proximité entrante.
 * 🔊 **Audio Radio Mute** : active la sourdine de la lecture de la radio entrante.
 * 🔊 **Audio Profile Mute** : active la mise en sourdine de la lecture du profil entrant.
@@ -731,6 +732,8 @@ Vous pouvez glisser et déposer l'une des 19 actions suivantes sur vos touches S
 * 📢 **PA Broadcast** : Touche Push-to-Talk pour diffuser sur le système d'adresse publique (PA) du vaisseau.
 * 📡 **Beacon Mode** : Active/désactive le mode relais radio / balise.
 * 🎙️ **Voice Command Macro** : Déclenche une macro de commande vocale personnalisée simulée en arrière-plan (configurable via les paramètres).
+* 🎧 **Toggle Loopback** : active/désactive le retour diagnostic du microphone local.
+* 📸 **Capture Screenshot** : déclenche une capture d'écran en jeu.
 * 💬 **Intercom Status** : Affiche l'état de l'interphone du vaisseau (`NORMAL`, `SHIELD HIT`, `CRIT PWR`, `QUANTUM`) et fait défiler les états de simulation lorsque vous appuyez dessus.
 * 🗺️ **Location Telemetry** : Affiche votre zone système actuelle et la télémétrie des coordonnées $(X, Y, Z)$ sur la touche.
 * 📞 **Initiate Hail** : Initie un appel de vaisseau à vaisseau vers le joueur le plus proche.
