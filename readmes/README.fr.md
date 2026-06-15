@@ -36,12 +36,12 @@ L'objectif de XuruVoip est de fournir aux événements de jeu Star Citizen, aux 
 
 | Rubrique | Descriptif |
 | :--- | :--- |
-| [📖 Guide détaillé des fonctionnalités](../doc/functionnalities.md) | Explication technique et utilisateur de l'ensemble des 20+ fonctionnalités implémentées. |
+| [📖 Guide détaillé des fonctionnalités](../doc/functionnalities.md) | Explication technique et utilisateur de l'ensemble des 40+ fonctionnalités implémentées. |
 | [📖 Guides de l'utilisateur non techniques](#-guides-dutilisation-non-techniques) | Guides étape par étape faciles à comprendre pour le client, le serveur et Stream Deck. |
 | [📸 Captures d'écran et interface utilisateur](#-captures-décran-et-interface-utilisateur) | Vitrine visuelle des écrans clients, du portail d'administration et des paramètres. |
 | [🗂️ Structure du projet](#️-project-structure) | Disposition du référentiel et répartition des dossiers. |
 | [⚙️Architecture système](#️-system-architecture) | Le diagramme de flux de travail complet du client WPF, du serveur Go et des périphériques externes. |
-| [💡 Aperçu des fonctionnalités principales](#-aperçu-des-fonctionnalités-principales) | Répartition détaillée des 19+ fonctionnalités spatiales et de réseau mises en œuvre. |
+| [💡 Aperçu des fonctionnalités principales](#-aperçu-des-fonctionnalités-principales) | Répartition détaillée des 40+ fonctionnalités spatiales et de réseau mises en œuvre. |
 | [🖥️ Go Serveur (Go)](#️-xuruvoip-server-go) | Instructions de création, d'exécution, de déploiement et de configuration du serveur. |
 | [🎛️ Pont vocal Discord](#️-discord-voice-bridge-setup-guide) | Connexion des chaînes radio du serveur Go à une chaîne vocale Discord. |
 | [📱 Application compagnon et Stream Deck](#-intégration-de-lapplication-companion-et-du-stream-deck) | Contrôle des appareils à distance et configuration des touches physiques du Stream Deck. |
@@ -308,7 +308,7 @@ graph TB
 * **API REST :** Expose les points de terminaison `GET /api/status` et `POST /api/action` pour les intégrations externes (y compris l'état de l'interphone et la simulation des pannes).
 
 ### 9. 🎛️ Plugin Stream Deck
-* **Stream Deck Action Pack :** Présente 22 actions pour contrôler la sourdine du microphone, la sourdine audio, les visières de casque et les cycles de fréquence radio.
+* **Stream Deck Action Pack :** Présente 26 actions pour contrôler la sourdine du microphone, la sourdine audio, les visières de casque et les cycles de fréquence radio.
 * **Icônes de touches dynamiques :** Graphiques des boutons de mise à jour continue des WebSockets (cyan actif ou ambre muet) pour refléter l'état actuel du client.
 * **Titre de la fréquence en direct :** Affiche les noms des chaînes radio actives directement sur les boutons physiques du Stream Deck.
 
@@ -407,6 +407,32 @@ graph TB
 ### 31. 📱 Thème OLED haute visibilité pour l'application compagnon
 * **Mode noir absolu :** Propose un thème noir pur (#000000) dans l'application compagnon pour économiser de la batterie et améliorer la lisibilité.
 * **Persistance du thème :** Enregistre la préférence dans le stockage local du navigateur (localStorage).
+
+---
+
+### 32. 🔊 DSP de suppression de bruit (Noise Gate)
+* **Seuil RMS de suppression :** Analyse l'amplitude Root-Mean-Square (RMS) des trames de capture audio. Supprime et met à zéro les trames inférieures à un seuil réglable (ex. -45 dB) avant transmission réseau pour éliminer les bruits de fond.
+
+### 33. 🎙️ Mode de verrouillage PTT (PTT Latch)
+* **Verrouillage d'émission :** Active la transmission vocale par simple pression sur la touche PTT et ignore le relâchement, gardant le canal ouvert jusqu'à une nouvelle pression.
+
+### 34. 🗣️ Relais d'accessibilité de synthèse vocale (TTS)
+* **Synthèse vocale locale :** Lit les sous-titres, alertes système et messages de chat en jeu localement à l'aide de l'API Windows Speech Synthesis, respectant la vie privée de l'utilisateur.
+
+### 35. 🤖 Exécuteur de macros de commandes vocales
+* **Simulateur de touches complexes :** Déclenche des macros (comme des demandes d'atterrissage, configurations d'énergie, train d'atterrissage) via des commandes vocales en simulant des pressions avec des délais configurables.
+
+### 36. 📞 Profils de sonnerie d'appel par constructeur
+* **Acoustique immersive :** Génère des sonneries de hailing cockpit personnalisées représentant les constructeurs de vaisseaux (Aegis, Anvil, Drake, Origin, RSI) par synthèse mathématique NAudio.
+
+### 37. 🎙️ Assistant de calibration audio interactif
+* **Enregistrement de test local :** Enregistre un tampon microphone de 5 secondes et le rejoue localement avec tous les effets de voix et filtres DSP appliqués pour le réglage.
+
+### 38. 📊 Graphique RSSI de l'application compagnon
+* **Diagnostics en temps réel :** Trace la latence, la gigue, les pertes de paquets et la qualité du signal RSSI sur un graphique dynamique à défilement dans l'interface web compagnon.
+
+### 39. 🎙️ Moteur de commande vocale par mot d'activation
+* **Déclenchement mains libres :** Utilise Whisper en mode local pour transcrire et exécuter automatiquement des commandes vocales après détection d'un mot d'activation (ex. « computer »).
 
 ---
 
@@ -719,7 +745,7 @@ Le package de version inclut le fichier `.streamDeckPlugin` préemballé.
 ---
 
 ### 3. Ajout et configuration d'actions
-Vous pouvez glisser et déposer l'une des 22 actions suivantes sur vos touches Stream Deck :
+Vous pouvez glisser et déposer l'une des 26 actions suivantes sur vos touches Stream Deck :
 * 🎤 **Proximity Mute** : active la mise en sourdine du microphone de proximité sortant.
 * 📻 **Radio Mute** : active la mise en sourdine du microphone radio sortant.
 * 👤 **Profile Mute** : active la désactivation du microphone du profil sortant.

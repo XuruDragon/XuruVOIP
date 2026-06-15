@@ -36,12 +36,12 @@ Das Ziel von XuruVoip ist es, Star Citizen-Gaming-Events, Rollenspiel-Organisati
 
 | Abschnitt | Beschreibung |
 | :--- | :--- |
-| [📖 Detaillierter Funktionsleitfaden](../doc/functionnalities.md) | Technische und benutzerseitige Erklärung aller über 20 implementierten Funktionen. |
+| [📖 Detaillierter Funktionsleitfaden](../doc/functionnalities.md) | Technische und benutzerseitige Erklärung aller über 40 implementierten Funktionen. |
 | [📖 Nichttechnische Benutzerhandbücher](#-nichttechnische-benutzerhandbücher) | Leicht verständliche Schritt-für-Schritt-Anleitungen für Client, Server und Stream Deck. |
 | [📸 Screenshots und Benutzeroberfläche](#-screenshots-und-benutzeroberfläche) | Visuelle Darstellung der Kundenbildschirme, des Admin-Portals und der Einstellungen. |
 | [🗂️ Projektstruktur](#️-project-structure) | Repository-Layout und Ordneraufteilung. |
 | [⚙️ Systemarchitektur](#️-system-architecture) | Das vollständige tatsächliche Workflow-Diagramm des WPF-Clients, des Go-Servers und externer Geräte. |
-| [💡 Übersicht über die Kernfunktionen](#-übersicht-über-die-kernfunktionen) | Detaillierte Aufschlüsselung der über 19 implementierten räumlichen und Netzwerkfunktionen. |
+| [💡 Übersicht über die Kernfunktionen](#-übersicht-über-die-kernfunktionen) | Detaillierte Aufschlüsselung der über 40 implementierten räumlichen und Netzwerkfunktionen. |
 | [🖥️ Go Server (Go)](#️-xuruvoip-server-go) | Anweisungen zum Erstellen, Ausführen, Bereitstellen und Konfigurieren des Servers. |
 | [🎛️ Discord Voice Bridge](#️-discord-voice-bridge-setup-guide) | Verbinden von Go-Server-Funkkanälen mit einem Discord-Sprachkanal. |
 | [📱 Companion App & Stream Deck](#-companion-app--stream-deck-integration) | Fernsteuerung des Geräts und Einrichtung der physischen Tasten des Stream Decks. |
@@ -308,7 +308,7 @@ graph TB
 * **REST API:** Macht die Endpunkte „GET /api/status“ und „POST /api/action“ für externe Integrationen verfügbar (einschließlich Intercom-Status und Simulationsbefehlen).
 
 ### 9. 🎛️ Stream Deck Plugin
-* **Stream Deck Action Pack:** Stellt 22 Aktionen zur Steuerung von Mikrofon-Stummschaltungen, Audio-Stummschaltungen, Helmvisieren und Radiofrequenzzyklen bereit.
+* **Stream Deck Action Pack:** Stellt 26 Aktionen zur Steuerung von Mikrofon-Stummschaltungen, Audio-Stummschaltungen, Helmvisieren und Radiofrequenzzyklen bereit.
 * **Dynamische Schlüsselsymbole:** Kontinuierliche WebSockets-Update-Schaltflächengrafiken (aktives Cyan vs. gedämpftes Gelb), um den aktuellen Client-Status widerzuspiegeln.
 * **Live-Frequenztitel:** Zeigt die Namen aktiver Radiosender direkt auf den physischen Stream-Deck-Schaltflächen an.
 
@@ -407,6 +407,32 @@ graph TB
 ### 31. 📱 OLED-High-Contrast-Design für die Companion App
 * **Tiefschwarzes Thema:** Bietet ein komplett flaches, tiefschwarzes Thema (`#000000`) im App-Header, um Akku auf OLED-Displays zu sparen.
 * **Speicherzustand:** Speichert das gewählte Thema im `localStorage` des Webbrowsers.
+
+---
+
+### 32. 🔊 Noise Gate DSP
+* **RMS-Schwellenwert-Gating:** Analysiert die RMS-Amplitude (Root-Mean-Square) erfasster Audioframes. Löscht Audioframes, die unter einen konfigurierbaren Schwellenwert (z. B. -45 dB) fallen, vor der Netzwerkübertragung, um Rauschen zu unterdrücken.
+
+### 33. 🎙️ PTT-Einrastmodus (PTT Latch)
+* **Umschaltung der Sprachübertragung:** Schaltet die Sprachübertragung bei PTT-Tastendruck um und ignoriert das Loslassen der Taste, sodass der Kanal bis zum erneuten Drücken geöffnet bleibt.
+
+### 34. 🗣️ Text-to-Speech (TTS) Barrierefreiheits-Relay
+* **Lokale Sprachausgabe:** Liest eingehende Chats, Untertitel und Systemwarnungen mithilfe der Windows-Sprachsynthese nur für den lokalen Spieler vor, um die Privatsphäre zu schützen.
+
+### 35. 🤖 Sprachmakro-Sequenz-Executor
+* **Simulierter Tastatur-Controller:** Übersetzt gesprochene Befehle (z. B. „Prepare for Landing“) in präzise Folgen simulierter Star Citizen-Tastaturanschläge mit konfigurierbaren Verzögerungen.
+
+### 36. 📞 Herstellerspezifische Ruftonprofile
+* **Interaktive Rufchimes:** Generiert korporative Ruftöne für Raumschiffhersteller (Aegis, Anvil, Drake, Origin, RSI) mithilfe mathematischer NAudio-Wellensynthese.
+
+### 37. 🎙️ Interaktiver Audio-Kalibrierungs-Assistent
+* **Lokaler Testpuffer:** Nimmt einen rollenden 5-Sekunden-Mikrofonpuffer auf und gibt ihn lokal mit aktiven Sprachmodulatoren und DSP-Effekten zu Testzwecken wieder.
+
+### 38. 📊 Companion App RSSI Canvas-Grafik
+* **Echtzeit-Netzwerkdiagnose:** Zeichnet Latenz-, Jitter-, Paketverlust- und RSSI-Metriken auf einer Echtzeit-Canvas-basierten Bildlaufwellengrafik in der Companion-Weboberfläche.
+
+### 39. 🎙️ Sprach-Aktivierungswort-Engine (Wake-Word)
+* **Freihändige Aktivierung:** Nutzt Offline-Whisper zur automatischen Erfassung und Ausführung von Sprachbefehlen, sobald ein Aktivierungswort (z. B. „Computer“) erkannt wird.
 
 ---
 
@@ -719,7 +745,7 @@ Das Release-Paket enthält die vorgefertigte Datei „.streamDeckPlugin“.
 ---
 
 ### 3. Aktionen hinzufügen und konfigurieren
-Sie können jede der folgenden 22 Aktionen per Drag & Drop auf Ihre Stream Deck-Tasten ziehen:
+Sie können jede der folgenden 26 Aktionen per Drag & Drop auf Ihre Stream Deck-Tasten ziehen:
 * 🎤 **Proximity Mute**: Schaltet die Stummschaltung des ausgehenden Näherungsmikrofons um.
 * 📻 **Radio-Stummschaltung**: Schaltet die Stummschaltung des ausgehenden Funkmikrofons um.
 * 👤 **Profil-Stummschaltung**: Schaltet die Stummschaltung des ausgehenden Profilmikrofons um.

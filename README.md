@@ -36,12 +36,12 @@ The goal of XuruVoip is to provide Star Citizen gaming events, roleplay organiza
 
 | Section | Description |
 | :--- | :--- |
-| [📖 Detailed Features Guide](doc/functionnalities.md) | Technical and user explanation of all 20+ implemented functionalities. |
+| [📖 Detailed Features Guide](doc/functionnalities.md) | Technical and user explanation of all 40+ implemented functionalities. |
 | [📖 Non-Technical User Guides](#-non-technical-user-guides) | Easy-to-understand step-by-step guides for Client, Server, and Stream Deck. |
 | [📸 Screenshots & UI](#-screenshots--ui) | Visual showcase of client screens, admin portal, and settings. |
 | [🗂️ Project Structure](#️-project-structure) | Repository layout and folder breakdown. |
 | [⚙️ System Architecture](#️-system-architecture) | The complete actual workflow diagram of the WPF client, Go server, and external devices. |
-| [💡 Core Features Overview](#-core-features-overview) | Detailed breakdown of the 19+ implemented spatial and networking features. |
+| [💡 Core Features Overview](#-core-features-overview) | Detailed breakdown of the 40+ implemented spatial and networking features. |
 | [🖥️ Go Server (Go)](#️-xuruvoip-server-go) | Server build, run, deployment, and configuration instructions. |
 | [🎛️ Discord Voice Bridge](#️-discord-voice-bridge-setup-guide) | Connecting Go server radio channels to a Discord Voice Channel. |
 | [📱 Companion App & Stream Deck](#-companion-app--stream-deck-integration) | Remote device control and Stream Deck physical keys setup. |
@@ -413,6 +413,30 @@ graph TB
 ### 31. 📱 Companion App OLED High-Contrast Theme
 * **Absolute Black Mode:** Toggles a flat absolute black theme (`#000000`) in the companion web header.
 * **Theme State Memory:** Saves theme preferences locally using browser `localStorage` to persist across page refreshes.
+
+### 32. 🔊 Noise Gate DSP
+* **RMS Threshold Gating:** Analyzes Root-Mean-Square (RMS) amplitude of captured audio frames. Zeroes out audio frames that fall below a configurable threshold (e.g. -45 dB) before network transmission to suppress static hiss.
+
+### 33. 🎙️ Push-to-Talk (PTT) Latch Mode
+* **Toggle Voice Transmit:** Toggles voice transmission on PTT hotkey press and ignores key release events, keeping transmission locked open until the same key is pressed again.
+
+### 34. 🗣️ Text-To-Speech (TTS) Accessibility Relay
+* **Local Speech Synthesizer:** Reads incoming text chats, subtitles, and system alerts locally to only the player using Windows Speech Synthesis, preserving user privacy.
+
+### 35. 🤖 Voice Macro Sequence Executor
+* **Command Key Simulator:** Translates spoken commands (e.g., "Prepare for Landing") into precise sequences of simulated Star Citizen keystrokes with configurable delays.
+
+### 36. 📞 Manufacturer-Specific Hailing Ringtone Profiles
+* **Corporate Audioscapes:** Generates corporate hailing chimes representing major ship manufacturers (Aegis, Anvil, Drake, Origin, RSI) using mathematical NAudio wave synthesis.
+
+### 37. 🎙️ Interactive Audio Calibration Wizard
+* **Local Diagnostics Buffer:** Records a rolling 5-second microphone audio buffer and plays it back locally with active voice modulators and DSP effects for testing.
+
+### 38. 📊 Companion App RSSI Canvas Graph
+* **Real-Time Diagnostics:** Plots latency, jitter, packet loss, and RSSI metrics on a real-time canvas-based scrolling wave graph in the Companion Web UI.
+
+### 39. 🎙️ Voice Wake-Word Engine
+* **Hands-Free Activation:** Utilizes offline Whisper speech-to-text to automatically capture and execute voice commands upon detecting a configured wake-word trigger (e.g. "computer") on local voice segments.
 
 ---
 

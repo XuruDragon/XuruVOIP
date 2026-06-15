@@ -36,7 +36,7 @@ O objetivo do XuruVoip é fornecer aos eventos de jogos Star Citizen, organizaç
 
 | Seção | Descrição |
 | :--- | :--- |
-| [📖 Guia detalhado de recursos](../doc/functionnalities.md) | Explicação técnica e do usuário de todos os mais de 20 recursos implementados. |
+| [📖 Guia detalhado de recursos](../doc/functionnalities.md) | Explicação técnica e do usuário de todos os mais de 40 recursos implementados. |
 | [📖 Guias de usuário não técnicos](#-guias-do-usuário-não-técnicos) | Guias passo a passo fáceis de entender para cliente, servidor e stream deck. |
 | [📸 Capturas de tela e IU](#-capturas-de-tela-e-interface-do-usuário) | Vitrine visual de telas de clientes, portal de administração e configurações. |
 | [🗂️ Estrutura do Projeto](#️-project-structure) | Layout do repositório e divisão de pastas. |
@@ -306,7 +306,7 @@ graph TB
 * **API REST:** Expõe endpoints `GET /api/status` e `POST /api/action` para integrações externas (incluindo o status do intercomunicador e simulação de estados).
 
 ### 9. 🎛️ Plug-in de plataforma de streaming
-* **Stream Deck Action Pack:** Expõe 22 ações para controlar silenciamentos de microfone, silenciamentos de áudio, viseiras de capacete e ciclos de radiofrequência.
+* **Stream Deck Action Pack:** Expõe 26 ações para controlar silenciamentos de microfone, silenciamentos de áudio, viseiras de capacete e ciclos de radiofrequência.
 * **Ícones de teclas dinâmicas:** Gráficos de botão de atualização contínua de WebSockets (ciano ativo versus âmbar silenciado) para refletir o estado atual do cliente.
 * **Título de frequência ao vivo:** Exibe os nomes dos canais de rádio ativos diretamente nos botões físicos do Stream Deck.
 
@@ -405,6 +405,32 @@ graph TB
 ### 31. 📱 Tema OLED de alto contraste para o aplicativo companheiro
 * **Preto absoluto:** Adiciona opção de tema preto puro (#000000) plano no cabeçalho do app companheiro.
 * **Persistência de tema:** Salva a escolha do usuário no `localStorage` do navegador.
+
+---
+
+### 32. 🔊 DSP de porta de ruído (Noise Gate)
+* **Limite RMS de silenciamento:** Analisa a amplitude RMS das tramas de captura. Zera as tramas de áudio que caem abaixo do limite configurável (ex: -45 dB) antes da transmissão para suprimir ruídos de fundo.
+
+### 33. 🎙️ Modo PTT alternado (PTT Latch)
+* **Alternar transmissão de voz:** Alterna a transmissão ao pressionar a tecla PTT e ignora a libertação da tecla, mantendo o canal aberto até que seja pressionada novamente.
+
+### 34. 🗣️ Relé de acessibilidade de texto para voz (TTS)
+* **Síntese de voz local:** Lê legendas, alertas do sistema e chats de texto locais usando a síntese de voz do Windows, preservando a privacidade do usuário.
+
+### 35. 🤖 Executor de sequências macro de voz
+* **Simulador de teclas complexas:** Traduz comandos falados (ex: "Prepare for Landing") em sequências precisas de teclas de Star Citizen simuladas com atrasos configuráveis.
+
+### 36. 📞 Perfis de toque por fabricante
+* **Aeroacústica de Hailing:** Gera toques de chamada personalizados representando os fabricantes de naves (Aegis, Anvil, Drake, Origin, RSI) usando síntese de onda NAudio.
+
+### 37. 🎙️ Assistente de calibração de áudio interativo
+* **Búfer de diagnóstico local:** Grava 5 segundos de áudio do microfone e reproduz localmente com os moduladores e efeitos de voz aplicados para teste.
+
+### 38. 📊 Gráfico RSSI na aplicação companheira
+* **Métricas em tempo real:** Desenha latência, jitter, perda de pacotes e RSSI em um gráfico de ondas em tempo real na interface web da Companion App.
+
+### 39. 🎙️ Motor de palavra de ativação por voz
+* **Ativação mãos-livres:** Utiliza Whisper offline para capturar e executar comandos de voz ao detectar palavras de ativação (ex: "computer") no áudio capturado.
 
 ---
 
@@ -717,7 +743,7 @@ O pacote de lançamento inclui o arquivo `.streamDeckPlugin` pré-empacotado.
 ---
 
 ### 3. Adicionando e configurando ações
-Você pode arrastar e soltar qualquer uma das 22 ações a seguir nas teclas do Stream Deck:
+Você pode arrastar e soltar qualquer uma das 26 ações a seguir nas teclas do Stream Deck:
 * 🎤 **Silenciar proximidade**: Alterna o silenciamento do microfone de proximidade de saída.
 * 📻 **Rádio Mudo**: Alterna o silenciamento do microfone do rádio de saída.
 * 👤 **Perfil mudo**: Alterna o silenciamento do microfone do perfil de saída.

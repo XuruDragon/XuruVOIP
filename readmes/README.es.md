@@ -36,7 +36,7 @@ El objetivo de XuruVoip es proporcionar eventos de juegos de Star Citizen, organ
 
 | Sección | Descripción |
 | :--- | :--- |
-| [📖 Guía detallada de funciones](../doc/functionnalities.md) | Explicación técnica y de usuario de las más de 20 funciones implementadas. |
+| [📖 Guía detallada de funciones](../doc/functionnalities.md) | Explicación técnica y de usuario de las más de 40 funciones implementadas. |
 | [📖 Guías de usuario no técnicas](#-guías-de-usuario-no-técnicas) | Guías paso a paso fáciles de entender para Cliente, Servidor y Stream Deck. |
 | [📸 Capturas de pantalla y interfaz de usuario](#-capturas-de-pantalla-y-interfaz-de-usuario) | Muestra visual de las pantallas de los clientes, el portal de administración y la configuración. |
 | [🗂️ Estructura del proyecto](#️-project-structure) | Diseño del repositorio y desglose de carpetas. |
@@ -306,7 +306,7 @@ graph TB
 * **API REST:** Expone los puntos finales `GET /api/status` y `POST /api/action` para integraciones externas (incluyendo el estado del intercomunicador y anulaciones de simulación).
 
 ### 9. 🎛️ Complemento Stream Deck
-* **Paquete de acción Stream Deck:** Expone 22 acciones para controlar el silenciamiento del micrófono, el silenciamiento del audio, los visores del casco y los ciclos de radiofrecuencia.
+* **Paquete de acción Stream Deck:** Expone 26 acciones para controlar el silenciamiento del micrófono, el silenciamiento del audio, los visores del casco y los ciclos de radiofrecuencia.
 * **Iconos de teclas dinámicas:** Gráficos del botón de actualización continua de WebSockets (cian activo frente a ámbar apagado) para reflejar el estado actual del cliente.
 * **Título de frecuencia en vivo:** Muestra los nombres de los canales de radio activos directamente en los botones físicos de Stream Deck.
 
@@ -405,6 +405,32 @@ graph TB
 ### 31. 📱 Tema OLED de alto contraste para la aplicación compañera
 * **Modo negro absoluto:** Cambia a un tema negro puro (#000000) plano en la cabecera de la app compañera.
 * **Memoria del tema:** Guarda la preferencia localmente usando `localStorage` del navegador.
+
+---
+
+### 32. 🔊 Puerta de ruido (Noise Gate) DSP
+* **Umbral RMS configurable:** Analiza la amplitud Root-Mean-Square (RMS) de los fotogramas capturados. Pone a cero los fotogramas que caen por debajo de un umbral (ej. -45 dB) antes de transmitirlos para suprimir el ruido de fondo.
+
+### 33. 🎙️ Modo PTT alternado (PTT Latch)
+* **Alternar transmisión de voz:** Alterna la transmisión de voz al presionar el hotkey PTT e ignora el evento de liberación de tecla, manteniendo el canal abierto hasta que se presione de nuevo.
+
+### 34. 🗣️ Relé de accesibilidad de texto a voz (TTS)
+* **Síntesis de voz local:** Lee subtítulos, alertas de sistema y chats en tiempo real de forma local utilizando Windows Speech Synthesis para respetar la privacidad del usuario.
+
+### 35. 🤖 Ejecutor de secuencias de macros de voz
+* **Simulador de teclado:** Traduce comandos de voz (ej., "Prepare for Landing") en secuencias exactas de teclas simuladas en Star Citizen con retardos configurables.
+
+### 36. 📞 Perfiles de tono de llamada por fabricante
+* **Señales acústicas corporativas:** Genera tonos de llamada específicos de fabricantes de naves (Aegis, Anvil, Drake, Origin, RSI) usando síntesis matemática de ondas con NAudio.
+
+### 37. 🎙️ Asistente interactivo de calibración de audio
+* **Búfer de diagnóstico local:** Graba un búfer de micrófono de 5 segundos y lo reproduce con los moduladores de voz y efectos DSP activos aplicados para realizar pruebas.
+
+### 38. 📊 Gráfico RSSI en la aplicación compañera
+* **Métricas en tiempo real:** Muestra métricas de latencia, fluctuación (jitter), pérdida de paquetes y RSSI en un gráfico de ondas en tiempo real en la interfaz web.
+
+### 39. 🎙️ Motor de palabras de activación por voz
+* **Activación manos libres:** Utiliza Whisper de forma local para capturar y ejecutar comandos de voz al detectar palabras clave (ej., "computer") en la voz grabada.
 
 ---
 
@@ -717,7 +743,7 @@ El paquete de lanzamiento incluye el archivo `.streamDeckPlugin` preempaquetado.
 ---
 
 ### 3. Agregar y configurar acciones
-Puedes arrastrar y soltar cualquiera de las siguientes 22 acciones en las teclas de tu Stream Deck:
+Puedes arrastrar y soltar cualquiera de las siguientes 26 acciones en las teclas de tu Stream Deck:
 * 🎤 **Silenciamiento de proximidad**: alterna el silenciamiento del micrófono de proximidad saliente.
 * 📻 **Silenciar radio**: alterna el silenciamiento del micrófono de radio saliente.
 * 👤 **Silenciar perfil**: alterna el silenciamiento del micrófono del perfil saliente.

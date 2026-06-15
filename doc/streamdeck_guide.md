@@ -29,7 +29,7 @@ Getting the plugin installed into your Stream Deck software is very simple.
    * Your Elgato Stream Deck software will open and show a message asking if you want to install it. Click **Install**.
 3. **Verify:**
    * In your Elgato Stream Deck desktop app, look at the list of actions on the right side.
-   * Scroll down until you see a category named **XuruVOIP** containing 28 actions.
+   * Scroll down until you see a category named **XuruVOIP** containing 32 actions.
 
 ---
 
@@ -63,7 +63,7 @@ Now, let's configure the physical buttons on your device.
 
 ## 🎮 Available Actions & Visual Feedback
 
-The plugin features dynamic icons and text that change in real-time based on your settings. Below is the list of all 25 implemented actions and their associated icon states:
+The plugin features dynamic icons and text that change in real-time based on your settings. Below is the list of all 32 implemented actions and their associated icon states:
 
 ### 🎤 Microphone Mute & Range Keys
 Controls microphone mute status and range for various communication levels.
@@ -166,6 +166,16 @@ Manufacturer theme visualization controls.
 | Action | UUID | Icon | Visual Feedback & Use |
 | :--- | :--- | :---: | :--- |
 | **Cycle HUD Theme** | `com.xurudragon.xuruvoip.action.cycle-theme` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/telemetry.svg" width="32" height="32" /> | Cycles through manufacturer accent themes (Aegis, Anvil, Drake, RSI, Origin). Displays the active theme name. |
+
+### ⚙️ Advanced Settings Toggles
+Allows toggling advanced audio and voice options directly from your Stream Deck keys.
+
+| Action | UUID | Icon (Disabled) | Icon (Enabled) | Visual Feedback & Use |
+| :--- | :--- | :---: | :---: | :--- |
+| **Toggle Noise Gate** | `com.xurudragon.xuruvoip.action.toggle-noise-gate` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/pluginIcon.png" width="32" height="32" /> | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/pluginIcon.png" width="32" height="32" /> | Toggles microphone Noise Gate. |
+| **Toggle PTT Latch** | `com.xurudragon.xuruvoip.action.toggle-ptt-latch` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/pluginIcon.png" width="32" height="32" /> | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/pluginIcon.png" width="32" height="32" /> | Toggles Push-to-Talk Latch mode. |
+| **Toggle TTS Relay** | `com.xurudragon.xuruvoip.action.toggle-tts` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/pluginIcon.png" width="32" height="32" /> | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/pluginIcon.png" width="32" height="32" /> | Toggles Text-To-Speech accessibility relay. |
+| **Toggle Wake Word** | `com.xurudragon.xuruvoip.action.toggle-wake-word` | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/pluginIcon.png" width="32" height="32" /> | <img src="../streamdeck/com.xurudragon.xuruvoip.sdPlugin/icons/pluginIcon.png" width="32" height="32" /> | Toggles offline voice Wake-Word engine. |
 
 ---
 

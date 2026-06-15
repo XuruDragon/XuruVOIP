@@ -44,6 +44,14 @@ Use the summary table below to navigate between the various features implemented
 | **30** | [📻 Custom Radio Squelch & Tone Generator](#30-custom-radio-squelch--tone-generator) | Custom chime frequency, chime/squelch duration | Acoustics |
 | **31** | [🎙️ Local Voice Loopback Diagnostic Mode](#31-local-voice-loopback-diagnostic-mode) | Playback local microphone with 200ms delay | Acoustics |
 | **32** | [📱 Companion App OLED High-Contrast Theme](#32-companion-app-oled-high-contrast-theme) | Absolute flat black interface theme | Companion App |
+| **33** | [🔊 Noise Gate DSP](#33-noise-gate-dsp) | Filter background noise by thresholding RMS volume | Audio |
+| **34** | [🎙️ Push-to-Talk (PTT) Latch Mode](#34-push-to-talk-ptt-latch-mode) | Toggle voice transmission on press (hands-free PTT) | General / Hotkeys |
+| **35** | [🗣️ Text-To-Speech (TTS) Accessibility Relay](#35-text-to-speech-tts-accessibility-relay) | Local speech synthesizer for captions, alerts, and chat | General / Audio |
+| **36** | [🤖 Voice Macro Sequence Executor](#36-voice-macro-sequence-executor) | Execute complex series of keystrokes via voice commands | Hotkeys |
+| **37** | [📞 Manufacturer-Specific Hailing Ringtone Profiles](#37-manufacturer-specific-hailing-ringtone-profiles) | Synthesize unique chime rings (Aegis, Anvil, Drake, RSI, Origin) | Audio |
+| **38** | [🎙️ Interactive Audio Calibration Wizard](#38-interactive-audio-calibration-wizard) | 5-second buffer recording and loopback diagnostic testing | Audio |
+| **39** | [📊 Companion App RSSI Canvas Graph](#39-companion-app-rssi-canvas-graph) | Real-time network statistics graph (RSSI, latency, jitter, loss) | Companion App / Network |
+| **40** | [🎙️ Voice Wake-Word Engine](#40-voice-wake-word-engine) | Transcribes local voice activity segment-by-segment via Whisper | General / Audio |
 
 ---
 
@@ -662,7 +670,157 @@ Provides an absolute flat black theme option in the Companion App to maximize le
 1. Open the Companion App in a mobile/tablet browser.
 2. Click the **OLED** button in the top header to toggle between the default Sci-Fi theme and the high-contrast flat black theme.
 
+---
 
+## 🔊 33. Noise Gate DSP
 
+### Description
+Filters out background noise below a configurable volume threshold by suppressing mic audio.
 
+### How It Works
+* **RMS Amplitude Check:** Computes Root-Mean-Square (RMS) amplitude of captured audio frames.
+* **Volume Threshold Gating:** If the average RMS power (converted to decibels) falls below the threshold (e.g. -45 dB), the outgoing packet buffer is cleared/zeroed out before network transmission.
 
+### How to Use
+1. Open the client Settings window and go to the **Audio** tab.
+2. Check the **Enable Noise Gate** checkbox.
+3. Use the threshold slider to adjust from -60 dB (sensitive) to -20 dB (aggressive).
+
+### Why It's Good to Have
+Eliminates static hiss, breath sounds, and keyboard clicks from being transmitted to squadmates when you are not speaking.
+
+---
+
+## 🎙️ 34. Push-to-Talk (PTT) Latch Mode
+
+### Description
+Allows toggle-style voice transmission rather than holding down a PTT key.
+
+### How It Works
+* **PTT Override:** Overrides default PTT keyhook behaviors.
+* **Toggle Transmit:** When active, pressing the PTT key toggles transmission state on. The client ignores key release events, keeping transmission active until the key is pressed a second time.
+
+### How to Use
+1. Go to Settings -> **General** or **Hotkeys** tab.
+2. Check the **Enable PTT Latch Mode** checkbox.
+3. Tap your Proximity or Radio PTT key once to begin broadcasting continuously. Tap the same key again to stop broadcasting.
+
+### Why It's Good to Have
+Provides a hands-free PTT option for long transmissions without needing voice activation (VAD), reducing finger fatigue during flight operations.
+
+---
+
+## 🗣️ 35. Text-To-Speech (TTS) Accessibility Relay
+
+### Description
+Plays incoming text chat exchanges, subtitles, and system warnings locally to the player using Windows Speech Synthesis.
+
+### How It Works
+* **Speech Synthesis:** Hooked into the text caption events, incoming game chat logs, and warning states. The client utilizes the localized `System.Speech.Synthesis.SpeechSynthesizer` to read incoming subtitles, notifications, and game chat lines directly to the user's local headset.
+* **Privacy & Efficiency:** Crucially, this relay runs entirely locally on the player's client to respect user privacy and prevent server-side CPU or network overhead.
+
+### How to Use
+1. Go to Settings -> **Audio** tab.
+2. Check the **Enable Text-to-Speech (TTS) Accessibility Relay** checkbox.
+3. Configure your desired voice settings or volume in the settings window.
+
+### Why It's Good to Have
+Improves accessibility for visually impaired players or during high-stress situations where reading subtitles or chat windows on the HUD is not feasible.
+
+---
+
+## 🤖 36. Voice Macro Sequence Executor
+
+### Description
+Runs predefined, multi-key sequences in Star Citizen using voice commands (e.g., "Prepare for Landing").
+
+### How It Works
+* **Macro Mapping:** Maps complex macros (like "Prepare for Landing" which lowers speed limits, sets VTOL, deploys landing gear, and requests landing) to structured macro scripts.
+* **Input Simulation:** Upon command validation, the voice command service uses the Win32 input simulator to execute sequence steps with precise delay intervals (e.g., 200ms) between keystrokes.
+
+### How to Use
+1. Ensure Voice Commands are enabled under Settings -> General.
+2. Hold your **Voice Command Key (PTT)** (default `V`).
+3. Speak macro triggers such as `"computer, prepare for landing"` or `"computer, prepare for combat"`, and release the key.
+
+### Why It's Good to Have
+Consolidates multiple cockpit cockpit controls into a single spoken phrase, dramatically reducing pilot workload during critical maneuvers.
+
+---
+
+## 📞 37. Manufacturer-Specific Hailing Ringtone Profiles
+
+### Description
+Synthesizes distinct corporate hailing chimes representing major ship manufacturers (Aegis, Anvil, Drake, Origin, RSI).
+
+### How It Works
+* **Signal Synthesis:** Uses NAudio's signal generators to mathematically build ringtones for incoming Ship-to-Ship calls.
+* **Manufacturer Audioscapes:** Each profile has a unique acoustic signature:
+  * **Drake:** Raw industrial buzzer and mechanical tone.
+  * **RSI:** High-tech modern multi-tone chirp.
+  * **Aegis:** Structured tactical military alert patterns.
+  * **Anvil:** Solid utilitarian warning beep.
+  * **Origin:** Sophisticated, melodic high-luxury chime.
+
+### How to Use
+1. Go to Settings -> **Audio** tab.
+2. Under **Hailing Ringtone Profile**, select your favorite manufacturer (Aegis, Anvil, Drake, Origin, RSI).
+
+### Why It's Good to Have
+Enhances aesthetic immersion. A Drake pilot hears a clunky, low-fi buzzer, while an Origin luxury touring pilot hears a sophisticated melodic chime.
+
+---
+
+## 🎙️ 38. Interactive Audio Calibration Wizard
+
+### Description
+Allows players to test and calibrate their microphone levels and voice modulations before joining group channels.
+
+### How It Works
+* **Loopback Sandbox:** Records a rolling 5-second audio buffer of the local microphone.
+* **DSP Processing:** On trigger release, the recording stops, applies current DSP effects (like voice changer presets, pitch shifts, or noise gate thresholds), and plays it back locally through the output device.
+
+### How to Use
+1. Go to Settings -> **Audio** tab.
+2. Click the **Record Test Audio** button and speak for up to 5 seconds.
+3. Click **Play Test Audio** to hear the playback with all current voice effects applied.
+
+### Why It's Good to Have
+Helps players adjust microphone gains, noise gates, and voice effects in a sandbox environment without annoying other server members.
+
+---
+
+## 📊 39. Companion App RSSI Canvas Graph
+
+### Description
+Renders real-time network diagnostic metrics (RSSI, latency, jitter, packet loss) in a styled HTML5 Canvas graph on the Companion App dashboard.
+
+### How It Works
+* **Telemetry Collection:** The client tracks communication latency, network jitter, packet sequence numbers, and computes a pseudo-RSSI (Received Signal Strength Indicator) based on signal quality.
+* **Canvas Drawing:** This is pushed to the Companion App web server via JSON. The web dashboard draws these variables on a dynamic canvas grid at 10Hz.
+
+### How to Use
+1. Ensure the Companion Server is enabled in client settings.
+2. Open the Companion App in a browser.
+3. Navigate to the new **Network** tab to view the real-time scrolling wave graph.
+
+### Why It's Good to Have
+Allows pilots or co-pilots to monitor the quality of their VoIP connection and network stability at a glance.
+
+---
+
+## 🎙️ 40. Voice Wake-Word Engine
+
+### Description
+Allows hands-free activation of offline voice commands using Whisper transcription on local voice segments.
+
+### How It Works
+* **WebRtc VAD Segmentation:** Monitored via the WebRtc VAD. When active, the capture service segments local audio into active speech buffers.
+* **Wake-Word Matching:** When speech stops, the buffer is transcribed. If the transcribed text starts with a configured wake word (e.g. "computer" or "xuru"), the voice command service processes the remaining text as an command, bypassing the need to hold a PTT hotkey.
+
+### How to Use
+1. Go to Settings -> **General** tab and check **Enable Wake-Word Engine**.
+2. Speak commands hands-free starting with your wake word, for example: `"Computer, toggle visor"`.
+
+### Why It's Good to Have
+Allows true hands-free cockpit operations, matching actual spaceship AI interactions.

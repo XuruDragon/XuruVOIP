@@ -246,6 +246,49 @@ XuruVOIP includes special features that make voice communication match your game
   * Go to Settings -> **Acoustics** tab.
   * Check **Local Mic Loopback Diagnostic** to turn on delayed side-tone playback.
 
+### 🔊 25. Noise Gate DSP
+* **What it does:** Filters out background noise below a configurable volume threshold by suppressing mic audio.
+* **How to configure it:**
+  * Under Settings -> **Audio** tab, check the **Enable Noise Gate** checkbox.
+  * Use the threshold slider to adjust from -60 dB (more sensitive) to -20 dB (more aggressive).
+
+### 🎙️ 26. Push-to-Talk (PTT) Latch Mode
+* **What it does:** Allows toggle-style voice transmission rather than holding down a PTT key.
+* **How to configure it:**
+  * Go to Settings -> **General** or **Hotkeys** tab and check **Enable PTT Latch Mode**.
+  * Press your Proximity or Radio PTT hotkey once to lock the channel open, and press it again to close it.
+
+### 🗣️ 27. Text-To-Speech (TTS) Accessibility Relay
+* **What it does:** Plays incoming text captions, subtitles, notifications, and game chat exchanges locally to only the player using Windows Speech Synthesis.
+* **How to configure it:**
+  * Go to Settings -> **Audio** tab and check **Enable Text-to-Speech (TTS) Accessibility Relay**.
+  * Configures local speech synthesis volume and settings directly within the desktop UI. Runs entirely locally for security and privacy.
+
+### 🤖 28. Voice Macro Sequence Executor
+* **What it does:** Triggers complex series of simulated hardware keystrokes in Star Citizen (such as VTOL toggles, speed limits, landing gear, and landing requests) using simple voice commands (e.g. `"prepare for landing"`).
+* **How to configure it:**
+  * Ensure voice commands are enabled, hold your Voice Command Key (PTT), and speak a command sequence (e.g., `"computer, prepare for landing"` or `"computer, prepare for combat"`).
+
+### 📞 29. Manufacturer-Specific Hailing Ringtone Profiles
+* **What it does:** Synthesizes corporate hailing chimes representing major ship manufacturers (Aegis, Anvil, Drake, Origin, RSI).
+* **How to configure it:**
+  * Go to Settings -> **Audio** tab. Under **Hailing Ringtone Profile**, select a profile from the dropdown list.
+
+### 🎙️ 30. Interactive Audio Calibration Wizard
+* **What it does:** Records a rolling 5-second audio buffer of the local microphone, applying current voice modulations and playing it back locally for diagnostic testing.
+* **How to configure it:**
+  * Go to Settings -> **Audio** tab. Click **Record Test Audio** to begin recording, then **Play Test Audio** to play it back.
+
+### 📊 31. Companion App RSSI Canvas Graph
+* **What it does:** Plots a real-time network diagnostics graph showing RSSI, latency, jitter, and packet loss on the Companion App web interface.
+* **How to configure it:**
+  * Connect to the Companion App from any browser and click the new **Network** tab to view the scrolling canvas-based network graph.
+
+### 🎙️ 32. Voice Wake-Word Engine
+* **What it does:** Allows hands-free activation of offline voice commands without holding down a PTT key by transcribing local voice segments and matching the wake-word trigger.
+* **How to configure it:**
+  * Under Settings -> **General** tab, check the **Enable Wake-Word Engine** checkbox. Speak commands starting with the wake word (e.g., `"Computer, open cargo doors"`).
+
 ---
 
 ## 📱 Using the Companion App
@@ -263,6 +306,7 @@ The Companion App allows you to control XuruVOIP from your smartphone, tablet, o
      * Displays real-time speaking status (pulsating green rings around active speakers).
      * Includes **Heading-Up** (map rotates with your movement direction) and **North-Up** orientation modes.
      * Range slider to adjust radar zoom levels from 10 meters up to 1000 meters.
+   * **📊 Network Diagnostics Tab:** Displays a real-time canvas-based network quality graph plotting latency (ms), jitter, packet loss, and simulated RSSI signal strength to monitor stability.
    * **📱 OLED High-Contrast Theme:** Toggle the OLED button in the app header to switch the interface to a pitch-black (#000000) flat theme. This theme choice is persisted across refreshes using browser localStorage.
 
 ---
