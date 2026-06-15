@@ -114,9 +114,9 @@ This file tracks features that are proposed but rejected or marked as "no-go". T
 * **Status:** No-Go
 * **Description:** Dynamically swapping light/dark web themes depending on planet daylight cycles or telemetry time.
 
-## 28. Feature 28: Voice-Triggered In-Game Screenshot Capturer (Voice Screenshots)
+## 28. Feature 28: Radio Frequency Naming & Channel Aliases (Channel Aliases)
 * **Status:** No-Go
-* **Description:** Exposing a voice command trigger to capture the game client window and save it locally.
+* **Description:** Allow players to assign custom phonetic or alpha-numeric aliases/names to radio frequencies that display on the HUD and settings dashboard.
 
 ## 29. Feature 29: Visor HUD Compass Speaker Indicators (HUD Compass Tape)
 * **Status:** No-Go
