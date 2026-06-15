@@ -654,6 +654,18 @@ public class CompanionAppService : IDisposable
             --bg-glow-1: rgba(0, 242, 254, 0.08);
             --bg-glow-2: rgba(79, 172, 254, 0.08);
         }
+        body.oled-theme {
+            --bg-color: #000000;
+            --card-bg: #000000;
+            --border-color: #222222;
+            --bg-glow-1: transparent;
+            --bg-glow-2: transparent;
+            background-image: none !important;
+        }
+        body.oled-theme .container {
+            box-shadow: none !important;
+            border-color: #222222 !important;
+        }
         * {
             box-sizing: border-box;
             margin: 0;
@@ -949,7 +961,12 @@ public class CompanionAppService : IDisposable
 </head>
 <body>
     <div class="container">
-        <h1>XuruVOIP Companion</h1>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h1 style="margin-bottom: 0;">XuruVOIP Companion</h1>
+            <button id="btn-oled-toggle" onclick="toggleOledMode()" style="background: transparent; border: 1px solid var(--border-color); border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 600; color: var(--text-color); cursor: pointer; display: flex; align-items: center; gap: 4px;">
+                🌙 OLED
+            </button>
+        </div>
 
         <!-- Tab Navigation -->
         <div class="tabs" id="tab-container">
@@ -1685,6 +1702,21 @@ public class CompanionAppService : IDisposable
         document.getElementById('slide-vol-profile').addEventListener('mouseup', () => isDraggingVolProfile = false);
         document.getElementById('slide-vol-profile').addEventListener('touchstart', () => isDraggingVolProfile = true);
         document.getElementById('slide-vol-profile').addEventListener('touchend', () => isDraggingVolProfile = false);
+
+        function toggleOledMode() {
+            const active = document.body.classList.toggle('oled-theme');
+            localStorage.setItem('oled-theme', active ? 'true' : 'false');
+            const btn = document.getElementById('btn-oled-toggle');
+            if (btn) {
+                btn.innerText = active ? '☀️ NORMAL' : '🌙 OLED';
+            }
+        }
+
+        if (localStorage.getItem('oled-theme') === 'true') {
+            document.body.classList.add('oled-theme');
+            const btn = document.getElementById('btn-oled-toggle');
+            if (btn) btn.innerText = '☀️ NORMAL';
+        }
 
         // Poll every 500ms
         setInterval(fetchStatus, 500);
