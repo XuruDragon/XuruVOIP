@@ -301,7 +301,30 @@
     <sys:String x:Key="LblHailRingtoneProfile">呼叫铃声配置文件</sys:String>
     <sys:String x:Key="LblNoiseGateThreshold">噪音门阈值: </sys:String>
     <sys:String x:Key="LblEnableWakeWord">启用语音唤醒词引擎</sys:String>
+
+    <sys:String x:Key="LblMacroStepDelay">延迟 (毫秒)</sys:String>
+    <sys:String x:Key="BtnDeleteMacro">删除宏</sys:String>
+    <sys:String x:Key="LblCustomChimeAttack">起音时间</sys:String>
+    <sys:String x:Key="TitleVoiceMacros">语音激活宏</sys:String>
+    <sys:String x:Key="LblTriggerPhrase">触发词</sys:String>
+    <sys:String x:Key="BtnMoveDown">下移</sys:String>
+    <sys:String x:Key="LblCustomChimeWaveform">波形</sys:String>
+    <sys:String x:Key="BtnPlayPreview">播放预览</sys:String>
+    <sys:String x:Key="TitleCustomChimeDesigner">自定义 PTT 提示音设计器</sys:String>
+    <sys:String x:Key="TabMacros">语音宏</sys:String>
+    <sys:String x:Key="LblNetworkDiagnostics">网络诊断</sys:String>
+    <sys:String x:Key="BtnRunDiagnostics">运行网络诊断</sys:String>
+    <sys:String x:Key="LblCustomChimeStartFreq">起始频率</sys:String>
+    <sys:String x:Key="LblMacroStepKey">模拟按键</sys:String>
+    <sys:String x:Key="LblCustomChimeEndFreq">结束频率</sys:String>
+    <sys:String x:Key="BtnAddStep">添加步骤</sys:String>
+    <sys:String x:Key="BtnAddMacro">添加宏</sys:String>
+    <sys:String x:Key="LblMacroName">宏名称</sys:String>
+    <sys:String x:Key="BtnDeleteStep">删除步骤</sys:String>
+    <sys:String x:Key="BtnMoveUp">上移</sys:String>
+    <sys:String x:Key="LblCustomChimeDecay">衰减时间</sys:String>
 </ResourceDictionary>
+
 
 
 

@@ -301,7 +301,30 @@
     <sys:String x:Key="LblHailRingtoneProfile">Hailing Ringtone Profile</sys:String>
     <sys:String x:Key="LblNoiseGateThreshold">Noise Gate Threshold: </sys:String>
     <sys:String x:Key="LblEnableWakeWord">Enable Voice Wake-Word Engine</sys:String>
+
+    <sys:String x:Key="LblMacroStepDelay">Delay (ms)</sys:String>
+    <sys:String x:Key="BtnDeleteMacro">Delete Macro</sys:String>
+    <sys:String x:Key="LblCustomChimeAttack">Attack Duration</sys:String>
+    <sys:String x:Key="TitleVoiceMacros">Voice-Activated Macros</sys:String>
+    <sys:String x:Key="LblTriggerPhrase">Trigger Phrase</sys:String>
+    <sys:String x:Key="BtnMoveDown">Move Down</sys:String>
+    <sys:String x:Key="LblCustomChimeWaveform">Waveform</sys:String>
+    <sys:String x:Key="BtnPlayPreview">Play Preview</sys:String>
+    <sys:String x:Key="TitleCustomChimeDesigner">Custom PTT Chime Designer</sys:String>
+    <sys:String x:Key="TabMacros">Voice Macros</sys:String>
+    <sys:String x:Key="LblNetworkDiagnostics">Network Diagnostics</sys:String>
+    <sys:String x:Key="BtnRunDiagnostics">Run Network Diagnostics</sys:String>
+    <sys:String x:Key="LblCustomChimeStartFreq">Start Frequency</sys:String>
+    <sys:String x:Key="LblMacroStepKey">Simulated Key</sys:String>
+    <sys:String x:Key="LblCustomChimeEndFreq">End Frequency</sys:String>
+    <sys:String x:Key="BtnAddStep">Add Step</sys:String>
+    <sys:String x:Key="BtnAddMacro">Add Macro</sys:String>
+    <sys:String x:Key="LblMacroName">Macro Name</sys:String>
+    <sys:String x:Key="BtnDeleteStep">Delete Step</sys:String>
+    <sys:String x:Key="BtnMoveUp">Move Up</sys:String>
+    <sys:String x:Key="LblCustomChimeDecay">Decay Duration</sys:String>
 </ResourceDictionary>
+
 
 
 

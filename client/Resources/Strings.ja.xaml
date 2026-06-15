@@ -301,7 +301,30 @@
     <sys:String x:Key="LblHailRingtoneProfile">呼び出し音プロファイル</sys:String>
     <sys:String x:Key="LblNoiseGateThreshold">ノイズゲートのしきい値: </sys:String>
     <sys:String x:Key="LblEnableWakeWord">音声ウェイクワードエンジンを有効にする</sys:String>
+
+    <sys:String x:Key="LblMacroStepDelay">遅延 (ms)</sys:String>
+    <sys:String x:Key="BtnDeleteMacro">マクロを削除</sys:String>
+    <sys:String x:Key="LblCustomChimeAttack">アタック時間</sys:String>
+    <sys:String x:Key="TitleVoiceMacros">音声起動マクロ</sys:String>
+    <sys:String x:Key="LblTriggerPhrase">トリガーフレーズ</sys:String>
+    <sys:String x:Key="BtnMoveDown">下へ</sys:String>
+    <sys:String x:Key="LblCustomChimeWaveform">波形</sys:String>
+    <sys:String x:Key="BtnPlayPreview">プレビュー再生</sys:String>
+    <sys:String x:Key="TitleCustomChimeDesigner">カスタムPTTチャイムデザイナー</sys:String>
+    <sys:String x:Key="TabMacros">ボイスマクロ</sys:String>
+    <sys:String x:Key="LblNetworkDiagnostics">ネットワーク診断</sys:String>
+    <sys:String x:Key="BtnRunDiagnostics">ネットワーク診断を実行</sys:String>
+    <sys:String x:Key="LblCustomChimeStartFreq">開始周波数</sys:String>
+    <sys:String x:Key="LblMacroStepKey">シミュレートするキー</sys:String>
+    <sys:String x:Key="LblCustomChimeEndFreq">終了周波数</sys:String>
+    <sys:String x:Key="BtnAddStep">ステップを追加</sys:String>
+    <sys:String x:Key="BtnAddMacro">マクロを追加</sys:String>
+    <sys:String x:Key="LblMacroName">マクロ名</sys:String>
+    <sys:String x:Key="BtnDeleteStep">ステップを削除</sys:String>
+    <sys:String x:Key="BtnMoveUp">上へ</sys:String>
+    <sys:String x:Key="LblCustomChimeDecay">ディケイ時間</sys:String>
 </ResourceDictionary>
+
 
 
 

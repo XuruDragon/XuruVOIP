@@ -301,7 +301,30 @@
     <sys:String x:Key="LblHailRingtoneProfile">Rufklingelton-Profil</sys:String>
     <sys:String x:Key="LblNoiseGateThreshold">Noise-Gate-Schwellenwert: </sys:String>
     <sys:String x:Key="LblEnableWakeWord">Aktivierungswort-Sprach-Engine aktivieren</sys:String>
+
+    <sys:String x:Key="LblMacroStepDelay">Verzögerung (ms)</sys:String>
+    <sys:String x:Key="BtnDeleteMacro">Makro löschen</sys:String>
+    <sys:String x:Key="LblCustomChimeAttack">Einschwingzeit (Attack)</sys:String>
+    <sys:String x:Key="TitleVoiceMacros">Sprachgesteuerte Makros</sys:String>
+    <sys:String x:Key="LblTriggerPhrase">Auslösesatz</sys:String>
+    <sys:String x:Key="BtnMoveDown">Nach unten</sys:String>
+    <sys:String x:Key="LblCustomChimeWaveform">Wellenform</sys:String>
+    <sys:String x:Key="BtnPlayPreview">Vorschau abspielen</sys:String>
+    <sys:String x:Key="TitleCustomChimeDesigner">Benutzerdefinierter PTT-Tondesign-Editor</sys:String>
+    <sys:String x:Key="TabMacros">Sprachmakros</sys:String>
+    <sys:String x:Key="LblNetworkDiagnostics">Netzwerkdiagnose</sys:String>
+    <sys:String x:Key="BtnRunDiagnostics">Netzwerkdiagnose ausführen</sys:String>
+    <sys:String x:Key="LblCustomChimeStartFreq">Startfrequenz</sys:String>
+    <sys:String x:Key="LblMacroStepKey">Simulierte Taste</sys:String>
+    <sys:String x:Key="LblCustomChimeEndFreq">Endfrequenz</sys:String>
+    <sys:String x:Key="BtnAddStep">Schritt hinzufügen</sys:String>
+    <sys:String x:Key="BtnAddMacro">Makro hinzufügen</sys:String>
+    <sys:String x:Key="LblMacroName">Makroname</sys:String>
+    <sys:String x:Key="BtnDeleteStep">Schritt löschen</sys:String>
+    <sys:String x:Key="BtnMoveUp">Nach oben</sys:String>
+    <sys:String x:Key="LblCustomChimeDecay">Ausschwingzeit (Decay)</sys:String>
 </ResourceDictionary>
+
 
 
 

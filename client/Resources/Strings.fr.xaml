@@ -301,7 +301,30 @@
     <sys:String x:Key="LblHailRingtoneProfile">Profil de sonnerie d'appel</sys:String>
     <sys:String x:Key="LblNoiseGateThreshold">Seuil du Noise Gate : </sys:String>
     <sys:String x:Key="LblEnableWakeWord">Activer le moteur de mot d'activation vocal</sys:String>
+
+    <sys:String x:Key="LblMacroStepDelay">Délai (ms)</sys:String>
+    <sys:String x:Key="BtnDeleteMacro">Supprimer la macro</sys:String>
+    <sys:String x:Key="LblCustomChimeAttack">Durée d'attaque</sys:String>
+    <sys:String x:Key="TitleVoiceMacros">Macros activées par la voix</sys:String>
+    <sys:String x:Key="LblTriggerPhrase">Phrase de déclenchement</sys:String>
+    <sys:String x:Key="BtnMoveDown">Descendre</sys:String>
+    <sys:String x:Key="LblCustomChimeWaveform">Forme d'onde</sys:String>
+    <sys:String x:Key="BtnPlayPreview">Lire l'aperçu</sys:String>
+    <sys:String x:Key="TitleCustomChimeDesigner">Concepteur de bip PTT personnalisé</sys:String>
+    <sys:String x:Key="TabMacros">Macros Vocales</sys:String>
+    <sys:String x:Key="LblNetworkDiagnostics">Diagnostics réseau</sys:String>
+    <sys:String x:Key="BtnRunDiagnostics">Exécuter les diagnostics réseau</sys:String>
+    <sys:String x:Key="LblCustomChimeStartFreq">Fréquence de départ</sys:String>
+    <sys:String x:Key="LblMacroStepKey">Touche simulée</sys:String>
+    <sys:String x:Key="LblCustomChimeEndFreq">Fréquence de fin</sys:String>
+    <sys:String x:Key="BtnAddStep">Ajouter une étape</sys:String>
+    <sys:String x:Key="BtnAddMacro">Ajouter la macro</sys:String>
+    <sys:String x:Key="LblMacroName">Nom de la macro</sys:String>
+    <sys:String x:Key="BtnDeleteStep">Supprimer l'étape</sys:String>
+    <sys:String x:Key="BtnMoveUp">Monter</sys:String>
+    <sys:String x:Key="LblCustomChimeDecay">Durée de décroissance</sys:String>
 </ResourceDictionary>
+
 
 
 
