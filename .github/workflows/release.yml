@@ -110,8 +110,7 @@ jobs:
           $updatedContent | Out-File $manifestPath -Encoding utf8 -Force
 
           # Package Stream Deck Plugin using official CLI
-          npm install -g @elgato/cli@latest
-          streamdeck pack streamdeck/com.xurudragon.xuruvoip.sdPlugin --output release-binaries
+          npx --yes @elgato/cli pack streamdeck/com.xurudragon.xuruvoip.sdPlugin --output release-binaries
 
           # Generate and package Stream Deck Profiles for all layouts and devices
           & pwsh streamdeck/generate_profiles.ps1
