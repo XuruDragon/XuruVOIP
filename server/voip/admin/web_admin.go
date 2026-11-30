@@ -273,8 +273,8 @@ func handleWebAdminWS(w http.ResponseWriter, r *http.Request) {
 	// Send admin welcome state
 	welcome := core.MsgAdminWelcome{
 		Type:          "admin_welcome",
-		Channels:      core.ServerConfig.ChannelsList,
-		Profiles:      core.ServerConfig.ProfilesList,
+		Channels:      core.Channels(),
+		Profiles:      core.Profiles(),
 		Players:       core.ActiveHub.GetAllPlayerStates(),
 		AnonymousMode: core.ActiveHub.GetAnonymousMode(),
 	}
@@ -307,7 +307,7 @@ func handleWebAdminWS(w http.ResponseWriter, r *http.Request) {
 			Reason: reason,
 			Value:  val,
 		}
-		
+
 		_ = session.SafeWriteJSON(response)
 	}
 
@@ -407,4 +407,3 @@ func handleAarDelete(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write([]byte(`{"ok":true}`))
 }
-

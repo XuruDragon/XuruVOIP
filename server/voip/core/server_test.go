@@ -87,13 +87,13 @@ func TestSQLiteInitAndConfig(t *testing.T) {
 	}
 
 	// Check ServerToken is populated
-	if len(ServerConfig.ServerToken) != 32 {
-		t.Errorf("Expected server token of length 32, got %d", len(ServerConfig.ServerToken))
+	if len(ServerToken()) != 32 {
+		t.Errorf("Expected server token of length 32, got %d", len(ServerToken()))
 	}
 
 	// Verify default channels
-	if len(ServerConfig.ChannelsList) != 1 || ServerConfig.ChannelsList[0] != "General" {
-		t.Errorf("Expected default channel 'General', got %v", ServerConfig.ChannelsList)
+	if len(Channels()) != 1 || Channels()[0] != "General" {
+		t.Errorf("Expected default channel 'General', got %v", Channels())
 	}
 
 	// Check that we can change server password
@@ -103,8 +103,8 @@ func TestSQLiteInitAndConfig(t *testing.T) {
 		t.Fatalf("SetServerPassword failed: %v", err)
 	}
 
-	if ServerConfig.ServerToken != newPwd {
-		t.Errorf("Expected ServerToken to be updated, got '%s'", ServerConfig.ServerToken)
+	if ServerToken() != newPwd {
+		t.Errorf("Expected ServerToken to be updated, got '%s'", ServerToken())
 	}
 
 	// Simulating restart, reload config
@@ -117,8 +117,8 @@ func TestSQLiteInitAndConfig(t *testing.T) {
 		t.Fatalf("Re-load config failed: %v", err)
 	}
 
-	if ServerConfig.ServerToken != newPwd {
-		t.Errorf("Expected reloaded ServerToken to match modified password, got '%s'", ServerConfig.ServerToken)
+	if ServerToken() != newPwd {
+		t.Errorf("Expected reloaded ServerToken to match modified password, got '%s'", ServerToken())
 	}
 }
 
@@ -795,8 +795,6 @@ func TestMultiChannelRouting(t *testing.T) {
 	}
 }
 
-
-
 // TestIPAndHwidBanning verifies manual IP and HWID bans
 func TestIPAndHwidBanning(t *testing.T) {
 	tempDir, err := os.MkdirTemp("", "xuruvoip-test-ip-hwid-ban-*")
@@ -896,7 +894,7 @@ func TestServerPasswordModes(t *testing.T) {
 		t.Fatalf("LoadOrCreateConfig failed: %v", err)
 	}
 
-	token := ServerConfig.ServerToken
+	token := ServerToken()
 	if len(token) != 32 {
 		t.Errorf("Expected server token to be generated (length 32), got '%s'", token)
 	}
@@ -906,8 +904,8 @@ func TestServerPasswordModes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SetServerPassword failed: %v", err)
 	}
-	if ServerConfig.ServerToken != "my-secret-server-pwd" {
-		t.Errorf("Expected ServerToken to be updated, got '%s'", ServerConfig.ServerToken)
+	if ServerToken() != "my-secret-server-pwd" {
+		t.Errorf("Expected ServerToken to be updated, got '%s'", ServerToken())
 	}
 
 	// 2. Test reload
@@ -919,8 +917,8 @@ func TestServerPasswordModes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadOrCreateConfig reload failed: %v", err)
 	}
-	if ServerConfig.ServerToken != "my-secret-server-pwd" {
-		t.Errorf("Expected reloaded ServerToken to match modified password, got '%s'", ServerConfig.ServerToken)
+	if ServerToken() != "my-secret-server-pwd" {
+		t.Errorf("Expected reloaded ServerToken to match modified password, got '%s'", ServerToken())
 	}
 
 	// 3. Test PublicServer mode loading
@@ -961,12 +959,12 @@ func TestShipIntercomLifecycle(t *testing.T) {
 	}
 
 	EnableIntercom = true
-	ServerConfig.ChannelsList = []string{"General", "Command"}
+	setTestChannels([]string{"General", "Command"})
 
 	// 1. Player A joins the ship
 	pA := &ActivePlayer{
-		Name:          "Alice",
-		ActiveChannel: "General",
+		Name:              "Alice",
+		ActiveChannel:     "General",
 		ListeningChannels: []string{"General"},
 	}
 	testHub.Players["Alice"] = pA
@@ -983,7 +981,7 @@ func TestShipIntercomLifecycle(t *testing.T) {
 	// Channel should be created automatically
 	chanName := "Intercom_Titan_999"
 	found := false
-	for _, ch := range ServerConfig.ChannelsList {
+	for _, ch := range Channels() {
 		if ch == chanName {
 			found = true
 			break
@@ -1007,8 +1005,8 @@ func TestShipIntercomLifecycle(t *testing.T) {
 
 	// 2. Player B joins the same ship
 	pB := &ActivePlayer{
-		Name:          "Bob",
-		ActiveChannel: "General",
+		Name:              "Bob",
+		ActiveChannel:     "General",
 		ListeningChannels: []string{"General"},
 	}
 	testHub.Players["Bob"] = pB
@@ -1051,7 +1049,7 @@ func TestShipIntercomLifecycle(t *testing.T) {
 
 	// Intercom channel should NOT be deleted because Alice is still there
 	found = false
-	for _, ch := range ServerConfig.ChannelsList {
+	for _, ch := range Channels() {
 		if ch == chanName {
 			found = true
 			break
@@ -1090,7 +1088,7 @@ func TestShipIntercomLifecycle(t *testing.T) {
 
 	// Intercom channel should be deleted now
 	found = false
-	for _, ch := range ServerConfig.ChannelsList {
+	for _, ch := range Channels() {
 		if ch == chanName {
 			found = true
 			break
@@ -1230,4 +1228,3 @@ func TestHailCallingLifecycle(t *testing.T) {
 		t.Errorf("Expected Bob to be Idle after decline, got state %d peer %s", testHub.Players["Bob"].HailState, testHub.Players["Bob"].HailPeer)
 	}
 }
-

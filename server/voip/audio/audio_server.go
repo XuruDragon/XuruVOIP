@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -66,6 +67,10 @@ func StartAudioServer(port int, certFile, keyFile string) {
 	core.Log(fmt.Sprintf("Starting UDP audio server on %s:%d...", core.BindIP, port), core.ColorBlue)
 	core.SafeGoLoop("audio stats", reportStatsLoop)
 	core.SafeGoLoop("talking sweep", sweepTalkingLoop)
+	audioPingLimit.StartEviction(core.LimiterSweepInterval, core.LimiterMaxIdle)
+
+	pool := newUDPWorkerPool(runtime.NumCPU(), udpQueueSize, handleUDPPacket)
+	defer pool.close()
 
 	buf := make([]byte, 65535)
 	for {
@@ -83,8 +88,71 @@ func StartAudioServer(port int, certFile, keyFile string) {
 
 		packet := make([]byte, n)
 		copy(packet, buf[:n])
-		core.SafeGo("UDP packet", func() { handleUDPPacket(packet, remoteAddr) })
+		pool.submit(packet, remoteAddr)
 	}
+}
+
+// udpQueueSize bounds the datagrams waiting for a worker; extra datagrams are dropped.
+const udpQueueSize = 1024
+
+type udpDatagram struct {
+	data []byte
+	addr *net.UDPAddr
+}
+
+// udpWorkerPool processes datagrams on a fixed number of goroutines fed by a bounded queue.
+type udpWorkerPool struct {
+	queue  chan udpDatagram
+	handle func([]byte, *net.UDPAddr)
+	wg     sync.WaitGroup
+}
+
+// udpDropped counts datagrams dropped because the worker queue was full.
+var udpDropped atomic.Uint64
+
+func newUDPWorkerPool(workers, queueSize int, handle func([]byte, *net.UDPAddr)) *udpWorkerPool {
+	if workers < 1 {
+		workers = 1
+	}
+	pool := &udpWorkerPool{
+		queue:  make(chan udpDatagram, queueSize),
+		handle: handle,
+	}
+	pool.wg.Add(workers)
+	for i := 0; i < workers; i++ {
+		go pool.work()
+	}
+	return pool
+}
+
+func (wp *udpWorkerPool) work() {
+	defer wp.wg.Done()
+	for d := range wp.queue {
+		wp.process(d)
+	}
+}
+
+// process handles one datagram so that a panic only loses that packet.
+func (wp *udpWorkerPool) process(d udpDatagram) {
+	defer core.RecoverPanic("UDP packet")
+	wp.handle(d.data, d.addr)
+}
+
+// submit queues a datagram without blocking and reports whether it was accepted.
+func (wp *udpWorkerPool) submit(data []byte, addr *net.UDPAddr) bool {
+	select {
+	case wp.queue <- udpDatagram{data: data, addr: addr}:
+		return true
+	default:
+		udpDropped.Add(1)
+		return false
+	}
+}
+
+// close stops the workers once the queued datagrams are handled. Only the reader may call it.
+func (wp *udpWorkerPool) close() {
+	close(wp.queue)
+	wp.wg.Wait()
 }
 
 func reportStatsLoop() {
@@ -117,6 +185,10 @@ func reportStatsLoop() {
 			}
 		}
 		core.ActiveHub.Mu.RUnlock()
+
+		if dropped := udpDropped.Swap(0); dropped > 0 {
+			core.Log(fmt.Sprintf("[STATS] %d UDP datagram(s) dropped (worker queue full)", dropped), core.ColorOrange)
+		}
 
 		if clientCount == 0 && kbs == 0 {
 			continue
@@ -214,20 +286,32 @@ func sendUDP(data []byte, addr *net.UDPAddr) {
 	}
 }
 
+// rejectLogLimit keeps UDP rejection logs to one line per source IP per window.
+var rejectLogLimit = core.NewLogLimiter(10 * time.Second)
+
+// logReject logs a UDP rejection unless ip was already logged within the rate-limit window.
+func logReject(ip, msg, color string) {
+	if rejectLogLimit.Allow(ip, time.Now()) {
+		core.Log(msg, color)
+	}
+}
+
 // handleRegisterPacket processes [0x10] [protocol u8] [sid u16 LE] [ticket 32].
+// UDP source addresses are spoofable: the audio lockout is separate from the position
+// lockout so a forged register can never block a websocket login.
 func handleRegisterPacket(packet []byte, remoteAddr *net.UDPAddr) {
 	ip := remoteAddr.IP.String()
 	if len(packet) < 2 {
 		return
 	}
 	if core.AudioLockout.IsBanned(ip) {
-		core.Log(fmt.Sprintf("REJECT UDP Audio: IP %s temporarily banned", ip), core.ColorRed)
+		logReject(ip, fmt.Sprintf("REJECT UDP Audio: IP %s temporarily banned", ip), core.ColorRed)
 		return
 	}
 
 	protocol := int(packet[1])
 	if protocol < core.MinProtocolVersion || protocol > core.MaxProtocolVersion {
-		core.Log(fmt.Sprintf("REJECT UDP Audio: Unsupported protocol %d from %s", protocol, ip), core.ColorOrange)
+		logReject(ip, fmt.Sprintf("REJECT UDP Audio: Unsupported protocol %d from %s", protocol, ip), core.ColorOrange)
 		sendUDP(core.BuildRegisterReject(core.RejectUnsupportedProtocol), remoteAddr)
 		return
 	}
@@ -247,15 +331,17 @@ func handleRegisterPacket(packet []byte, remoteAddr *net.UDPAddr) {
 	case core.AudioRegisterKeepalive:
 		sendUDP([]byte{core.PacketRegisterAck}, remoteAddr)
 	case core.AudioRegisterInvalid:
-		// Never log ticket values.
-		core.AudioLockout.RecordFailure(ip)
-		core.Log(fmt.Sprintf("REJECT UDP Audio: Invalid sid or ticket from %s (sid %d)", ip, sid), core.ColorRed)
+		// Never log ticket values. Only a wrong ticket for a connected sid counts as a failure.
+		if player != nil {
+			core.AudioLockout.RecordFailure(ip)
+		}
+		logReject(ip, fmt.Sprintf("REJECT UDP Audio: Invalid sid or ticket from %s (sid %d)", ip, sid), core.ColorRed)
 		sendUDP(core.BuildRegisterReject(core.RejectInvalidTicket), remoteAddr)
 	case core.AudioRegisterExpired:
-		core.Log(fmt.Sprintf("REJECT UDP Audio: Expired ticket from %s (client: %s)", ip, player.Name), core.ColorRed)
+		logReject(ip, fmt.Sprintf("REJECT UDP Audio: Expired ticket from %s (client: %s)", ip, player.Name), core.ColorRed)
 		sendUDP(core.BuildRegisterReject(core.RejectInvalidTicket), remoteAddr)
 	case core.AudioRegisterAddressMismatch:
-		core.Log(fmt.Sprintf("REJECT UDP Audio: Ticket of %s already bound to another address (from %s)", player.Name, ip), core.ColorRed)
+		logReject(ip, fmt.Sprintf("REJECT UDP Audio: Ticket of %s already bound to another address (from %s)", player.Name, ip), core.ColorRed)
 		sendUDP(core.BuildRegisterReject(core.RejectAddressMismatch), remoteAddr)
 	}
 }
@@ -289,13 +375,8 @@ func (m *proximityMeta) finite() bool {
 // All multi-byte fields are little-endian. prox must be non-nil for proximity audio.
 func buildRelayPacket(seq uint16, audioType byte, sid uint16, inlineName string, prox *proximityMeta, opus []byte) []byte {
 	size := 1 + 2 + 1 + 2
-	var nameBytes []byte
 	if sid == 0 {
-		nameBytes = []byte(inlineName)
-		if len(nameBytes) > 255 {
-			nameBytes = nameBytes[:255]
-		}
-		size += 1 + len(nameBytes)
+		size += 1 + min(len(inlineName), 255)
 	}
 	if audioType == core.AudioTypeProximity {
 		size += 1 + 4 + 4
@@ -304,8 +385,21 @@ func buildRelayPacket(seq uint16, audioType byte, sid uint16, inlineName string,
 		}
 	}
 	size += len(opus)
+	return appendRelayPacket(make([]byte, 0, size), seq, audioType, sid, inlineName, prox, opus)
+}
 
-	pkt := make([]byte, 0, size)
+// relayHeaderMax is the largest relay header without an inline name.
+const relayHeaderMax = 1 + 2 + 1 + 2 + 1 + 4 + 4 + 12
+
+// appendRelayPacket appends the relayed audio datagram described by buildRelayPacket to pkt.
+func appendRelayPacket(pkt []byte, seq uint16, audioType byte, sid uint16, inlineName string, prox *proximityMeta, opus []byte) []byte {
+	var nameBytes []byte
+	if sid == 0 {
+		nameBytes = []byte(inlineName)
+		if len(nameBytes) > 255 {
+			nameBytes = nameBytes[:255]
+		}
+	}
 	pkt = append(pkt, core.PacketRelayedAudio)
 	pkt = binary.LittleEndian.AppendUint16(pkt, seq)
 	pkt = append(pkt, audioType)
@@ -347,27 +441,13 @@ func handleAudioPacket(packet []byte, remoteAddr *net.UDPAddr) {
 	audioData := packet[core.AudioHeaderSize:]
 
 	// Resolve sender by bound UDP address
-	var senderName string
-	var sender *core.ActivePlayer
-	var senderSID uint16
-
-	remoteKey := remoteAddr.String()
-	core.ActiveHub.Mu.RLock()
-	for name, p := range core.ActiveHub.Players {
-		addr := p.SafeGetUDPAddr()
-		if addr != nil && addr.String() == remoteKey {
-			senderName = name
-			sender = p
-			senderSID = p.SID
-			break
-		}
-	}
-	core.ActiveHub.Mu.RUnlock()
-
-	if sender == nil || senderSID == 0 {
+	sender := core.ActiveHub.PlayerByUDPAddr(remoteAddr)
+	if sender == nil || sender.SID == 0 {
 		// Drop packets from unregistered UDP addresses
 		return
 	}
+	senderName := sender.Name
+	senderSID := sender.SID
 
 	// 2a. AAR Recording interception
 	if core.EnableAarRecording {
@@ -456,24 +536,13 @@ func handleAudioPacket(packet []byte, remoteAddr *net.UDPAddr) {
 	}
 
 	// Update player talking state
-	core.ActiveHub.Mu.Lock()
 	var broadcastTalkingMsg bool
-	var isTalkingVal bool
-	if len(audioData) > 0 {
-		if !sender.IsTalking {
-			sender.IsTalking = true
-			broadcastTalkingMsg = true
-			isTalkingVal = true
-		}
-		sender.LastTalkTime = time.Now()
+	isTalkingVal := len(audioData) > 0
+	if isTalkingVal {
+		broadcastTalkingMsg = sender.MarkTalking(time.Now())
 	} else {
-		if sender.IsTalking {
-			sender.IsTalking = false
-			broadcastTalkingMsg = true
-			isTalkingVal = false
-		}
+		broadcastTalkingMsg = sender.MarkSilent()
 	}
-	core.ActiveHub.Mu.Unlock()
 
 	if broadcastTalkingMsg {
 		core.ActiveHub.BroadcastToAdmins(core.MsgPlayerTalking{
@@ -566,6 +635,12 @@ func handleAudioPacket(packet []byte, remoteAddr *net.UDPAddr) {
 
 	if audioType == core.AudioTypeProximity {
 		// Proximity audio: package sender coordinates and relative distance
+		type proxTarget struct {
+			addr  *net.UDPAddr
+			pos   *core.Position
+			short bool
+		}
+		proxTargets := make([]proxTarget, 0, len(targets))
 		core.ActiveHub.Mu.RLock()
 		if sender.Pos == nil {
 			core.ActiveHub.Mu.RUnlock()
@@ -573,15 +648,19 @@ func handleAudioPacket(packet []byte, remoteAddr *net.UDPAddr) {
 		}
 		senderPos := *sender.Pos
 		senderProxShort := sender.ProxShort
+		for _, targetPlayer := range targets {
+			proxTargets = append(proxTargets, proxTarget{
+				addr:  targetPlayer.SafeGetUDPAddr(),
+				pos:   targetPlayer.Pos,
+				short: targetPlayer.ProxShort,
+			})
+		}
 		core.ActiveHub.Mu.RUnlock()
 
-		for _, targetPlayer := range targets {
-			targetAddr := targetPlayer.SafeGetUDPAddr()
-			core.ActiveHub.Mu.RLock()
-			targetPos := targetPlayer.Pos
-			targetProxShort := targetPlayer.ProxShort
-			core.ActiveHub.Mu.RUnlock()
-
+		// WriteToUDP copies the datagram, so one buffer is reused for every recipient.
+		buf := make([]byte, 0, relayHeaderMax+len(audioData))
+		for _, target := range proxTargets {
+			targetAddr, targetPos, targetProxShort := target.addr, target.pos, target.short
 			if targetAddr == nil || targetPos == nil {
 				continue
 			}
@@ -608,7 +687,8 @@ func handleAudioPacket(packet []byte, remoteAddr *net.UDPAddr) {
 				continue
 			}
 
-			_, _ = udpConn.WriteToUDP(buildRelayPacket(seq, core.AudioTypeProximity, senderSID, "", meta, audioData), targetAddr)
+			buf = appendRelayPacket(buf[:0], seq, core.AudioTypeProximity, senderSID, "", meta, audioData)
+			_, _ = udpConn.WriteToUDP(buf, targetAddr)
 		}
 	} else {
 		// Radio / Profile / PA / Hail audio: same packet for every target
@@ -629,15 +709,14 @@ func sweepTalkingLoop() {
 		time.Sleep(200 * time.Millisecond)
 		var timedOutPlayers []string
 
-		core.ActiveHub.Mu.Lock()
+		core.ActiveHub.Mu.RLock()
 		now := time.Now()
 		for _, player := range core.ActiveHub.Players {
-			if player.IsTalking && now.Sub(player.LastTalkTime) > 400*time.Millisecond {
-				player.IsTalking = false
+			if player.StopTalkingIfIdle(now, 400*time.Millisecond) {
 				timedOutPlayers = append(timedOutPlayers, player.Name)
 			}
 		}
-		core.ActiveHub.Mu.Unlock()
+		core.ActiveHub.Mu.RUnlock()
 
 		for _, name := range timedOutPlayers {
 			core.ActiveHub.BroadcastToAdmins(core.MsgPlayerTalking{

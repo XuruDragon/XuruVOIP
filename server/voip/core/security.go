@@ -16,10 +16,17 @@ import (
 
 // Global security managers
 var (
-	PosLockout   *AuthLockout
+	PosLockout *AuthLockout
+	// AudioLockout is fed by UDP registers whose source IP can be spoofed, so it never gates websocket logins.
 	AudioLockout *AuthLockout
 	PosLimit     *RateLimiterHub
 	AudioLimit   *RateLimiterHub
+)
+
+// Idle rate limiter eviction settings.
+const (
+	LimiterSweepInterval = time.Minute
+	LimiterMaxIdle       = 5 * time.Minute
 )
 
 // InitSecurityManagers dynamically instantiates rate limiters and auth lockout policies from config/env
@@ -180,6 +187,74 @@ func (rlh *RateLimiterHub) Forget(key interface{}) {
 	rlh.mu.Lock()
 	defer rlh.mu.Unlock()
 	delete(rlh.limiters, key)
+}
+
+// Len returns the number of tracked keys.
+func (rlh *RateLimiterHub) Len() int {
+	rlh.mu.Lock()
+	defer rlh.mu.Unlock()
+	return len(rlh.limiters)
+}
+
+// EvictIdle removes the limiters unused since now-maxIdle and returns how many were removed.
+func (rlh *RateLimiterHub) EvictIdle(now time.Time, maxIdle time.Duration) int {
+	rlh.mu.Lock()
+	defer rlh.mu.Unlock()
+	removed := 0
+	for key, limiter := range rlh.limiters {
+		if now.Sub(limiter.last) >= maxIdle {
+			delete(rlh.limiters, key)
+			removed++
+		}
+	}
+	return removed
+}
+
+// StartEviction evicts idle limiters every interval for the lifetime of the process.
+func (rlh *RateLimiterHub) StartEviction(interval, maxIdle time.Duration) {
+	SafeGoLoop("rate limiter eviction", func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for now := range ticker.C {
+			rlh.EvictIdle(now, maxIdle)
+		}
+	})
+}
+
+// logLimiterMaxKeys bounds the memory used by a LogLimiter fed with spoofed addresses.
+const logLimiterMaxKeys = 4096
+
+// LogLimiter allows at most one log line per key within a time window.
+type LogLimiter struct {
+	window time.Duration
+	mu     sync.Mutex
+	last   map[string]time.Time
+}
+
+// NewLogLimiter creates a LogLimiter with the given window.
+func NewLogLimiter(window time.Duration) *LogLimiter {
+	return &LogLimiter{window: window, last: make(map[string]time.Time)}
+}
+
+// Allow reports whether a line for key may be logged at now and records it.
+func (l *LogLimiter) Allow(key string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if t, ok := l.last[key]; ok && now.Sub(t) < l.window {
+		return false
+	}
+	if len(l.last) >= logLimiterMaxKeys {
+		for k, t := range l.last {
+			if now.Sub(t) >= l.window {
+				delete(l.last, k)
+			}
+		}
+		if len(l.last) >= logLimiterMaxKeys {
+			return false
+		}
+	}
+	l.last[key] = now
+	return true
 }
 
 // EnsureSelfSignedCert checks if self-signed TLS cert/key files exist. If not, generates them.

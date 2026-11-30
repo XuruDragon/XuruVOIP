@@ -1,12 +1,53 @@
 package admin
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"xuruvoip/server/voip/audio"
 	"xuruvoip/server/voip/core"
 )
+
+// commandError is a validation failure whose text is returned to the admin as is.
+type commandError string
+
+func (e commandError) Error() string { return string(e) }
+
+// failure maps an update error to the admin command result.
+func failure(err error) (bool, string) {
+	var ce commandError
+	if errors.As(err, &ce) {
+		return false, string(ce)
+	}
+	return false, "Error saving data"
+}
+
+// renameInList renames oldName to newName in list, rejecting a missing source or a name clash.
+func renameInList(list []string, oldName, newName, notFound string) error {
+	idx := slices.Index(list, oldName)
+	if idx < 0 {
+		return commandError(notFound)
+	}
+	for _, c := range list {
+		if strings.EqualFold(c, newName) && c != oldName {
+			return commandError("The new name already exists")
+		}
+	}
+	list[idx] = newName
+	return nil
+}
+
+// sendToPlayer queues msg for a connected player outside the hub lock.
+func sendToPlayer(name string, msg interface{}) {
+	core.ActiveHub.Mu.RLock()
+	p, ok := core.ActiveHub.Players[name]
+	core.ActiveHub.Mu.RUnlock()
+	if ok {
+		_ = p.SafeWritePosJSON(msg)
+	}
+}
 
 // ExecuteAdminCommand executes administrative commands
 func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
@@ -16,14 +57,16 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		if name == "" {
 			return false, "Empty channel name"
 		}
-		for _, c := range core.ServerConfig.ChannelsList {
-			if strings.EqualFold(c, name) {
-				return false, "This channel already exists"
+		channels, err := core.UpdateChannels(func(cur []string) ([]string, error) {
+			for _, c := range cur {
+				if strings.EqualFold(c, name) {
+					return nil, commandError("This channel already exists")
+				}
 			}
-		}
-		channels := append(core.ServerConfig.ChannelsList, name)
-		if err := core.SaveChannels(channels); err != nil {
-			return false, "Error saving data"
+			return append(cur, name), nil
+		})
+		if err != nil {
+			return failure(err)
 		}
 		core.Log(fmt.Sprintf("ADMIN: Channel '%s' added", name), core.ColorBlue)
 		core.ActiveHub.BroadcastPosMessageToAll(core.MsgChannelsList{
@@ -38,59 +81,24 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		if oldName == "" || newName == "" {
 			return false, "Invalid names"
 		}
-		found := false
-		var idx int
-		for i, c := range core.ServerConfig.ChannelsList {
-			if c == oldName {
-				found = true
-				idx = i
-				break
+		channels, err := core.UpdateChannels(func(cur []string) ([]string, error) {
+			if err := renameInList(cur, oldName, newName, "Channel not found"); err != nil {
+				return nil, err
 			}
-		}
-		if !found {
-			return false, "Channel not found"
-		}
-		for _, c := range core.ServerConfig.ChannelsList {
-			if strings.EqualFold(c, newName) && c != oldName {
-				return false, "The new name already exists"
-			}
-		}
-
-		core.ServerConfig.ChannelsList[idx] = newName
-		if err := core.SaveChannels(core.ServerConfig.ChannelsList); err != nil {
-			return false, "Error saving data"
+			return cur, nil
+		})
+		if err != nil {
+			return failure(err)
 		}
 
 		core.Log(fmt.Sprintf("ADMIN: Rename channel '%s' -> '%s'", oldName, newName), core.ColorBlue)
 		core.ActiveHub.BroadcastPosMessageToAll(core.MsgChannelsList{
 			Type:     "channels_list",
-			Channels: core.ServerConfig.ChannelsList,
+			Channels: channels,
 		})
 
 		// Migrate players on that channel
-		core.ActiveHub.Mu.Lock()
-		for _, p := range core.ActiveHub.Players {
-			modified := false
-			if p.ActiveChannel == oldName {
-				p.ActiveChannel = newName
-				modified = true
-				go core.ActiveHub.BroadcastPosMessageToAll(core.MsgPlayerChannel{
-					Type:    "player_channel",
-					Name:    p.Name,
-					Channel: newName,
-				})
-			}
-			for idx, ch := range p.ListeningChannels {
-				if ch == oldName {
-					p.ListeningChannels[idx] = newName
-					modified = true
-				}
-			}
-			if modified {
-				_ = core.DBSavePlayerState(p.Name, p.Profile, p.ActiveChannel, p.ListeningChannels)
-			}
-		}
-		core.ActiveHub.Mu.Unlock()
+		core.ActiveHub.RenameChannel(oldName, newName)
 		return true, ""
 
 	case "remove_channel":
@@ -98,22 +106,15 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		if name == "General" {
 			return false, "Cannot delete the default channel 'General'"
 		}
-		found := false
-		var idx int
-		for i, c := range core.ServerConfig.ChannelsList {
-			if c == name {
-				found = true
-				idx = i
-				break
+		channels, err := core.UpdateChannels(func(cur []string) ([]string, error) {
+			idx := slices.Index(cur, name)
+			if idx < 0 {
+				return nil, commandError("Channel not found")
 			}
-		}
-		if !found {
-			return false, "Channel not found"
-		}
-
-		channels := append(core.ServerConfig.ChannelsList[:idx], core.ServerConfig.ChannelsList[idx+1:]...)
-		if err := core.SaveChannels(channels); err != nil {
-			return false, "Error saving data"
+			return slices.Delete(cur, idx, idx+1), nil
+		})
+		if err != nil {
+			return failure(err)
 		}
 
 		core.Log(fmt.Sprintf("ADMIN: Channel '%s' removed", name), core.ColorBlue)
@@ -123,32 +124,7 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		})
 
 		// Reset players on that channel to General
-		core.ActiveHub.Mu.Lock()
-		for _, p := range core.ActiveHub.Players {
-			modified := false
-			if p.ActiveChannel == name {
-				p.ActiveChannel = "General"
-				modified = true
-				go core.ActiveHub.BroadcastPosMessageToAll(core.MsgPlayerChannel{
-					Type:    "player_channel",
-					Name:    p.Name,
-					Channel: "General",
-				})
-			}
-			var remaining []string
-			for _, ch := range p.ListeningChannels {
-				if ch != name {
-					remaining = append(remaining, ch)
-				} else {
-					modified = true
-				}
-			}
-			if modified {
-				p.ListeningChannels = remaining
-				_ = core.DBSavePlayerState(p.Name, p.Profile, p.ActiveChannel, p.ListeningChannels)
-			}
-		}
-		core.ActiveHub.Mu.Unlock()
+		core.ActiveHub.RemoveChannel(name)
 		return true, ""
 
 	case "add_profile":
@@ -156,14 +132,16 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		if name == "" {
 			return false, "Empty profile name"
 		}
-		for _, p := range core.ServerConfig.ProfilesList {
-			if strings.EqualFold(p, name) {
-				return false, "This profile already exists"
+		profiles, err := core.UpdateProfiles(func(cur []string) ([]string, error) {
+			for _, p := range cur {
+				if strings.EqualFold(p, name) {
+					return nil, commandError("This profile already exists")
+				}
 			}
-		}
-		profiles := append(core.ServerConfig.ProfilesList, name)
-		if err := core.SaveProfiles(profiles); err != nil {
-			return false, "Error saving data"
+			return append(cur, name), nil
+		})
+		if err != nil {
+			return failure(err)
 		}
 		core.Log(fmt.Sprintf("ADMIN: Profile '%s' added", name), core.ColorBlue)
 		core.ActiveHub.BroadcastPosMessageToAll(core.MsgProfilesList{
@@ -178,69 +156,37 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		if oldName == "" || newName == "" {
 			return false, "Invalid names"
 		}
-		found := false
-		var idx int
-		for i, p := range core.ServerConfig.ProfilesList {
-			if p == oldName {
-				found = true
-				idx = i
-				break
+		profiles, err := core.UpdateProfiles(func(cur []string) ([]string, error) {
+			if err := renameInList(cur, oldName, newName, "Profile not found"); err != nil {
+				return nil, err
 			}
-		}
-		if !found {
-			return false, "Profile not found"
-		}
-		for _, p := range core.ServerConfig.ProfilesList {
-			if strings.EqualFold(p, newName) && p != oldName {
-				return false, "The new name already exists"
-			}
-		}
-
-		core.ServerConfig.ProfilesList[idx] = newName
-		if err := core.SaveProfiles(core.ServerConfig.ProfilesList); err != nil {
-			return false, "Error saving data"
+			return cur, nil
+		})
+		if err != nil {
+			return failure(err)
 		}
 
 		core.Log(fmt.Sprintf("ADMIN: Rename profile '%s' -> '%s'", oldName, newName), core.ColorBlue)
 		core.ActiveHub.BroadcastPosMessageToAll(core.MsgProfilesList{
 			Type:     "profiles_list",
-			Profiles: core.ServerConfig.ProfilesList,
+			Profiles: profiles,
 		})
 
 		// Migrate players
-		core.ActiveHub.Mu.Lock()
-		for _, p := range core.ActiveHub.Players {
-			if p.Profile == oldName {
-				p.Profile = newName
-				_ = core.DBSavePlayerState(p.Name, p.Profile, p.ActiveChannel, p.ListeningChannels)
-				go core.ActiveHub.BroadcastPosMessageToAll(core.MsgPlayerProfile{
-					Type:    "player_profile",
-					Name:    p.Name,
-					Profile: newName,
-				})
-			}
-		}
-		core.ActiveHub.Mu.Unlock()
+		core.ActiveHub.RenameProfile(oldName, newName)
 		return true, ""
 
 	case "remove_profile":
 		name := strings.TrimSpace(cmd.Name)
-		found := false
-		var idx int
-		for i, p := range core.ServerConfig.ProfilesList {
-			if p == name {
-				found = true
-				idx = i
-				break
+		profiles, err := core.UpdateProfiles(func(cur []string) ([]string, error) {
+			idx := slices.Index(cur, name)
+			if idx < 0 {
+				return nil, commandError("Profile not found")
 			}
-		}
-		if !found {
-			return false, "Profile not found"
-		}
-
-		profiles := append(core.ServerConfig.ProfilesList[:idx], core.ServerConfig.ProfilesList[idx+1:]...)
-		if err := core.SaveProfiles(profiles); err != nil {
-			return false, "Error saving data"
+			return slices.Delete(cur, idx, idx+1), nil
+		})
+		if err != nil {
+			return failure(err)
 		}
 
 		core.Log(fmt.Sprintf("ADMIN: Profile '%s' removed", name), core.ColorBlue)
@@ -250,19 +196,7 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		})
 
 		// Reset players with this profile to empty
-		core.ActiveHub.Mu.Lock()
-		for _, p := range core.ActiveHub.Players {
-			if p.Profile == name {
-				p.Profile = ""
-				_ = core.DBSavePlayerState(p.Name, p.Profile, p.ActiveChannel, p.ListeningChannels)
-				go core.ActiveHub.BroadcastPosMessageToAll(core.MsgPlayerProfile{
-					Type:    "player_profile",
-					Name:    p.Name,
-					Profile: "",
-				})
-			}
-		}
-		core.ActiveHub.Mu.Unlock()
+		core.ActiveHub.ClearProfile(name)
 		return true, ""
 
 	case "assign_profile":
@@ -270,17 +204,8 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		profile := strings.TrimSpace(cmd.Name)
 
 		// Check if profile exists (or is empty to clear)
-		if profile != "" {
-			found := false
-			for _, pr := range core.ServerConfig.ProfilesList {
-				if pr == profile {
-					found = true
-					break
-				}
-			}
-			if !found {
-				return false, "Invalid profile"
-			}
+		if profile != "" && !slices.Contains(core.Profiles(), profile) {
+			return false, "Invalid profile"
 		}
 
 		if ok := core.ActiveHub.AssignProfile(player, profile); !ok {
@@ -300,29 +225,19 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		channel := strings.TrimSpace(cmd.Name)
 		valid := ""
 		if channel != "" {
-			for _, c := range core.ServerConfig.ChannelsList {
-				if c == channel {
-					valid = channel
-					break
-				}
-			}
-			if valid == "" {
+			if !slices.Contains(core.Channels(), channel) {
 				return false, "Invalid channel"
 			}
+			valid = channel
 		}
 		if ok := core.ActiveHub.UpdateChannel(player, valid); !ok {
 			return false, "Player not found"
 		}
-		core.ActiveHub.Mu.RLock()
-		p, pExists := core.ActiveHub.Players[player]
-		if pExists {
-			_ = p.SafeWritePosJSON(core.MsgPlayerChannel{
-				Type:    "player_channel",
-				Name:    player,
-				Channel: valid,
-			})
-		}
-		core.ActiveHub.Mu.RUnlock()
+		sendToPlayer(player, core.MsgPlayerChannel{
+			Type:    "player_channel",
+			Name:    player,
+			Channel: valid,
+		})
 		core.ActiveHub.BroadcastPosMessageToAll(core.MsgPlayerChannel{
 			Type:    "player_channel",
 			Name:    player,
@@ -337,29 +252,20 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 			return false, "Channels array required"
 		}
 		var channels []string
+		known := core.Channels()
 		for _, item := range valSlice {
-			if chStr, ok := item.(string); ok {
-				for _, c := range core.ServerConfig.ChannelsList {
-					if c == chStr {
-						channels = append(channels, chStr)
-						break
-					}
-				}
+			if chStr, ok := item.(string); ok && slices.Contains(known, chStr) {
+				channels = append(channels, chStr)
 			}
 		}
 		if ok := core.ActiveHub.UpdateListeningChannels(player, channels); !ok {
 			return false, "Player not found"
 		}
-		core.ActiveHub.Mu.RLock()
-		p, pExists := core.ActiveHub.Players[player]
-		if pExists {
-			_ = p.SafeWritePosJSON(core.MsgPlayerListening{
-				Type:     "player_listening",
-				Name:     player,
-				Channels: channels,
-			})
-		}
-		core.ActiveHub.Mu.RUnlock()
+		sendToPlayer(player, core.MsgPlayerListening{
+			Type:     "player_listening",
+			Name:     player,
+			Channels: channels,
+		})
 		core.ActiveHub.BroadcastPosMessageToAll(core.MsgPlayerListening{
 			Type:     "player_listening",
 			Name:     player,

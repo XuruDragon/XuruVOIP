@@ -1,10 +1,14 @@
 package core
 
 import (
+	"fmt"
 	"math"
 	"net"
+	"net/netip"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -14,16 +18,19 @@ var OnPlayerChannelChanged func(name string, profile string, newChannel string)
 
 // ActivePlayer represents the runtime state of a connected player
 type ActivePlayer struct {
-	Name              string
-	SID               uint16 // Session ID used to identify the speaker in relayed audio
-	Protocol          int    // Wire protocol version announced in join
-	ClientVersion     string // Client application version announced in join
-	PosConn           *websocket.Conn
-	PosMu             sync.Mutex
-	UDPAddr           *net.UDPAddr
-	UDPAddrMu         sync.RWMutex
-	Pos               *Position
-	HelmetOn          bool
+	Name          string
+	SID           uint16 // Session ID used to identify the speaker in relayed audio
+	Protocol      int    // Wire protocol version announced in join
+	ClientVersion string // Client application version announced in join
+	// PosConn and writer are written under both Hub.Mu (write) and PosMu.
+	PosConn   *websocket.Conn
+	PosMu     sync.Mutex
+	writer    *connWriter
+	UDPAddr   *net.UDPAddr
+	UDPAddrMu sync.RWMutex
+	Pos       *Position
+	HelmetOn  bool
+	// ActiveChannel and ListeningChannels are copy-on-write: never modify a published slice in place.
 	ActiveChannel     string
 	ListeningChannels []string
 	Profile           string
@@ -34,8 +41,8 @@ type ActivePlayer struct {
 	TicketExpires     time.Time
 	IP                string
 	Hwid              string
-	IsTalking         bool
-	LastTalkTime      time.Time
+	talking           atomic.Bool
+	lastTalkNano      atomic.Int64
 	IsRadioRepeater   bool
 	repeaterMu        sync.RWMutex
 	Language          string
@@ -57,6 +64,31 @@ func (p *ActivePlayer) SetIsRadioRepeater(active bool) {
 	p.IsRadioRepeater = active
 }
 
+// IsTalking reports whether the player is currently sending voice.
+func (p *ActivePlayer) IsTalking() bool {
+	return p.talking.Load()
+}
+
+// MarkTalking records voice activity at now and reports whether the player just started talking.
+func (p *ActivePlayer) MarkTalking(now time.Time) bool {
+	p.lastTalkNano.Store(now.UnixNano())
+	return p.talking.CompareAndSwap(false, true)
+}
+
+// MarkSilent reports whether the player just stopped talking.
+func (p *ActivePlayer) MarkSilent() bool {
+	return p.talking.CompareAndSwap(true, false)
+}
+
+// StopTalkingIfIdle stops the talking state when no voice was received for longer than idle.
+// It reports whether the state changed.
+func (p *ActivePlayer) StopTalkingIfIdle(now time.Time, idle time.Duration) bool {
+	if !p.talking.Load() || now.UnixNano()-p.lastTalkNano.Load() <= int64(idle) {
+		return false
+	}
+	return p.talking.CompareAndSwap(true, false)
+}
+
 // SafeGetUDPAddr returns the player's UDP address in a thread-safe manner
 func (p *ActivePlayer) SafeGetUDPAddr() *net.UDPAddr {
 	p.UDPAddrMu.RLock()
@@ -64,38 +96,54 @@ func (p *ActivePlayer) SafeGetUDPAddr() *net.UDPAddr {
 	return p.UDPAddr
 }
 
-// SafeSetUDPAddr sets the player's UDP address in a thread-safe manner
+// SafeSetUDPAddr sets the player's UDP address in a thread-safe manner.
+// It does not update the hub address index; server code binds addresses through the Hub.
 func (p *ActivePlayer) SafeSetUDPAddr(addr *net.UDPAddr) {
 	p.UDPAddrMu.Lock()
 	defer p.UDPAddrMu.Unlock()
 	p.UDPAddr = addr
 }
 
-// SafeWritePosJSON writes a JSON message to PosConn in a thread-safe manner
+// SafeWritePosJSON queues a JSON message for the player's position connection without blocking
 func (p *ActivePlayer) SafeWritePosJSON(msg interface{}) error {
+	data, err := encodeJSON(msg)
+	if err != nil {
+		return err
+	}
+	return p.sendRaw(data)
+}
+
+func (p *ActivePlayer) sendRaw(data []byte) error {
 	p.PosMu.Lock()
-	defer p.PosMu.Unlock()
-	if p.PosConn == nil {
+	w := p.writer
+	p.PosMu.Unlock()
+	if w == nil || !w.send(data) {
 		return websocket.ErrCloseSent
 	}
-	return p.PosConn.WriteJSON(msg)
+	return nil
 }
 
 // AdminSession represents a connected administrator connection
 type AdminSession struct {
 	Conn        *websocket.Conn
-	mu          sync.Mutex
+	writer      *connWriter
 	ConnectedAt time.Time
 }
 
-// SafeWriteJSON writes a JSON message to Admin connection in a thread-safe manner
+// SafeWriteJSON queues a JSON message for the admin connection without blocking
 func (a *AdminSession) SafeWriteJSON(msg interface{}) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.Conn == nil {
+	data, err := encodeJSON(msg)
+	if err != nil {
+		return err
+	}
+	return a.sendRaw(data)
+}
+
+func (a *AdminSession) sendRaw(data []byte) error {
+	if a.writer == nil || !a.writer.send(data) {
 		return websocket.ErrCloseSent
 	}
-	return a.Conn.WriteJSON(msg)
+	return nil
 }
 
 // Hub manages all connected clients (players & admins) and global server state
@@ -105,12 +153,162 @@ type Hub struct {
 	AnonymousMode bool
 	Mu            sync.RWMutex
 	lastSID       uint16
+
+	// udpIndex maps a bound audio address to its player. Lock order: Mu, then udpMu.
+	// A nil index is rebuilt from Players on first use.
+	udpMu    sync.RWMutex
+	udpIndex map[netip.AddrPort]*ActivePlayer
 }
 
 // Global Hub instance
 var ActiveHub = Hub{
 	Players: make(map[string]*ActivePlayer),
 	Admins:  make(map[*websocket.Conn]*AdminSession),
+}
+
+// directMsg is a message for a single player.
+type directMsg struct {
+	p   *ActivePlayer
+	msg interface{}
+}
+
+// playerSave is a player persistence write captured under Hub.Mu.
+type playerSave struct {
+	seq       uint64
+	name      string
+	profile   string
+	active    string
+	listening []string
+}
+
+// hubEffects collects the network and database work produced under Hub.Mu so that it runs after unlocking.
+type hubEffects struct {
+	direct    []directMsg
+	toPlayers []interface{}
+	toAll     []interface{}
+	saves     []playerSave
+	writers   []*connWriter
+	forget    []*websocket.Conn
+}
+
+func (fx *hubEffects) send(p *ActivePlayer, msg interface{}) {
+	fx.direct = append(fx.direct, directMsg{p: p, msg: msg})
+}
+
+// save captures the persisted fields of p. Caller holds Hub.Mu for writing.
+func (fx *hubEffects) save(p *ActivePlayer) {
+	fx.saves = append(fx.saves, playerSave{
+		seq:       playerSaveSeq.Add(1),
+		name:      p.Name,
+		profile:   p.Profile,
+		active:    p.ActiveChannel,
+		listening: p.ListeningChannels,
+	})
+}
+
+// apply runs the collected effects. It must be called without holding Hub.Mu.
+func (h *Hub) apply(fx *hubEffects) {
+	for _, w := range fx.writers {
+		w.close()
+	}
+	for _, conn := range fx.forget {
+		if PosLimit != nil {
+			PosLimit.Forget(conn)
+		}
+	}
+	for _, m := range fx.direct {
+		_ = m.p.SafeWritePosJSON(m.msg)
+	}
+	for _, msg := range fx.toPlayers {
+		h.broadcastToPlayers("", msg)
+	}
+	for _, msg := range fx.toAll {
+		h.BroadcastPosMessageToAll(msg)
+	}
+	for _, s := range fx.saves {
+		persistPlayerSave(s)
+	}
+}
+
+var (
+	playerSaveSeq atomic.Uint64
+	persistMu     sync.Mutex
+	persistedSeq  = make(map[string]uint64)
+)
+
+// persistPlayerSave writes s unless a later capture for the same player was already written.
+func persistPlayerSave(s playerSave) {
+	persistMu.Lock()
+	defer persistMu.Unlock()
+	if s.seq <= persistedSeq[s.name] {
+		return
+	}
+	persistedSeq[s.name] = s.seq
+	_ = DBSavePlayerState(s.name, s.profile, s.active, s.listening)
+}
+
+// udpKey normalizes addr so that IPv4 and IPv4-mapped IPv6 forms of the same address match.
+func udpKey(addr *net.UDPAddr) netip.AddrPort {
+	ap := addr.AddrPort()
+	return netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port())
+}
+
+// ensureUDPIndexLocked builds the address index when missing. Caller holds Mu (read or write) and udpMu for writing.
+func (h *Hub) ensureUDPIndexLocked() {
+	if h.udpIndex != nil {
+		return
+	}
+	h.udpIndex = make(map[netip.AddrPort]*ActivePlayer, len(h.Players))
+	for _, p := range h.Players {
+		if addr := p.SafeGetUDPAddr(); addr != nil {
+			h.udpIndex[udpKey(addr)] = p
+		}
+	}
+}
+
+// setUDPAddrLocked binds p to addr (nil clears the binding) and updates the address index. Caller holds Mu.
+func (h *Hub) setUDPAddrLocked(p *ActivePlayer, addr *net.UDPAddr) {
+	p.UDPAddrMu.Lock()
+	old := p.UDPAddr
+	p.UDPAddr = addr
+	p.UDPAddrMu.Unlock()
+	h.updateUDPIndex(p, old, addr)
+}
+
+// updateUDPIndex moves p from old to addr in the address index. Caller holds Mu.
+func (h *Hub) updateUDPIndex(p *ActivePlayer, old, addr *net.UDPAddr) {
+	h.udpMu.Lock()
+	defer h.udpMu.Unlock()
+	h.ensureUDPIndexLocked()
+	if old != nil {
+		if k := udpKey(old); h.udpIndex[k] == p {
+			delete(h.udpIndex, k)
+		}
+	}
+	if addr != nil {
+		h.udpIndex[udpKey(addr)] = p
+	}
+}
+
+// PlayerByUDPAddr returns the player bound to addr, or nil. It does not take Hub.Mu once the index exists.
+func (h *Hub) PlayerByUDPAddr(addr *net.UDPAddr) *ActivePlayer {
+	if addr == nil {
+		return nil
+	}
+	key := udpKey(addr)
+	h.udpMu.RLock()
+	built := h.udpIndex != nil
+	p := h.udpIndex[key]
+	h.udpMu.RUnlock()
+	if built {
+		return p
+	}
+	h.Mu.RLock()
+	defer h.Mu.RUnlock()
+	h.udpMu.Lock()
+	defer h.udpMu.Unlock()
+	h.ensureUDPIndexLocked()
+	return h.udpIndex[key]
 }
 
 // allocateSIDLocked returns a session ID in 1..65535 not used by any connected player.
@@ -190,18 +388,24 @@ func (h *Hub) VerifyAudioRegister(sid uint16, ticket string, addr *net.UDPAddr, 
 		return player, AudioRegisterInvalid
 	}
 
+	key := udpKey(addr)
 	player.UDPAddrMu.Lock()
-	defer player.UDPAddrMu.Unlock()
 	if player.UDPAddr != nil {
-		if player.UDPAddr.String() == addr.String() {
+		bound := udpKey(player.UDPAddr) == key
+		player.UDPAddrMu.Unlock()
+		if bound {
 			return player, AudioRegisterKeepalive
 		}
 		return player, AudioRegisterAddressMismatch
 	}
 	if now.After(player.TicketExpires) {
+		player.UDPAddrMu.Unlock()
 		return player, AudioRegisterExpired
 	}
 	player.UDPAddr = addr
+	player.UDPAddrMu.Unlock()
+	// Clearing a binding needs Mu for writing, so the address cannot change before the index update.
+	h.updateUDPIndex(player, nil, addr)
 	return player, AudioRegisterBound
 }
 
@@ -209,6 +413,11 @@ func (h *Hub) VerifyAudioRegister(sid uint16, ticket string, addr *net.UDPAddr, 
 // It issues a new audio ticket, clears any previous UDP address binding and returns
 // the ticket along with the player's session ID.
 func (h *Hub) RegisterPlayer(name string, conn *websocket.Conn, initialChannel string, ip string, hwid string, language string, protocol int, clientVersion string) (string, uint16) {
+	// Load persistence before locking the hub.
+	persist, hasPersist := DBGetPlayerState(name)
+
+	var fx hubEffects
+	defer h.apply(&fx)
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
@@ -216,9 +425,6 @@ func (h *Hub) RegisterPlayer(name string, conn *websocket.Conn, initialChannel s
 	p, exists := h.Players[name]
 	ticket := GenerateRandomString(32)
 	expires := time.Now().Add(120 * time.Second)
-
-	// Load persistence
-	persist, hasPersist := DBGetPlayerState(name)
 
 	activeChan := initialChannel
 	var listenChans []string
@@ -237,12 +443,20 @@ func (h *Hub) RegisterPlayer(name string, conn *websocket.Conn, initialChannel s
 	}
 
 	if exists {
-		// Close previous position socket if it exists to avoid leakage
+		// Replace the previous position socket to avoid leakage
 		p.PosMu.Lock()
-		if p.PosConn != nil && p.PosConn != conn {
-			_ = p.PosConn.Close()
+		if p.PosConn != conn {
+			if p.writer != nil {
+				fx.writers = append(fx.writers, p.writer)
+			} else if p.PosConn != nil {
+				_ = p.PosConn.Close()
+			}
+			if p.PosConn != nil {
+				fx.forget = append(fx.forget, p.PosConn)
+			}
+			p.PosConn = conn
+			p.writer = h.newPlayerWriter(conn)
 		}
-		p.PosConn = conn
 		p.PosMu.Unlock()
 		// Keep current runtime active channel, listening channels, and profile if they are already set
 		// But if they are empty, we can use the persistent/initial ones.
@@ -265,7 +479,7 @@ func (h *Hub) RegisterPlayer(name string, conn *websocket.Conn, initialChannel s
 		p.Protocol = protocol
 		p.ClientVersion = clientVersion
 		// A new join issues a new ticket and clears the UDP address binding.
-		p.SafeSetUDPAddr(nil)
+		h.setUDPAddrLocked(p, nil)
 		if p.SID == 0 {
 			p.SID = h.allocateSIDLocked()
 		}
@@ -276,6 +490,7 @@ func (h *Hub) RegisterPlayer(name string, conn *websocket.Conn, initialChannel s
 			Protocol:          protocol,
 			ClientVersion:     clientVersion,
 			PosConn:           conn,
+			writer:            h.newPlayerWriter(conn),
 			ActiveChannel:     activeChan,
 			ListeningChannels: listenChans,
 			Profile:           profile,
@@ -290,100 +505,129 @@ func (h *Hub) RegisterPlayer(name string, conn *websocket.Conn, initialChannel s
 	}
 
 	pRef := h.Players[name]
-	_ = DBSavePlayerState(name, pRef.Profile, pRef.ActiveChannel, pRef.ListeningChannels)
+	fx.save(pRef)
 
 	return ticket, pRef.SID
 }
 
-// UnregisterPosConn unregisters a player's position socket and cleans up
+// newPlayerWriter starts the writer of a player connection; a slow consumer leaves through the normal removal path.
+func (h *Hub) newPlayerWriter(conn *websocket.Conn) *connWriter {
+	if conn == nil {
+		return nil
+	}
+	return newConnWriter(conn, PingInterval, func() {
+		if name, ok := h.UnregisterPosConn(conn); ok {
+			Log(fmt.Sprintf("LEAVE: %s (connection too slow)", name), ColorOrange)
+		}
+	})
+}
+
+// removePlayerLocked removes a connected player: hail and intercom cleanup, connection close,
+// rate limiter and UDP binding release, and a "leave" broadcast once unlocked.
+// Caller holds h.Mu for writing. It reports whether the player existed.
+func (h *Hub) removePlayerLocked(name string, fx *hubEffects) bool {
+	p, ok := h.Players[name]
+	if !ok {
+		return false
+	}
+	h.disconnectCallHelperLocked(name, fx)
+	if EnableIntercom && p.Pos != nil && p.Pos.ContainerID != "" {
+		h.handleIntercomTransition(p, p.Pos.ContainerID, "", fx)
+	}
+	delete(h.Players, name)
+
+	p.PosMu.Lock()
+	conn, w := p.PosConn, p.writer
+	p.PosConn, p.writer = nil, nil
+	p.PosMu.Unlock()
+	if w != nil {
+		fx.writers = append(fx.writers, w)
+	} else if conn != nil {
+		_ = conn.Close()
+	}
+	if conn != nil {
+		fx.forget = append(fx.forget, conn)
+	}
+	h.setUDPAddrLocked(p, nil)
+	fx.toAll = append(fx.toAll, MsgPlayerLeave{Type: "leave", Name: name})
+	return true
+}
+
+// RemovePlayer removes a connected player through the common leave path and reports whether it existed.
+func (h *Hub) RemovePlayer(name string) bool {
+	var fx hubEffects
+	defer h.apply(&fx)
+	h.Mu.Lock()
+	defer h.Mu.Unlock()
+	return h.removePlayerLocked(name, &fx)
+}
+
+// UnregisterPosConn removes the player owning the given position socket.
+// It returns the player name and true when a player was removed.
 func (h *Hub) UnregisterPosConn(conn *websocket.Conn) (string, bool) {
+	if conn == nil {
+		return "", false
+	}
+	var fx hubEffects
+	defer h.apply(&fx)
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
 	for name, p := range h.Players {
 		p.PosMu.Lock()
-		isMatch := (p.PosConn == conn)
-		if isMatch {
-			p.PosConn = nil
-		}
+		isMatch := p.PosConn == conn
 		p.PosMu.Unlock()
 		if isMatch {
-			h.disconnectCallHelperLocked(name)
-			if EnableIntercom && p.Pos != nil && p.Pos.ContainerID != "" {
-				h.handleIntercomTransition(p, p.Pos.ContainerID, "")
-			}
-			delete(h.Players, name)
-			return name, true // Fully left
+			h.removePlayerLocked(name, &fx)
+			return name, true
 		}
 	}
 	return "", false
 }
 
-// KickPlayer forcibly disconnects a player by closing their sockets
+// KickPlayer forcibly disconnects a player
 func (h *Hub) KickPlayer(name string) bool {
-	h.Mu.Lock()
-	defer h.Mu.Unlock()
-
-	p, exists := h.Players[name]
-	if !exists {
-		return false
-	}
-
-	p.PosMu.Lock()
-	if p.PosConn != nil {
-		_ = p.PosConn.Close()
-		p.PosConn = nil
-	}
-	p.PosMu.Unlock()
-
-	delete(h.Players, name)
-	return true
+	return h.RemovePlayer(name)
 }
 
 // KickIP forcibly disconnects any player connecting from the specified IP address
 func (h *Hub) KickIP(ip string) {
-	h.Mu.Lock()
-	defer h.Mu.Unlock()
 	ipClean := cleanIP(ip)
 	if ipClean == "" {
 		return
 	}
+	var fx hubEffects
+	defer h.apply(&fx)
+	h.Mu.Lock()
+	defer h.Mu.Unlock()
 	for name, p := range h.Players {
 		if cleanIP(p.IP) == ipClean {
-			p.PosMu.Lock()
-			if p.PosConn != nil {
-				_ = p.PosConn.Close()
-				p.PosConn = nil
-			}
-			p.PosMu.Unlock()
-			delete(h.Players, name)
+			h.removePlayerLocked(name, &fx)
 		}
 	}
 }
 
 // KickHwid forcibly disconnects any player sharing the specified hardware ID
 func (h *Hub) KickHwid(hwid string) {
-	h.Mu.Lock()
-	defer h.Mu.Unlock()
 	hwid = strings.TrimSpace(hwid)
 	if hwid == "" {
 		return
 	}
+	var fx hubEffects
+	defer h.apply(&fx)
+	h.Mu.Lock()
+	defer h.Mu.Unlock()
 	for name, p := range h.Players {
 		if strings.EqualFold(p.Hwid, hwid) {
-			p.PosMu.Lock()
-			if p.PosConn != nil {
-				_ = p.PosConn.Close()
-				p.PosConn = nil
-			}
-			p.PosMu.Unlock()
-			delete(h.Players, name)
+			h.removePlayerLocked(name, &fx)
 		}
 	}
 }
 
 // UpdatePosition updates a player's coordinate state
 func (h *Hub) UpdatePosition(name string, pos Position) bool {
+	var fx hubEffects
+	defer h.apply(&fx)
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
@@ -412,11 +656,11 @@ func (h *Hub) UpdatePosition(name string, pos Position) bool {
 				p.HailPeer = ""
 				peer.HailState = HailStateIdle
 				peer.HailPeer = ""
-				_ = p.SafeWritePosJSON(MsgHailDisconnected{
+				fx.send(p, MsgHailDisconnected{
 					Type:   "hail_disconnected",
 					Reason: "out_of_range",
 				})
-				_ = peer.SafeWritePosJSON(MsgHailDisconnected{
+				fx.send(peer, MsgHailDisconnected{
 					Type:   "hail_disconnected",
 					Reason: "out_of_range",
 				})
@@ -425,7 +669,7 @@ func (h *Hub) UpdatePosition(name string, pos Position) bool {
 	}
 
 	if EnableIntercom {
-		h.handleIntercomTransition(p, oldContainerID, pos.ContainerID)
+		h.handleIntercomTransition(p, oldContainerID, pos.ContainerID, &fx)
 	}
 
 	return true
@@ -461,6 +705,8 @@ func (h *Hub) UpdateHelmet(name string, helmetOn bool) bool {
 
 // UpdateChannel updates a player's radio channel
 func (h *Hub) UpdateChannel(name string, channel string) bool {
+	var fx hubEffects
+	defer h.apply(&fx)
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
@@ -471,15 +717,18 @@ func (h *Hub) UpdateChannel(name string, channel string) bool {
 
 	p.ActiveChannel = channel
 	p.LastSeen = time.Now()
-	_ = DBSavePlayerState(name, p.Profile, p.ActiveChannel, p.ListeningChannels)
-	if OnPlayerChannelChanged != nil {
-		SafeGo("OnPlayerChannelChanged", func() { OnPlayerChannelChanged(name, p.Profile, channel) })
+	fx.save(p)
+	if hook := OnPlayerChannelChanged; hook != nil {
+		profile := p.Profile
+		SafeGo("OnPlayerChannelChanged", func() { hook(name, profile, channel) })
 	}
 	return true
 }
 
 // UpdateListeningChannels updates a player's listening radio channels
 func (h *Hub) UpdateListeningChannels(name string, channels []string) bool {
+	var fx hubEffects
+	defer h.apply(&fx)
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
@@ -490,7 +739,7 @@ func (h *Hub) UpdateListeningChannels(name string, channels []string) bool {
 
 	p.ListeningChannels = channels
 	p.LastSeen = time.Now()
-	_ = DBSavePlayerState(name, p.Profile, p.ActiveChannel, p.ListeningChannels)
+	fx.save(p)
 	return true
 }
 
@@ -541,6 +790,8 @@ func (h *Hub) UpdateScOnline(name string, online bool) bool {
 
 // AssignProfile sets a player's profile (role)
 func (h *Hub) AssignProfile(name string, profile string) bool {
+	var fx hubEffects
+	defer h.apply(&fx)
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
@@ -550,8 +801,104 @@ func (h *Hub) AssignProfile(name string, profile string) bool {
 	}
 
 	p.Profile = profile
-	_ = DBSavePlayerState(name, p.Profile, p.ActiveChannel, p.ListeningChannels)
+	fx.save(p)
 	return true
+}
+
+// RenameChannel moves every player from channel oldName to newName, persists them and notifies everyone.
+func (h *Hub) RenameChannel(oldName, newName string) {
+	var fx hubEffects
+	defer h.apply(&fx)
+	h.Mu.Lock()
+	defer h.Mu.Unlock()
+
+	for _, p := range h.Players {
+		modified := false
+		if p.ActiveChannel == oldName {
+			p.ActiveChannel = newName
+			modified = true
+			fx.toAll = append(fx.toAll, MsgPlayerChannel{
+				Type:    "player_channel",
+				Name:    p.Name,
+				Channel: newName,
+			})
+		}
+		if slices.Contains(p.ListeningChannels, oldName) {
+			listening := slices.Clone(p.ListeningChannels)
+			for idx, ch := range listening {
+				if ch == oldName {
+					listening[idx] = newName
+				}
+			}
+			p.ListeningChannels = listening
+			modified = true
+		}
+		if modified {
+			fx.save(p)
+		}
+	}
+}
+
+// RemoveChannel moves players of channel name to General, drops it from listening lists, persists and notifies.
+func (h *Hub) RemoveChannel(name string) {
+	var fx hubEffects
+	defer h.apply(&fx)
+	h.Mu.Lock()
+	defer h.Mu.Unlock()
+
+	for _, p := range h.Players {
+		modified := false
+		if p.ActiveChannel == name {
+			p.ActiveChannel = "General"
+			modified = true
+			fx.toAll = append(fx.toAll, MsgPlayerChannel{
+				Type:    "player_channel",
+				Name:    p.Name,
+				Channel: "General",
+			})
+		}
+		var remaining []string
+		for _, ch := range p.ListeningChannels {
+			if ch != name {
+				remaining = append(remaining, ch)
+			} else {
+				modified = true
+			}
+		}
+		if modified {
+			p.ListeningChannels = remaining
+			fx.save(p)
+		}
+	}
+}
+
+// RenameProfile moves every player from profile oldName to newName, persists them and notifies everyone.
+func (h *Hub) RenameProfile(oldName, newName string) {
+	h.replaceProfile(oldName, newName)
+}
+
+// ClearProfile removes profile name from every player holding it, persists them and notifies everyone.
+func (h *Hub) ClearProfile(name string) {
+	h.replaceProfile(name, "")
+}
+
+func (h *Hub) replaceProfile(oldName, newName string) {
+	var fx hubEffects
+	defer h.apply(&fx)
+	h.Mu.Lock()
+	defer h.Mu.Unlock()
+
+	for _, p := range h.Players {
+		if p.Profile == oldName {
+			p.Profile = newName
+			fx.save(p)
+			fx.toAll = append(fx.toAll, MsgPlayerProfile{
+				Type:    "player_profile",
+				Name:    p.Name,
+				Profile: newName,
+			})
+		}
+	}
 }
 
 // GetPlayerStateList returns the states of all players except the sender
@@ -574,7 +921,7 @@ func (h *Hub) GetPlayerStateList(excludeName string) []PlayerState {
 			Profile:           p.Profile,
 			ProxShort:         p.ProxShort,
 			ScOnline:          p.ScOnline,
-			IsTalking:         p.IsTalking,
+			IsTalking:         p.IsTalking(),
 			IsRadioRepeater:   p.GetIsRadioRepeater(),
 			Language:          p.Language,
 		})
@@ -599,7 +946,7 @@ func (h *Hub) GetAllPlayerStates() []PlayerState {
 			Profile:           p.Profile,
 			ProxShort:         p.ProxShort,
 			ScOnline:          p.ScOnline,
-			IsTalking:         p.IsTalking,
+			IsTalking:         p.IsTalking(),
 			IsRadioRepeater:   p.GetIsRadioRepeater(),
 			Language:          p.Language,
 			ClientVersion:     p.ClientVersion,
@@ -728,38 +1075,73 @@ func (h *Hub) GetAudioPlayersInProfile(senderName string) []*ActivePlayer {
 	return players
 }
 
-// BroadcastPosMessage sends a JSON message to all position clients except sender
-func (h *Hub) BroadcastPosMessage(senderName string, msg interface{}) {
+// playerTargets returns the players other than excludeName. Network writes happen after the lock is released.
+func (h *Hub) playerTargets(excludeName string) []*ActivePlayer {
 	h.Mu.RLock()
 	defer h.Mu.RUnlock()
-
+	targets := make([]*ActivePlayer, 0, len(h.Players))
 	for name, p := range h.Players {
-		if name == senderName || p.PosConn == nil {
-			continue
+		if name != excludeName {
+			targets = append(targets, p)
 		}
-		_ = p.SafeWritePosJSON(msg)
 	}
+	return targets
+}
+
+func (h *Hub) adminTargets() []*AdminSession {
+	h.Mu.RLock()
+	defer h.Mu.RUnlock()
+	targets := make([]*AdminSession, 0, len(h.Admins))
+	for _, a := range h.Admins {
+		targets = append(targets, a)
+	}
+	return targets
+}
+
+func (h *Hub) broadcastToPlayers(excludeName string, msg interface{}) {
+	data, err := encodeJSON(msg)
+	if err != nil {
+		return
+	}
+	for _, p := range h.playerTargets(excludeName) {
+		_ = p.sendRaw(data)
+	}
+}
+
+func (h *Hub) broadcastToAdmins(msg interface{}) {
+	data, err := encodeJSON(msg)
+	if err != nil {
+		return
+	}
+	for _, a := range h.adminTargets() {
+		_ = a.sendRaw(data)
+	}
+}
+
+// BroadcastPosMessage sends a JSON message to all position clients except sender
+func (h *Hub) BroadcastPosMessage(senderName string, msg interface{}) {
+	h.broadcastToPlayers(senderName, msg)
 }
 
 // BroadcastPosMessageToAll sends a JSON message to all position clients and all admins
 func (h *Hub) BroadcastPosMessageToAll(msg interface{}) {
-	h.Mu.RLock()
-	defer h.Mu.RUnlock()
-
-	for _, p := range h.Players {
-		if p.PosConn != nil {
-			_ = p.SafeWritePosJSON(msg)
-		}
+	data, err := encodeJSON(msg)
+	if err != nil {
+		return
 	}
-	for _, admin := range h.Admins {
-		if admin.Conn != nil {
-			_ = admin.SafeWriteJSON(msg)
-		}
+	for _, p := range h.playerTargets("") {
+		_ = p.sendRaw(data)
+	}
+	for _, a := range h.adminTargets() {
+		_ = a.sendRaw(data)
 	}
 }
 
-// CleanupTimeouts checks for players who haven't sent coordinates/pings within timeout window
+// CleanupTimeouts removes players who haven't sent coordinates/pings within the timeout window
+// through the common leave path and returns their names.
 func (h *Hub) CleanupTimeouts(timeout time.Duration) []string {
+	var fx hubEffects
+	defer h.apply(&fx)
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
@@ -768,14 +1150,7 @@ func (h *Hub) CleanupTimeouts(timeout time.Duration) []string {
 	for name, p := range h.Players {
 		if now.Sub(p.LastSeen) > timeout {
 			timedOut = append(timedOut, name)
-			h.disconnectCallHelperLocked(name)
-			p.PosMu.Lock()
-			if p.PosConn != nil {
-				_ = p.PosConn.Close()
-				p.PosConn = nil
-			}
-			p.PosMu.Unlock()
-			delete(h.Players, name)
+			h.removePlayerLocked(name, &fx)
 		}
 	}
 	return timedOut
@@ -790,38 +1165,39 @@ func (h *Hub) RegisterAdmin(conn *websocket.Conn) *AdminSession {
 	defer h.Mu.Unlock()
 	session := &AdminSession{
 		Conn:        conn,
+		writer:      newConnWriter(conn, 0, nil),
 		ConnectedAt: time.Now(),
 	}
 	h.Admins[conn] = session
 	return session
 }
 
-// UnregisterAdmin unregisters an admin session
+// UnregisterAdmin unregisters an admin session and stops its writer
 func (h *Hub) UnregisterAdmin(conn *websocket.Conn) {
 	h.Mu.Lock()
-	defer h.Mu.Unlock()
+	session := h.Admins[conn]
 	delete(h.Admins, conn)
+	h.Mu.Unlock()
+	if session != nil && session.writer != nil {
+		session.writer.close()
+	}
 }
 
 // BroadcastLog sends a push log message to all active admin clients
 func (h *Hub) BroadcastLog(msg string, color string) {
 	h.Mu.RLock()
-	defer h.Mu.RUnlock()
-
-	if len(h.Admins) == 0 {
+	empty := len(h.Admins) == 0
+	h.Mu.RUnlock()
+	if empty {
 		return
 	}
 
-	payload := MsgLogPush{
+	h.broadcastToAdmins(MsgLogPush{
 		Type:  "log",
 		Msg:   msg,
 		Color: color,
 		TS:    time.Now().Format("15:04:05.000"),
-	}
-
-	for _, admin := range h.Admins {
-		_ = admin.SafeWriteJSON(payload)
-	}
+	})
 }
 
 // GetAnonymousMode returns current anonymous mode state
@@ -845,31 +1221,33 @@ func (h *Hub) SetAnonymousMode(active bool) {
 
 // BroadcastToAdmins sends a JSON message to all active admin clients
 func (h *Hub) BroadcastToAdmins(msg interface{}) {
-	h.Mu.RLock()
-	defer h.Mu.RUnlock()
-
-	for _, admin := range h.Admins {
-		if admin.Conn != nil {
-			_ = admin.SafeWriteJSON(msg)
-		}
-	}
+	h.broadcastToAdmins(msg)
 }
 
-// Shutdown closes all active player connections and admin WebSocket connections cleanly
+// Shutdown closes all active player connections and admin WebSocket connections
 func (h *Hub) Shutdown() {
+	var fx hubEffects
 	h.Mu.Lock()
-	defer h.Mu.Unlock()
 	for _, p := range h.Players {
 		p.PosMu.Lock()
-		if p.PosConn != nil {
+		if p.writer != nil {
+			fx.writers = append(fx.writers, p.writer)
+		} else if p.PosConn != nil {
 			_ = p.PosConn.Close()
-			p.PosConn = nil
 		}
+		p.PosConn = nil
+		p.writer = nil
 		p.PosMu.Unlock()
 	}
-	for conn := range h.Admins {
-		_ = conn.Close()
+	for conn, session := range h.Admins {
+		if session.writer != nil {
+			fx.writers = append(fx.writers, session.writer)
+		} else {
+			_ = conn.Close()
+		}
 	}
+	h.Mu.Unlock()
+	h.apply(&fx)
 }
 
 // IntercomManager keeps track of dynamic ship intercom channel deletion countdown timers
@@ -898,8 +1276,9 @@ func isShipZone(zone string) bool {
 	return false
 }
 
-// handleIntercomTransition manages player subscription and lifecycle of dynamic ship intercom channels
-func (h *Hub) handleIntercomTransition(p *ActivePlayer, oldContainerID, newContainerID string) {
+// handleIntercomTransition manages player subscription and lifecycle of dynamic ship intercom channels.
+// Caller holds h.Mu for writing.
+func (h *Hub) handleIntercomTransition(p *ActivePlayer, oldContainerID, newContainerID string, fx *hubEffects) {
 	if oldContainerID == newContainerID {
 		return
 	}
@@ -911,7 +1290,7 @@ func (h *Hub) handleIntercomTransition(p *ActivePlayer, oldContainerID, newConta
 		if p.ActiveChannel == oldChanName {
 			p.ActiveChannel = "General"
 		}
-		_ = DBSavePlayerState(p.Name, p.Profile, p.ActiveChannel, p.ListeningChannels)
+		fx.save(p)
 
 		// Check if anyone else is left in the old ship
 		shipEmpty := true
@@ -949,28 +1328,24 @@ func (h *Hub) handleIntercomTransition(p *ActivePlayer, oldContainerID, newConta
 		ActiveIntercoms.mu.Unlock()
 
 		// Create channel if it doesn't exist
-		channelExists := false
-		for _, ch := range ServerConfig.ChannelsList {
-			if ch == newChanName {
-				channelExists = true
-				break
-			}
-		}
-
-		if !channelExists {
-			ServerConfig.ChannelsList = append(ServerConfig.ChannelsList, newChanName)
-			h.broadcastChannelsListLocked()
+		if channels, added := addTransientChannel(newChanName); added {
+			fx.toPlayers = append(fx.toPlayers, MsgChannelsList{
+				Type:     "channels_list",
+				Channels: channels,
+			})
 		}
 
 		// Add to p's listening channels
 		if !containsStringSlice(p.ListeningChannels, newChanName) {
-			p.ListeningChannels = append(p.ListeningChannels, newChanName)
-			_ = DBSavePlayerState(p.Name, p.Profile, p.ActiveChannel, p.ListeningChannels)
+			p.ListeningChannels = append(slices.Clip(p.ListeningChannels), newChanName)
+			fx.save(p)
 		}
 	}
 }
 
 func (h *Hub) deleteIntercomChannel(chanName string) {
+	var fx hubEffects
+	defer h.apply(&fx)
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
@@ -992,20 +1367,23 @@ func (h *Hub) deleteIntercomChannel(chanName string) {
 		return
 	}
 
-	// Remove from ServerConfig.ChannelsList
-	newList := make([]string, 0, len(ServerConfig.ChannelsList))
-	for _, ch := range ServerConfig.ChannelsList {
-		if ch != chanName {
-			newList = append(newList, ch)
-		}
-	}
-	ServerConfig.ChannelsList = newList
+	channels := removeTransientChannel(chanName)
 
-	// Clean up from players' active/listening channels in memory
+	// Move players off the deleted channel, notify and persist them
 	for _, p := range h.Players {
+		modified := containsStringSlice(p.ListeningChannels, chanName)
 		p.ListeningChannels = removeStringSlice(p.ListeningChannels, chanName)
 		if p.ActiveChannel == chanName {
 			p.ActiveChannel = "General"
+			modified = true
+			fx.toAll = append(fx.toAll, MsgPlayerChannel{
+				Type:    "player_channel",
+				Name:    p.Name,
+				Channel: "General",
+			})
+		}
+		if modified {
+			fx.save(p)
 		}
 	}
 
@@ -1013,20 +1391,10 @@ func (h *Hub) deleteIntercomChannel(chanName string) {
 	delete(ActiveIntercoms.deletions, chanName)
 	ActiveIntercoms.mu.Unlock()
 
-	h.broadcastChannelsListLocked()
-}
-
-func (h *Hub) broadcastChannelsListLocked() {
-	msg := struct {
-		Type     string   `json:"type"`
-		Channels []string `json:"channels"`
-	}{
+	fx.toPlayers = append(fx.toPlayers, MsgChannelsList{
 		Type:     "channels_list",
-		Channels: ServerConfig.ChannelsList,
-	}
-	for _, p := range h.Players {
-		_ = p.SafeWritePosJSON(msg)
-	}
+		Channels: channels,
+	})
 }
 
 func removeStringSlice(slice []string, s string) []string {
@@ -1048,7 +1416,8 @@ func containsStringSlice(slice []string, s string) bool {
 	return false
 }
 
-func (h *Hub) disconnectCallHelperLocked(name string) {
+// disconnectCallHelperLocked resets the hail state of name and its peer. Caller holds h.Mu for writing.
+func (h *Hub) disconnectCallHelperLocked(name string, fx *hubEffects) {
 	p, ok := h.Players[name]
 	if !ok || p.HailState == HailStateIdle || p.HailPeer == "" {
 		return
@@ -1057,7 +1426,7 @@ func (h *Hub) disconnectCallHelperLocked(name string) {
 	if ok2 && peer.HailPeer == name {
 		peer.HailState = HailStateIdle
 		peer.HailPeer = ""
-		_ = peer.SafeWritePosJSON(MsgHailDisconnected{
+		fx.send(peer, MsgHailDisconnected{
 			Type:   "hail_disconnected",
 			Reason: "peer_disconnected",
 		})
@@ -1067,6 +1436,8 @@ func (h *Hub) disconnectCallHelperLocked(name string) {
 }
 
 func (h *Hub) HandleHailRequest(senderName string, targetName string) {
+	var fx hubEffects
+	defer h.apply(&fx)
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
@@ -1077,7 +1448,7 @@ func (h *Hub) HandleHailRequest(senderName string, targetName string) {
 		return
 	}
 	if !ok2 {
-		_ = sender.SafeWritePosJSON(MsgHailError{
+		fx.send(sender, MsgHailError{
 			Type:   "hail_error",
 			Reason: "target_offline",
 		})
@@ -1086,7 +1457,7 @@ func (h *Hub) HandleHailRequest(senderName string, targetName string) {
 
 	// Distance check: within 5,000m
 	if sender.Pos == nil || target.Pos == nil || sender.Pos.Zone != target.Pos.Zone {
-		_ = sender.SafeWritePosJSON(MsgHailError{
+		fx.send(sender, MsgHailError{
 			Type:   "hail_error",
 			Reason: "out_of_range",
 		})
@@ -1099,7 +1470,7 @@ func (h *Hub) HandleHailRequest(senderName string, targetName string) {
 	dist := math.Sqrt(dx*dx + dy*dy + dz*dz)
 
 	if dist > 5000.0 {
-		_ = sender.SafeWritePosJSON(MsgHailError{
+		fx.send(sender, MsgHailError{
 			Type:   "hail_error",
 			Reason: "out_of_range",
 		})
@@ -1108,7 +1479,7 @@ func (h *Hub) HandleHailRequest(senderName string, targetName string) {
 
 	// Busy check
 	if target.HailState != HailStateIdle {
-		_ = sender.SafeWritePosJSON(MsgHailError{
+		fx.send(sender, MsgHailError{
 			Type:   "hail_error",
 			Reason: "busy",
 		})
@@ -1122,17 +1493,19 @@ func (h *Hub) HandleHailRequest(senderName string, targetName string) {
 	target.HailPeer = senderName
 
 	// Send messages
-	_ = sender.SafeWritePosJSON(MsgHailRinging{
+	fx.send(sender, MsgHailRinging{
 		Type: "hail_ringing",
 		Peer: targetName,
 	})
-	_ = target.SafeWritePosJSON(MsgHailIncoming{
+	fx.send(target, MsgHailIncoming{
 		Type: "hail_incoming",
 		Peer: senderName,
 	})
 }
 
 func (h *Hub) HandleHailAccept(name string) {
+	var fx hubEffects
+	defer h.apply(&fx)
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
@@ -1147,7 +1520,7 @@ func (h *Hub) HandleHailAccept(name string) {
 		// peer disconnected or canceled
 		player.HailState = HailStateIdle
 		player.HailPeer = ""
-		_ = player.SafeWritePosJSON(MsgHailDisconnected{
+		fx.send(player, MsgHailDisconnected{
 			Type:   "hail_disconnected",
 			Reason: "peer_unavailable",
 		})
@@ -1158,17 +1531,19 @@ func (h *Hub) HandleHailAccept(name string) {
 	player.HailState = HailStateConnected
 	peer.HailState = HailStateConnected
 
-	_ = player.SafeWritePosJSON(MsgHailConnected{
+	fx.send(player, MsgHailConnected{
 		Type: "hail_connected",
 		Peer: peerName,
 	})
-	_ = peer.SafeWritePosJSON(MsgHailConnected{
+	fx.send(peer, MsgHailConnected{
 		Type: "hail_connected",
 		Peer: name,
 	})
 }
 
 func (h *Hub) HandleHailDecline(name string) {
+	var fx hubEffects
+	defer h.apply(&fx)
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
@@ -1181,7 +1556,7 @@ func (h *Hub) HandleHailDecline(name string) {
 	player.HailState = HailStateIdle
 	player.HailPeer = ""
 
-	_ = player.SafeWritePosJSON(MsgHailDisconnected{
+	fx.send(player, MsgHailDisconnected{
 		Type:   "hail_disconnected",
 		Reason: "ended",
 	})
@@ -1190,7 +1565,7 @@ func (h *Hub) HandleHailDecline(name string) {
 	if ok2 && peer.HailPeer == name {
 		peer.HailState = HailStateIdle
 		peer.HailPeer = ""
-		_ = peer.SafeWritePosJSON(MsgHailDisconnected{
+		fx.send(peer, MsgHailDisconnected{
 			Type:   "hail_disconnected",
 			Reason: "declined_or_ended",
 		})
