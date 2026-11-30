@@ -56,7 +56,7 @@ func joinOnce(t *testing.T, url, name, password string) (string, string) {
 	conn := dialPositions(t, url)
 	defer conn.Close()
 
-	join := map[string]string{"type": "join", "token": testServerToken, "name": name, "password": password}
+	join := map[string]interface{}{"type": "join", "protocol": core.ProtocolVersion, "token": testServerToken, "name": name, "password": password}
 	if err := conn.WriteJSON(join); err != nil {
 		t.Fatalf("WriteJSON failed: %v", err)
 	}

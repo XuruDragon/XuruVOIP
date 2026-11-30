@@ -75,7 +75,13 @@ func main() {
 	if detail == "generated" {
 		core.Log("Self-signed TLS certificates generated successfully", core.ColorGreen)
 	}
+	if fingerprint, err := core.CertificateFingerprintSHA256(certPath); err == nil {
+		core.Log(fmt.Sprintf("TLS certificate SHA-256 fingerprint: %s", fingerprint), core.ColorBlue)
+	} else {
+		core.Log(fmt.Sprintf("Failed to compute TLS certificate fingerprint: %v", err), core.ColorOrange)
+	}
 	core.Log("TLS enabled: servers configured with WSS://", core.ColorGreen)
+	core.Log(fmt.Sprintf("Protocol version   : %d (accepted %d to %d)", core.ProtocolVersion, core.MinProtocolVersion, core.MaxProtocolVersion), core.ColorBlue)
 
 	// 4. Start servers in separate goroutines
 	publicModeStr := "DISABLED (server password required)"

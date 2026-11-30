@@ -104,6 +104,7 @@ func TestServerLoadSimulation(t *testing.T) {
 			// Authenticate on Position Server
 			joinMsg := core.MsgJoin{
 				Type:     "join",
+				Protocol: core.ProtocolVersion,
 				Token:    "testsecret32characterlongtokenok",
 				Name:     clientName,
 				Password: clientPassword,
@@ -147,14 +148,10 @@ func TestServerLoadSimulation(t *testing.T) {
 			}
 			defer audioConn.Close()
 
-			// UDP Registration: [0xFF] [NameLen] [Name] [AudioTicket]
-			nameBytes := []byte(clientName)
-			nameLen := len(nameBytes)
-			regPacket := make([]byte, 2+nameLen+32)
-			regPacket[0] = 0xFF
-			regPacket[1] = byte(nameLen)
-			copy(regPacket[2:], nameBytes)
-			copy(regPacket[2+nameLen:], []byte(audioTicket))
+			// UDP Registration: [0x10] [Protocol u8] [SID u16 LE] [AudioTicket (32)]
+			regPacket := []byte{core.PacketRegister, core.ProtocolVersion}
+			regPacket = binary.LittleEndian.AppendUint16(regPacket, welcome.MySID)
+			regPacket = append(regPacket, []byte(audioTicket)...)
 
 			_, err = audioConn.Write(regPacket)
 			if err != nil {
@@ -162,11 +159,11 @@ func TestServerLoadSimulation(t *testing.T) {
 				return
 			}
 
-			// Read ACK: 0xFE
+			// Read ACK: 0x11
 			_ = audioConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
-			ackBuf := make([]byte, 1)
+			ackBuf := make([]byte, 16)
 			n, err := audioConn.Read(ackBuf)
-			if err != nil || n < 1 || ackBuf[0] != 0xFE {
+			if err != nil || n != 1 || ackBuf[0] != core.PacketRegisterAck {
 				t.Logf("[%s] UDP ACK read failed: %v", clientName, err)
 				return
 			}
@@ -193,7 +190,7 @@ func TestServerLoadSimulation(t *testing.T) {
 					if err != nil {
 						break
 					}
-					if n >= 3 {
+					if n >= 6 && buf[0] == core.PacketRelayedAudio {
 						atomic.AddInt64(&totalAudioReceived, 1)
 					}
 				}
@@ -230,10 +227,11 @@ func TestServerLoadSimulation(t *testing.T) {
 
 				// 2. Send simulated talking audio frame (25% chance of talking each tick)
 				if id%4 == 0 {
-					audioFrame := make([]byte, 23) // [Seq (2)] [Type (1)] [Dummy voice data (20)]
-					binary.BigEndian.PutUint16(audioFrame[0:2], uint16(step*10))
-					audioFrame[2] = core.AudioTypeProximity
-					for idx := 3; idx < len(audioFrame); idx++ {
+					audioFrame := make([]byte, 24) // [0x01] [Seq u16 LE] [Type (1)] [Dummy voice data (20)]
+					audioFrame[0] = core.PacketAudio
+					binary.LittleEndian.PutUint16(audioFrame[1:3], uint16(step*10))
+					audioFrame[3] = core.AudioTypeProximity
+					for idx := 4; idx < len(audioFrame); idx++ {
 						audioFrame[idx] = byte(id + idx)
 					}
 					_, _ = audioConn.Write(audioFrame)

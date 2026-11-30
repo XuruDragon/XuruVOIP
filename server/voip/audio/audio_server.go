@@ -27,6 +27,8 @@ var (
 	radioChannelFrames = make(map[string]uint64)
 	profileFrames      = make(map[string]uint64)
 
+	audioPingLimit = core.NewPingLimiter()
+
 	activeRecordings       = make(map[string]*RecordingSession)
 	activeRecordingTargets = make(map[string]bool)
 	aarMu                  sync.Mutex
@@ -75,7 +77,7 @@ func StartAudioServer(port int, certFile, keyFile string) {
 			continue
 		}
 
-		if n < 1 {
+		if n < 1 || n > core.MaxAudioPayloadBytes {
 			continue
 		}
 
@@ -176,106 +178,194 @@ func reportStatsLoop() {
 	}
 }
 
+// handleUDPPacket dispatches a datagram received on the audio port by its packet type.
+// Oversized datagrams and unknown packet types are dropped silently.
 func handleUDPPacket(packet []byte, remoteAddr *net.UDPAddr) {
+	if len(packet) < 1 || len(packet) > core.MaxAudioPayloadBytes || remoteAddr == nil {
+		return
+	}
+
+	switch packet[0] {
+	case core.PacketAudio:
+		handleAudioPacket(packet, remoteAddr)
+	case core.PacketRegister:
+		handleRegisterPacket(packet, remoteAddr)
+	case core.PacketPing:
+		handlePingPacket(packet, remoteAddr)
+	}
+}
+
+// handlePingPacket answers a diagnostics ping with a pong carrying the same payload.
+func handlePingPacket(packet []byte, remoteAddr *net.UDPAddr) {
+	reply := core.BuildPong(packet)
+	if reply == nil || udpConn == nil {
+		return
+	}
+	if !audioPingLimit.Allow(remoteAddr.IP.String()) {
+		return
+	}
+	_, _ = udpConn.WriteToUDP(reply, remoteAddr)
+}
+
+// sendUDP writes a datagram to addr when the audio socket is open.
+func sendUDP(data []byte, addr *net.UDPAddr) {
+	if udpConn != nil && addr != nil {
+		_, _ = udpConn.WriteToUDP(data, addr)
+	}
+}
+
+// handleRegisterPacket processes [0x10] [protocol u8] [sid u16 LE] [ticket 32].
+func handleRegisterPacket(packet []byte, remoteAddr *net.UDPAddr) {
 	ip := remoteAddr.IP.String()
-	packetType := packet[0]
-
-	// 0. UDP Echo / Diagnostics packet: [0xFD] ...
-	if packetType == 0xFD {
-		if udpConn != nil {
-			_, _ = udpConn.WriteToUDP(packet, remoteAddr)
-		}
+	if len(packet) < 2 {
+		return
+	}
+	if core.AudioLockout.IsBanned(ip) {
+		core.Log(fmt.Sprintf("REJECT UDP Audio: IP %s temporarily banned", ip), core.ColorRed)
 		return
 	}
 
-	// 1. Handshake & Registration packet: [0xFF] [NameLen] [Name (NameLen)] [AudioTicket (32)]
-	if packetType == 0xFF {
-		if len(packet) < 2 {
-			return
-		}
-		nameLen := int(packet[1])
-		if len(packet) < 2+nameLen+32 {
-			return
-		}
-		name := string(packet[2 : 2+nameLen])
-		ticket := string(packet[2+nameLen : 2+nameLen+32])
+	protocol := int(packet[1])
+	if protocol < core.MinProtocolVersion || protocol > core.MaxProtocolVersion {
+		core.Log(fmt.Sprintf("REJECT UDP Audio: Unsupported protocol %d from %s", protocol, ip), core.ColorOrange)
+		sendUDP(core.BuildRegisterReject(core.RejectUnsupportedProtocol), remoteAddr)
+		return
+	}
 
-		if core.AudioLockout.IsBanned(ip) {
-			core.Log(fmt.Sprintf("REJECT UDP Audio: IP %s temporarily banned", ip), core.ColorRed)
-			return
-		}
+	if len(packet) != core.RegisterPacketSize {
+		return
+	}
+	sid := binary.LittleEndian.Uint16(packet[2:4])
+	ticket := string(packet[4 : 4+core.AudioTicketLength])
 
-		core.ActiveHub.Mu.RLock()
-		player, exists := core.ActiveHub.Players[name]
-		core.ActiveHub.Mu.RUnlock()
-
-		if !exists {
-			core.AudioLockout.RecordFailure(ip)
-			core.Log(fmt.Sprintf("REJECT UDP Audio: Invalid registration from %s (unknown client: %s)", ip, name), core.ColorRed)
-			return
-		}
-
-		// Validate ticket. Never log ticket values.
-		if player.AudioTicket == "" || !core.ConstantTimeCompare(ticket, player.AudioTicket) {
-			core.AudioLockout.RecordFailure(ip)
-			core.Log(fmt.Sprintf("REJECT UDP Audio: Invalid ticket from %s (client: %s)", ip, name), core.ColorRed)
-			return
-		}
-
-		// An expired ticket may only refresh the address it is already bound to (keepalive).
-		// Binding a new address requires a ticket that has not expired yet.
-		oldAddr := player.SafeGetUDPAddr()
-		sameAddr := oldAddr != nil && oldAddr.String() == remoteAddr.String()
-		if !sameAddr && time.Now().After(player.TicketExpires) {
-			core.AudioLockout.RecordFailure(ip)
-			core.Log(fmt.Sprintf("REJECT UDP Audio: Expired ticket from %s (client: %s)", ip, name), core.ColorRed)
-			return
-		}
-
+	player, result := core.ActiveHub.VerifyAudioRegister(sid, ticket, remoteAddr, time.Now())
+	switch result {
+	case core.AudioRegisterBound:
 		core.AudioLockout.RecordSuccess(ip)
-		if !sameAddr {
-			player.SafeSetUDPAddr(remoteAddr)
-			core.Log(fmt.Sprintf("JOIN UDP Audio: %s (%s)", name, ip), core.ColorGreen)
-		}
-
-		// Reply ACK: [0xFE]
-		if udpConn != nil {
-			_, _ = udpConn.WriteToUDP([]byte{0xFE}, remoteAddr)
-		}
-		return
+		core.Log(fmt.Sprintf("JOIN UDP Audio: %s (%s, sid %d)", player.Name, ip, sid), core.ColorGreen)
+		sendUDP([]byte{core.PacketRegisterAck}, remoteAddr)
+	case core.AudioRegisterKeepalive:
+		sendUDP([]byte{core.PacketRegisterAck}, remoteAddr)
+	case core.AudioRegisterInvalid:
+		// Never log ticket values.
+		core.AudioLockout.RecordFailure(ip)
+		core.Log(fmt.Sprintf("REJECT UDP Audio: Invalid sid or ticket from %s (sid %d)", ip, sid), core.ColorRed)
+		sendUDP(core.BuildRegisterReject(core.RejectInvalidTicket), remoteAddr)
+	case core.AudioRegisterExpired:
+		core.Log(fmt.Sprintf("REJECT UDP Audio: Expired ticket from %s (client: %s)", ip, player.Name), core.ColorRed)
+		sendUDP(core.BuildRegisterReject(core.RejectInvalidTicket), remoteAddr)
+	case core.AudioRegisterAddressMismatch:
+		core.Log(fmt.Sprintf("REJECT UDP Audio: Ticket of %s already bound to another address (from %s)", player.Name, ip), core.ColorRed)
+		sendUDP(core.BuildRegisterReject(core.RejectAddressMismatch), remoteAddr)
 	}
+}
 
-	// 2. Audio Processing (Rate Limited)
+// proximityMeta holds the proximity metadata of a relayed audio packet.
+type proximityMeta struct {
+	Spatial  bool
+	Distance float32
+	MaxRange float32
+	X, Y, Z  float32
+}
+
+// finite reports whether every float field that will be serialized is finite.
+func (m *proximityMeta) finite() bool {
+	values := []float32{m.Distance, m.MaxRange}
+	if m.Spatial {
+		values = append(values, m.X, m.Y, m.Z)
+	}
+	for _, v := range values {
+		f := float64(v)
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return false
+		}
+	}
+	return true
+}
+
+// buildRelayPacket builds a relayed audio datagram:
+// [0x02] [seq u16] [audio_type u8] [sid u16] {sid == 0: [name_len u8] [name]}
+// {proximity: [spatial u8] [distance f32] [max_range f32] {spatial: [x f32] [y f32] [z f32]}} [opus].
+// All multi-byte fields are little-endian. prox must be non-nil for proximity audio.
+func buildRelayPacket(seq uint16, audioType byte, sid uint16, inlineName string, prox *proximityMeta, opus []byte) []byte {
+	size := 1 + 2 + 1 + 2
+	var nameBytes []byte
+	if sid == 0 {
+		nameBytes = []byte(inlineName)
+		if len(nameBytes) > 255 {
+			nameBytes = nameBytes[:255]
+		}
+		size += 1 + len(nameBytes)
+	}
+	if audioType == core.AudioTypeProximity {
+		size += 1 + 4 + 4
+		if prox.Spatial {
+			size += 12
+		}
+	}
+	size += len(opus)
+
+	pkt := make([]byte, 0, size)
+	pkt = append(pkt, core.PacketRelayedAudio)
+	pkt = binary.LittleEndian.AppendUint16(pkt, seq)
+	pkt = append(pkt, audioType)
+	pkt = binary.LittleEndian.AppendUint16(pkt, sid)
+	if sid == 0 {
+		pkt = append(pkt, byte(len(nameBytes)))
+		pkt = append(pkt, nameBytes...)
+	}
+	if audioType == core.AudioTypeProximity {
+		if prox.Spatial {
+			pkt = append(pkt, 1)
+		} else {
+			pkt = append(pkt, 0)
+		}
+		pkt = binary.LittleEndian.AppendUint32(pkt, math.Float32bits(prox.Distance))
+		pkt = binary.LittleEndian.AppendUint32(pkt, math.Float32bits(prox.MaxRange))
+		if prox.Spatial {
+			pkt = binary.LittleEndian.AppendUint32(pkt, math.Float32bits(prox.X))
+			pkt = binary.LittleEndian.AppendUint32(pkt, math.Float32bits(prox.Y))
+			pkt = binary.LittleEndian.AppendUint32(pkt, math.Float32bits(prox.Z))
+		}
+	}
+	return append(pkt, opus...)
+}
+
+// handleAudioPacket processes [0x01] [seq u16 LE] [audio_type u8] [opus payload].
+// The sender is identified by its bound source address.
+func handleAudioPacket(packet []byte, remoteAddr *net.UDPAddr) {
+	ip := remoteAddr.IP.String()
 	if !core.AudioLimit.Allow(ip) {
 		return
 	}
-
-	// Audio Format: [Seq (2)] [AudioType (1)] [OpusPayload]
-	if len(packet) < 3 || len(packet) > core.MaxAudioPayloadBytes {
+	if len(packet) < core.AudioHeaderSize {
 		return
 	}
 
-	seq := binary.BigEndian.Uint16(packet[0:2])
-	audioType := packet[2]
-	audioData := packet[3:]
+	seq := binary.LittleEndian.Uint16(packet[1:3])
+	audioType := packet[3]
+	audioData := packet[core.AudioHeaderSize:]
 
-	// Resolve sender by UDP address
+	// Resolve sender by bound UDP address
 	var senderName string
 	var sender *core.ActivePlayer
+	var senderSID uint16
 
+	remoteKey := remoteAddr.String()
 	core.ActiveHub.Mu.RLock()
 	for name, p := range core.ActiveHub.Players {
 		addr := p.SafeGetUDPAddr()
-		if addr != nil && addr.String() == remoteAddr.String() {
+		if addr != nil && addr.String() == remoteKey {
 			senderName = name
 			sender = p
+			senderSID = p.SID
 			break
 		}
 	}
 	core.ActiveHub.Mu.RUnlock()
 
-	if sender == nil {
-		// Drop packets from unregistered UDP ports
+	if sender == nil || senderSID == 0 {
+		// Drop packets from unregistered UDP addresses
 		return
 	}
 
@@ -470,13 +560,6 @@ func handleUDPPacket(packet []byte, remoteAddr *net.UDPAddr) {
 		return
 	}
 
-	nameBytes := []byte(senderName)
-	nameLen := len(nameBytes)
-	if nameLen > 255 {
-		nameBytes = nameBytes[:255]
-		nameLen = 255
-	}
-
 	if udpConn == nil {
 		return
 	}
@@ -491,11 +574,6 @@ func handleUDPPacket(packet []byte, remoteAddr *net.UDPAddr) {
 		senderPos := *sender.Pos
 		senderProxShort := sender.ProxShort
 		core.ActiveHub.Mu.RUnlock()
-
-		metaSize := 1 + 4 + 4
-		if core.SpatialAudioEnabled {
-			metaSize += 12
-		}
 
 		for _, targetPlayer := range targets {
 			targetAddr := targetPlayer.SafeGetUDPAddr()
@@ -518,42 +596,23 @@ func handleUDPPacket(packet []byte, remoteAddr *net.UDPAddr) {
 				maxRange = 10.0
 			}
 
-			// Format: [Seq (2)] [AudioType (1)] [NameLen (1)] [Name (NameLen)] [SpatialEnabled (1)] [Distance (4)] [MaxRange (4)] [SpeakerX/Y/Z (12 - optional)] [AudioData]
-			packetToSend := make([]byte, 2+1+1+nameLen+metaSize+len(audioData))
-			binary.BigEndian.PutUint16(packetToSend[0:2], seq)
-			packetToSend[2] = core.AudioTypeProximity
-			packetToSend[3] = byte(nameLen)
-			copy(packetToSend[4:], nameBytes)
-
-			offset := 4 + nameLen
-			if core.SpatialAudioEnabled {
-				packetToSend[offset] = 1
-			} else {
-				packetToSend[offset] = 0
+			meta := &proximityMeta{
+				Spatial:  core.SpatialAudioEnabled,
+				Distance: float32(dist),
+				MaxRange: float32(maxRange),
+				X:        float32(senderPos.X),
+				Y:        float32(senderPos.Y),
+				Z:        float32(senderPos.Z),
+			}
+			if !meta.finite() {
+				continue
 			}
 
-			binary.LittleEndian.PutUint32(packetToSend[offset+1:], math.Float32bits(float32(dist)))
-			binary.LittleEndian.PutUint32(packetToSend[offset+5:], math.Float32bits(float32(maxRange)))
-
-			if core.SpatialAudioEnabled {
-				binary.LittleEndian.PutUint32(packetToSend[offset+9:], math.Float32bits(float32(senderPos.X)))
-				binary.LittleEndian.PutUint32(packetToSend[offset+13:], math.Float32bits(float32(senderPos.Y)))
-				binary.LittleEndian.PutUint32(packetToSend[offset+17:], math.Float32bits(float32(senderPos.Z)))
-			}
-
-			copy(packetToSend[offset+metaSize:], audioData)
-
-			_, _ = udpConn.WriteToUDP(packetToSend, targetAddr)
+			_, _ = udpConn.WriteToUDP(buildRelayPacket(seq, core.AudioTypeProximity, senderSID, "", meta, audioData), targetAddr)
 		}
 	} else {
-		// Radio / Profile audio: Broadcast directly
-		// Format: [Seq (2)] [AudioType (1)] [NameLen (1)] [Name (NameLen)] [AudioData]
-		packetToSend := make([]byte, 2+1+1+nameLen+len(audioData))
-		binary.BigEndian.PutUint16(packetToSend[0:2], seq)
-		packetToSend[2] = audioType
-		packetToSend[3] = byte(nameLen)
-		copy(packetToSend[4:], nameBytes)
-		copy(packetToSend[4+nameLen:], audioData)
+		// Radio / Profile / PA / Hail audio: same packet for every target
+		packetToSend := buildRelayPacket(seq, audioType, senderSID, "", nil, audioData)
 
 		for _, targetPlayer := range targets {
 			targetAddr := targetPlayer.SafeGetUDPAddr()
@@ -625,7 +684,8 @@ func stopRecordingSession(playerName string) {
 	}
 }
 
-// InjectRadioAudio injects radio audio from an external source (like the Discord bridge)
+// InjectRadioAudio injects radio audio from an external source (like the Discord bridge).
+// The relayed packets use sid 0 and carry senderName inline.
 func InjectRadioAudio(senderName string, seq uint16, audioData []byte, channel string) {
 	var targets []*core.ActivePlayer
 	core.ActiveHub.Mu.RLock()
@@ -648,19 +708,8 @@ func InjectRadioAudio(senderName string, seq uint16, audioData []byte, channel s
 		return
 	}
 
-	nameBytes := []byte(senderName)
-	nameLen := len(nameBytes)
-	if nameLen > 255 {
-		nameBytes = nameBytes[:255]
-		nameLen = 255
-	}
-
-	packetToSend := make([]byte, 2+1+1+nameLen+len(audioData))
-	binary.BigEndian.PutUint16(packetToSend[0:2], seq)
-	packetToSend[2] = core.AudioTypeRadio
-	packetToSend[3] = byte(nameLen)
-	copy(packetToSend[4:], nameBytes)
-	copy(packetToSend[4+nameLen:], audioData)
+	// External speakers are not connected players: sid 0 with the name inline
+	packetToSend := buildRelayPacket(seq, core.AudioTypeRadio, 0, senderName, nil, audioData)
 
 	if udpConn == nil {
 		return

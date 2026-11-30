@@ -33,30 +33,21 @@ func StartPositionsServer(port int, certFile, keyFile string) {
 		IdleTimeout:       120 * time.Second,
 	}
 
-	// Start auxiliary UDP echo listener on same port for connection diagnostics pings
-	core.SafeGo("positions UDP echo", func() {
+	// Start auxiliary UDP ping listener on same port for connection diagnostics
+	core.SafeGo("positions UDP ping", func() {
 		addr, err := net.ResolveUDPAddr("udp", fmt.Sprintf("%s:%d", core.BindIP, port))
 		if err != nil {
-			core.Log(fmt.Sprintf("Failed to resolve UDP positions echo address: %v", err), core.ColorRed)
+			core.Log(fmt.Sprintf("Failed to resolve UDP positions ping address: %v", err), core.ColorRed)
 			return
 		}
 		conn, err := net.ListenUDP("udp", addr)
 		if err != nil {
-			core.Log(fmt.Sprintf("Failed to listen on UDP positions echo port %d: %v", port, err), core.ColorRed)
+			core.Log(fmt.Sprintf("Failed to listen on UDP positions ping port %d: %v", port, err), core.ColorRed)
 			return
 		}
 		defer conn.Close()
-		core.Log(fmt.Sprintf("Starting auxiliary UDP echo listener on positions port %d...", port), core.ColorBlue)
-		buf := make([]byte, 2048)
-		for {
-			n, remoteAddr, err := conn.ReadFromUDP(buf)
-			if err != nil {
-				break
-			}
-			if n > 0 {
-				_, _ = conn.WriteToUDP(buf[:n], remoteAddr)
-			}
-		}
+		core.Log(fmt.Sprintf("Starting auxiliary UDP ping listener on positions port %d...", port), core.ColorBlue)
+		servePings(conn, core.NewPingLimiter())
 	})
 
 	core.Log(fmt.Sprintf("Starting positions server on %s:%d (WSS)...", core.BindIP, port), core.ColorBlue)
@@ -128,6 +119,61 @@ func handlePositionsWS(w http.ResponseWriter, r *http.Request) {
 			time.Now().Add(time.Second),
 		)
 	}
+}
+
+// servePings answers ping datagrams (0x20) with pong (0x21) and drops everything else.
+func servePings(conn *net.UDPConn, limiter *core.RateLimiterHub) {
+	buf := make([]byte, 2048)
+	for {
+		n, remoteAddr, err := conn.ReadFromUDP(buf)
+		if err != nil {
+			if strings.Contains(err.Error(), "use of closed network connection") {
+				return
+			}
+			continue
+		}
+		reply := core.BuildPong(buf[:n])
+		if reply == nil || !limiter.Allow(remoteAddr.IP.String()) {
+			continue
+		}
+		_, _ = conn.WriteToUDP(reply, remoteAddr)
+	}
+}
+
+// rejectProtocolVersion checks the client protocol version. When it is outside the
+// accepted range it sends a version error, closes the connection with code 4001 and
+// returns true.
+func rejectProtocolVersion(conn *websocket.Conn, ip string, msg core.MsgJoin) bool {
+	protocol := msg.EffectiveProtocol()
+	var reason, message string
+	switch {
+	case protocol < core.MinProtocolVersion:
+		reason = core.ReasonUnsupportedVersion
+		message = fmt.Sprintf("Client protocol %d is not supported (server accepts %d to %d). Please update XuruVoip.",
+			protocol, core.MinProtocolVersion, core.MaxProtocolVersion)
+	case protocol > core.MaxProtocolVersion:
+		reason = core.ReasonServerOutdated
+		message = fmt.Sprintf("Client protocol %d is newer than this server supports (server accepts %d to %d). The server must be updated.",
+			protocol, core.MinProtocolVersion, core.MaxProtocolVersion)
+	default:
+		return false
+	}
+
+	core.Log(fmt.Sprintf("REJECT: %s from %s (client: %q, protocol %d, client version %q)", reason, ip, msg.Name, protocol, msg.ClientVersion), core.ColorOrange)
+	_ = conn.WriteJSON(core.MsgError{
+		Type:          "error",
+		Reason:        reason,
+		Message:       message,
+		MinProtocol:   core.MinProtocolVersion,
+		MaxProtocol:   core.MaxProtocolVersion,
+		ServerVersion: core.ServerVersion,
+	})
+	_ = conn.WriteControl(
+		websocket.CloseMessage,
+		websocket.FormatCloseMessage(core.CloseCodeVersionMismatch, reason),
+		time.Now().Add(time.Second),
+	)
+	return true
 }
 
 func handleAdminAuth(conn *websocket.Conn, ip string, msg core.MsgAuthAdmin) {
@@ -203,6 +249,11 @@ func handleAdminAuth(conn *websocket.Conn, ip string, msg core.MsgAuthAdmin) {
 }
 
 func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
+	// Protocol version check runs before any authentication.
+	if rejectProtocolVersion(conn, ip, msg) {
+		return
+	}
+
 	if !core.PublicServer && core.ServerConfig.ServerToken != "" && !core.ConstantTimeCompare(msg.Token, core.ServerConfig.ServerToken) {
 		core.PosLockout.RecordFailure(ip)
 		core.Log(fmt.Sprintf("REJECT: Invalid token from %s (client: %s)", ip, msg.Name), core.ColorRed)
@@ -210,6 +261,18 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 			Type:    "error",
 			Reason:  "invalid_token",
 			Message: "Invalid server token",
+		})
+		return
+	}
+
+	// Validate the player name (not counted as an authentication failure)
+	name := strings.TrimSpace(msg.Name)
+	if !core.IsValidPlayerName(name) {
+		core.Log(fmt.Sprintf("REJECT: Invalid player name %q from %s", name, ip), core.ColorOrange)
+		_ = conn.WriteJSON(core.MsgError{
+			Type:    "error",
+			Reason:  core.ReasonInvalidName,
+			Message: "Invalid player name: use 3 to 32 characters among letters, digits, '_' and '-', not starting with '__'",
 		})
 		return
 	}
@@ -227,11 +290,6 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 			Message: fmt.Sprintf("Server full (%d players max)", core.MaxPlayers),
 		})
 		return
-	}
-
-	name := strings.TrimSpace(msg.Name)
-	if name == "" {
-		name = fmt.Sprintf("Player_%d", playerCount+1)
 	}
 
 	// Validate channel
@@ -294,14 +352,22 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 	// Fully authenticated: clear failure history only now
 	core.PosLockout.RecordSuccess(ip)
 
+	// Names are case-insensitive: use the name stored in the database from now on
+	if canonical, err := core.DBGetCanonicalUsername(name); err == nil && canonical != "" {
+		name = canonical
+	} else if err != nil {
+		core.Log(fmt.Sprintf("Canonical name lookup failed for '%s': %v", name, err), core.ColorOrange)
+	}
+
 	// Register player and issue ticket
 	lang := strings.TrimSpace(msg.Language)
 	if lang == "" {
 		lang = "en"
 	}
-	ticket := core.ActiveHub.RegisterPlayer(name, conn, validCh, ip, msg.Hwid, lang)
+	protocol := msg.EffectiveProtocol()
+	ticket, sid := core.ActiveHub.RegisterPlayer(name, conn, validCh, ip, msg.Hwid, lang, protocol, msg.ClientVersion)
 
-	core.Log(fmt.Sprintf("JOIN Positions: %s (%s)", name, ip), core.ColorGreen)
+	core.Log(fmt.Sprintf("JOIN Positions: %s (%s, sid %d, protocol %d, client %q)", name, ip, sid, protocol, msg.ClientVersion), core.ColorGreen)
 
 	// Send welcome packet
 	core.ActiveHub.Mu.RLock()
@@ -329,6 +395,10 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 		MyProfile:             myProfile,
 		AudioTicket:           ticket,
 		SpatialAudioSupported: core.SpatialAudioEnabled,
+		Protocol:              protocol,
+		ServerVersion:         core.ServerVersion,
+		MyName:                name,
+		MySID:                 sid,
 	}
 
 	if myPlayerExists {
@@ -348,6 +418,7 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 	joinMsg := core.MsgPlayerJoin{
 		Type:              "join",
 		Name:              name,
+		SID:               sid,
 		ActiveChannel:     myActiveChan,
 		ListeningChannels: myListeningChs,
 		Profile:           myProfile,
