@@ -15,6 +15,9 @@ var OnPlayerChannelChanged func(name string, profile string, newChannel string)
 // ActivePlayer represents the runtime state of a connected player
 type ActivePlayer struct {
 	Name              string
+	SID               uint16 // Session ID used to identify the speaker in relayed audio
+	Protocol          int    // Wire protocol version announced in join
+	ClientVersion     string // Client application version announced in join
 	PosConn           *websocket.Conn
 	PosMu             sync.Mutex
 	UDPAddr           *net.UDPAddr
@@ -101,6 +104,7 @@ type Hub struct {
 	Admins        map[*websocket.Conn]*AdminSession
 	AnonymousMode bool
 	Mu            sync.RWMutex
+	lastSID       uint16
 }
 
 // Global Hub instance
@@ -109,8 +113,102 @@ var ActiveHub = Hub{
 	Admins:  make(map[*websocket.Conn]*AdminSession),
 }
 
-// RegisterPlayer registers or updates a player upon joining the positions server
-func (h *Hub) RegisterPlayer(name string, conn *websocket.Conn, initialChannel string, ip string, hwid string, language string) string {
+// allocateSIDLocked returns a session ID in 1..65535 not used by any connected player.
+// IDs are handed out in rotating order so that a freed ID is not reused immediately.
+// Returns 0 if every ID is taken. Caller must hold h.Mu for writing.
+func (h *Hub) allocateSIDLocked() uint16 {
+	used := make(map[uint16]bool, len(h.Players))
+	for _, p := range h.Players {
+		if p.SID != 0 {
+			used[p.SID] = true
+		}
+	}
+	candidate := h.lastSID
+	for i := 0; i < 65535; i++ {
+		candidate++
+		if candidate == 0 {
+			candidate = 1
+		}
+		if !used[candidate] {
+			h.lastSID = candidate
+			return candidate
+		}
+	}
+	return 0
+}
+
+// GetPlayerBySID returns the connected player owning the given session ID, or nil.
+func (h *Hub) GetPlayerBySID(sid uint16) *ActivePlayer {
+	if sid == 0 {
+		return nil
+	}
+	h.Mu.RLock()
+	defer h.Mu.RUnlock()
+	for _, p := range h.Players {
+		if p.SID == sid {
+			return p
+		}
+	}
+	return nil
+}
+
+// AudioRegisterResult is the outcome of an audio Register validation.
+type AudioRegisterResult int
+
+const (
+	// AudioRegisterBound means the ticket was valid and the source address is now bound.
+	AudioRegisterBound AudioRegisterResult = iota
+	// AudioRegisterKeepalive means the source address was already bound to this session.
+	AudioRegisterKeepalive
+	// AudioRegisterInvalid means the sid is unknown or the ticket does not match.
+	AudioRegisterInvalid
+	// AudioRegisterExpired means the ticket is valid but expired and not bound yet.
+	AudioRegisterExpired
+	// AudioRegisterAddressMismatch means the ticket is already bound to another address.
+	AudioRegisterAddressMismatch
+)
+
+// VerifyAudioRegister validates an audio Register (sid + ticket) coming from addr and
+// binds the ticket to addr when allowed. The first valid Register binds the address
+// while the ticket has not expired; afterwards only the bound address is accepted,
+// even after expiry (keepalive). Never log ticket values.
+func (h *Hub) VerifyAudioRegister(sid uint16, ticket string, addr *net.UDPAddr, now time.Time) (*ActivePlayer, AudioRegisterResult) {
+	if sid == 0 || addr == nil {
+		return nil, AudioRegisterInvalid
+	}
+	h.Mu.RLock()
+	defer h.Mu.RUnlock()
+
+	var player *ActivePlayer
+	for _, p := range h.Players {
+		if p.SID == sid {
+			player = p
+			break
+		}
+	}
+	if player == nil || player.AudioTicket == "" || !ConstantTimeCompare(ticket, player.AudioTicket) {
+		return player, AudioRegisterInvalid
+	}
+
+	player.UDPAddrMu.Lock()
+	defer player.UDPAddrMu.Unlock()
+	if player.UDPAddr != nil {
+		if player.UDPAddr.String() == addr.String() {
+			return player, AudioRegisterKeepalive
+		}
+		return player, AudioRegisterAddressMismatch
+	}
+	if now.After(player.TicketExpires) {
+		return player, AudioRegisterExpired
+	}
+	player.UDPAddr = addr
+	return player, AudioRegisterBound
+}
+
+// RegisterPlayer registers or updates a player upon joining the positions server.
+// It issues a new audio ticket, clears any previous UDP address binding and returns
+// the ticket along with the player's session ID.
+func (h *Hub) RegisterPlayer(name string, conn *websocket.Conn, initialChannel string, ip string, hwid string, language string, protocol int, clientVersion string) (string, uint16) {
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
 
@@ -164,9 +262,19 @@ func (h *Hub) RegisterPlayer(name string, conn *websocket.Conn, initialChannel s
 		p.IP = ip
 		p.Hwid = hwid
 		p.Language = language
+		p.Protocol = protocol
+		p.ClientVersion = clientVersion
+		// A new join issues a new ticket and clears the UDP address binding.
+		p.SafeSetUDPAddr(nil)
+		if p.SID == 0 {
+			p.SID = h.allocateSIDLocked()
+		}
 	} else {
 		h.Players[name] = &ActivePlayer{
 			Name:              name,
+			SID:               h.allocateSIDLocked(),
+			Protocol:          protocol,
+			ClientVersion:     clientVersion,
 			PosConn:           conn,
 			ActiveChannel:     activeChan,
 			ListeningChannels: listenChans,
@@ -184,7 +292,7 @@ func (h *Hub) RegisterPlayer(name string, conn *websocket.Conn, initialChannel s
 	pRef := h.Players[name]
 	_ = DBSavePlayerState(name, pRef.Profile, pRef.ActiveChannel, pRef.ListeningChannels)
 
-	return ticket
+	return ticket, pRef.SID
 }
 
 // UnregisterPosConn unregisters a player's position socket and cleans up
@@ -458,6 +566,7 @@ func (h *Hub) GetPlayerStateList(excludeName string) []PlayerState {
 		}
 		states = append(states, PlayerState{
 			Name:              p.Name,
+			SID:               p.SID,
 			Pos:               p.Pos,
 			HelmetOn:          p.HelmetOn,
 			ActiveChannel:     p.ActiveChannel,
@@ -482,6 +591,7 @@ func (h *Hub) GetAllPlayerStates() []PlayerState {
 	for _, p := range h.Players {
 		states = append(states, PlayerState{
 			Name:              p.Name,
+			SID:               p.SID,
 			Pos:               p.Pos,
 			HelmetOn:          p.HelmetOn,
 			ActiveChannel:     p.ActiveChannel,
@@ -492,6 +602,7 @@ func (h *Hub) GetAllPlayerStates() []PlayerState {
 			IsTalking:         p.IsTalking,
 			IsRadioRepeater:   p.GetIsRadioRepeater(),
 			Language:          p.Language,
+			ClientVersion:     p.ClientVersion,
 		})
 	}
 	return states
@@ -801,7 +912,7 @@ func (h *Hub) handleIntercomTransition(p *ActivePlayer, oldContainerID, newConta
 			p.ActiveChannel = "General"
 		}
 		_ = DBSavePlayerState(p.Name, p.Profile, p.ActiveChannel, p.ListeningChannels)
-		
+
 		// Check if anyone else is left in the old ship
 		shipEmpty := true
 		for _, other := range h.Players {

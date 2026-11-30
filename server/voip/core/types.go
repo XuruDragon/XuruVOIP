@@ -29,14 +29,25 @@ type MessageBase struct {
 
 // MsgJoin represents the connection message sent by the client
 type MsgJoin struct {
-	Type        string `json:"type"`
-	Token       string `json:"token"`
-	Name        string `json:"name"`
-	Password    string `json:"password,omitempty"`
-	Channel     string `json:"channel,omitempty"`
-	AudioTicket string `json:"audio_ticket,omitempty"` // Used by the audio server
-	Hwid        string `json:"hwid,omitempty"`
-	Language    string `json:"language,omitempty"`
+	Type          string `json:"type"`
+	Protocol      int    `json:"protocol,omitempty"`
+	ClientVersion string `json:"client_version,omitempty"`
+	Token         string `json:"token"`
+	Name          string `json:"name"`
+	Password      string `json:"password,omitempty"`
+	Channel       string `json:"channel,omitempty"`
+	AudioTicket   string `json:"audio_ticket,omitempty"` // Used by the audio server
+	Hwid          string `json:"hwid,omitempty"`
+	Language      string `json:"language,omitempty"`
+}
+
+// EffectiveProtocol returns the protocol version announced by the client.
+// A join without a protocol field is treated as protocol version 1.
+func (m MsgJoin) EffectiveProtocol() int {
+	if m.Protocol == 0 {
+		return 1
+	}
+	return m.Protocol
 }
 
 // MsgPos represents the position message sent by the client
@@ -64,7 +75,6 @@ type MsgListenChannels struct {
 	Channels []string `json:"channels"`
 }
 
-
 // MsgProxShort allows enabling whisper mode (10m range)
 type MsgProxShort struct {
 	Type   string `json:"type"`
@@ -79,7 +89,6 @@ type MsgAuthAdmin struct {
 	ServerPassword string `json:"server_password,omitempty"`
 }
 
-
 // PlayerPersistentState represents a player's persistent state stored in the database
 type PlayerPersistentState struct {
 	Profile           string   `json:"profile"`
@@ -92,6 +101,7 @@ type PlayerPersistentState struct {
 // PlayerState represents another player's state sent in the welcome message
 type PlayerState struct {
 	Name              string    `json:"name"`
+	SID               uint16    `json:"sid"`
 	Pos               *Position `json:"pos"`
 	HelmetOn          bool      `json:"helmet_on"`
 	ActiveChannel     string    `json:"active_channel"`
@@ -102,6 +112,7 @@ type PlayerState struct {
 	IsTalking         bool      `json:"is_talking"`
 	IsRadioRepeater   bool      `json:"is_radio_repeater"`
 	Language          string    `json:"language"`
+	ClientVersion     string    `json:"client_version,omitempty"` // Only filled in admin player lists
 }
 
 type MsgPlayerTalking struct {
@@ -122,12 +133,17 @@ type MsgWelcome struct {
 	MyProfile             string        `json:"my_profile"`
 	AudioTicket           string        `json:"audio_ticket"`
 	SpatialAudioSupported bool          `json:"spatial_audio_supported"`
+	Protocol              int           `json:"protocol"`
+	ServerVersion         string        `json:"server_version"`
+	MyName                string        `json:"my_name"`
+	MySID                 uint16        `json:"my_sid"`
 }
 
 // MsgPlayerJoin notifies other players of a new client joining
 type MsgPlayerJoin struct {
 	Type              string   `json:"type"`
 	Name              string   `json:"name"`
+	SID               uint16   `json:"sid"`
 	ActiveChannel     string   `json:"active_channel"`
 	ListeningChannels []string `json:"listening_channels"`
 	Profile           string   `json:"profile"`
@@ -177,7 +193,6 @@ type MsgPlayerListening struct {
 	Channels []string `json:"channels"`
 }
 
-
 // MsgPlayerProxShort broadcasts a player's whisper mode change
 type MsgPlayerProxShort struct {
 	Type   string `json:"type"`
@@ -225,9 +240,12 @@ type MsgPlayerProfile struct {
 
 // MsgError sends an explicit error to the client
 type MsgError struct {
-	Type    string `json:"type"`
-	Reason  string `json:"reason"`
-	Message string `json:"message"`
+	Type          string `json:"type"`
+	Reason        string `json:"reason"`
+	Message       string `json:"message"`
+	MinProtocol   int    `json:"min_protocol,omitempty"`   // Version errors only
+	MaxProtocol   int    `json:"max_protocol,omitempty"`   // Version errors only
+	ServerVersion string `json:"server_version,omitempty"` // Version errors only
 }
 
 // MsgPong returns a pong in response to a ping

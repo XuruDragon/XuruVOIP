@@ -103,6 +103,7 @@ func TestAdminRadarCoordinateBroadcast(t *testing.T) {
 
 	joinMsg := core.MsgJoin{
 		Type:     "join",
+		Protocol: core.ProtocolVersion,
 		Token:    "testsecret32characterlongtokenok",
 		Name:     "TestPlayer1",
 		Password: "playerpass",

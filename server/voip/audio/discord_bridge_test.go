@@ -84,33 +84,41 @@ func TestInjectRadioAudio(t *testing.T) {
 	}
 
 	packet := buf[:n]
-	if len(packet) < 4 {
+	if len(packet) < 7 {
 		t.Fatalf("Packet too short: %d bytes", len(packet))
 	}
 
-	// Format: [Seq (2)] [AudioType (1)] [NameLen (1)] [Name (NameLen)] [AudioData]
-	seq := binary.BigEndian.Uint16(packet[0:2])
+	// Format: [0x02] [Seq u16 LE] [AudioType] [SID u16 LE = 0] [NameLen] [Name] [AudioData]
+	if packet[0] != core.PacketRelayedAudio {
+		t.Fatalf("Expected relayed audio packet type 0x02, got 0x%02X", packet[0])
+	}
+
+	seq := binary.LittleEndian.Uint16(packet[1:3])
 	if seq != 42 {
 		t.Errorf("Expected sequence 42, got %d", seq)
 	}
 
-	audioType := packet[2]
+	audioType := packet[3]
 	if audioType != core.AudioTypeRadio {
 		t.Errorf("Expected audio type %d (Radio), got %d", core.AudioTypeRadio, audioType)
 	}
 
-	nameLen := int(packet[3])
+	if sid := binary.LittleEndian.Uint16(packet[4:6]); sid != 0 {
+		t.Fatalf("Expected sid 0 for external speaker, got %d", sid)
+	}
+
+	nameLen := int(packet[6])
 	expectedName := "DiscordBot"
 	if nameLen != len(expectedName) {
 		t.Fatalf("Expected name length %d, got %d", len(expectedName), nameLen)
 	}
 
-	name := string(packet[4 : 4+nameLen])
+	name := string(packet[7 : 7+nameLen])
 	if name != expectedName {
 		t.Errorf("Expected sender name '%s', got '%s'", expectedName, name)
 	}
 
-	audioData := packet[4+nameLen:]
+	audioData := packet[7+nameLen:]
 	if string(audioData) != string(dummyOpus) {
 		t.Errorf("Expected audio data %v, got %v", dummyOpus, audioData)
 	}

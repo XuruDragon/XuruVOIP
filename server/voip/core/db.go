@@ -402,6 +402,20 @@ func AuthenticatePlayer(username, password, initialChannel, ip, hwid string) (su
 	return true, false, nil
 }
 
+// DBGetCanonicalUsername returns the username as stored in the database for a
+// case-insensitive match of name. Returns name unchanged when no database is open.
+func DBGetCanonicalUsername(name string) (string, error) {
+	if db == nil {
+		return name, nil
+	}
+	var stored string
+	err := db.QueryRow("SELECT username FROM users WHERE LOWER(username) = LOWER(?)", strings.TrimSpace(name)).Scan(&stored)
+	if err != nil {
+		return "", err
+	}
+	return stored, nil
+}
+
 // AuthenticateAdmin validates administrative credentials
 func AuthenticateAdmin(username, password string) (bool, error) {
 	username = strings.TrimSpace(username)
