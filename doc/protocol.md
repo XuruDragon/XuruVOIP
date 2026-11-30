@@ -1,0 +1,204 @@
+# XuruVoip Network Protocol (v2)
+
+This document specifies the wire protocol between the XuruVoip client and server. It is the reference for both implementations.
+
+| Item | Value |
+| :--- | :--- |
+| Protocol version | `2` |
+| Server accepted range | `MinProtocolVersion = 2`, `MaxProtocolVersion = 2` |
+| Position channel | WebSocket over TLS (`wss://`), default port `8888` |
+| Audio channel | UDP, default port `8889` |
+| Byte order | Little-endian for every multi-byte field |
+
+The protocol version is an integer, independent from the application version. It is incremented only when the wire format or the handshake changes in an incompatible way. The server accepts any version in `[MinProtocolVersion, MaxProtocolVersion]`, which allows a transition period where two versions are supported.
+
+## 1. Position channel (WebSocket)
+
+### 1.1 Join
+
+The first message sent by the client must be `join`, within 10 seconds of the connection.
+
+```json
+{
+  "type": "join",
+  "protocol": 2,
+  "client_version": "1.1.0",
+  "token": "<server password>",
+  "name": "Pilot_42",
+  "password": "<player password>",
+  "channel": "General",
+  "hwid": "<hardware id>",
+  "language": "fr"
+}
+```
+
+A `join` without `protocol` is treated as protocol version `1`.
+
+### 1.2 Version check
+
+The version check runs before any authentication.
+
+| Condition | `reason` |
+| :--- | :--- |
+| `protocol < MinProtocolVersion` | `unsupported_version` (the client must be updated) |
+| `protocol > MaxProtocolVersion` | `server_outdated` (the server must be updated) |
+
+The server sends the error, then closes the connection with WebSocket close code `4001`:
+
+```json
+{
+  "type": "error",
+  "reason": "unsupported_version",
+  "message": "Client protocol 1 is not supported (server accepts 2 to 2). Please update XuruVoip.",
+  "min_protocol": 2,
+  "max_protocol": 2,
+  "server_version": "1.1.0"
+}
+```
+
+Clients that do not know these reasons still display `message` or a generic error, because every error uses the same `{type, reason, message}` shape.
+
+### 1.3 Player names
+
+Names must match `^[A-Za-z0-9_-]{3,32}$` and must not start with `__` (reserved for local client tracks). Otherwise the server answers `reason: "invalid_name"`.
+
+Names are case-insensitive. After authentication the server uses the name stored in the database as the canonical name, so `alice` logs into the account `Alice` and appears as `Alice` to everyone.
+
+### 1.4 Welcome
+
+On success the server sends `welcome`. Fields added in v2:
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `protocol` | int | Protocol version used for this session (the client's version) |
+| `server_version` | string | Server application version |
+| `my_name` | string | Canonical player name |
+| `my_sid` | int | Session ID of this player (see 2.2) |
+| `players[].sid` | int | Session ID of each connected player |
+
+The `join` broadcast sent to other players also carries `sid`. The `leave` broadcast identifies the player by `name`; clients drop the matching `sid` entry.
+
+A client that receives a `welcome` without `my_sid` is talking to a protocol v1 server and reports `server_outdated` without retrying.
+
+### 1.5 Error reasons
+
+| `reason` | Meaning |
+| :--- | :--- |
+| `unsupported_version` | Client protocol too old |
+| `server_outdated` | Client protocol newer than the server supports |
+| `invalid_name` | Name does not follow the rules in 1.3 |
+| `invalid_token` | Wrong server password |
+| `invalid_password` | Wrong or empty player password |
+| `player_banned` | Account, IP or HWID banned |
+| `server_full` | Player limit reached |
+| `db_error` | Internal error |
+
+## 2. Audio channel (UDP)
+
+### 2.1 Packet types
+
+Every datagram starts with a one-byte packet type.
+
+| Type | Direction | Name |
+| :--- | :--- | :--- |
+| `0x01` | client to server | Audio |
+| `0x02` | server to client | Relayed audio |
+| `0x10` | client to server | Register |
+| `0x11` | server to client | Register ACK |
+| `0x12` | server to client | Register reject |
+| `0x20` | client to server | Ping |
+| `0x21` | server to client | Pong |
+
+Unknown types are dropped silently. The maximum datagram size accepted by the server is 1300 bytes.
+
+### 2.2 Session ID
+
+The server assigns each connected player a session ID (`sid`), an unsigned 16-bit integer in `1..65535`, unique among connected players. It is sent in `welcome` and `join`. Relayed audio identifies the speaker by `sid` instead of by name.
+
+`sid = 0` is reserved for external speakers that are not connected players (for example the Discord bridge). Packets with `sid = 0` carry the speaker name inline.
+
+### 2.3 Register (`0x10`)
+
+```
+[0x10] [protocol u8] [sid u16] [ticket 32 bytes]
+```
+
+A v2 Register is exactly 36 bytes. `ticket` is the `audio_ticket` from `welcome`. The client sends Register once per second for the whole session. It serves both as the initial handshake and as a keepalive.
+
+Server rules:
+
+1. `protocol` outside the accepted range: reply Register reject with reason `2`.
+2. Unknown `sid` or wrong ticket: reply reason `1`, and count a lockout failure for the source IP.
+3. The first valid Register binds the ticket to the source address (IP and port). The ticket can only be bound while it has not expired (120 seconds after `welcome`). An expired, unbound ticket is rejected with reason `1`, without counting a lockout failure.
+4. Once bound, a Register from any other address is rejected with reason `3`. A Register from the bound address is accepted even after expiry (keepalive).
+5. A new `join` issues a new ticket and clears the binding.
+
+### 2.4 Register ACK (`0x11`) and reject (`0x12`)
+
+```
+[0x11]
+[0x12] [reason u8] [min_protocol u8] [max_protocol u8]
+```
+
+| Reason | Meaning | Client action |
+| :--- | :--- | :--- |
+| `1` | Invalid sid or ticket | Reconnect the position channel to get a new ticket |
+| `2` | Unsupported protocol | Stop and show the version error |
+| `3` | Ticket bound to another address | Reconnect the position channel to get a new ticket |
+
+`min_protocol` and `max_protocol` are always present (the accepted range).
+
+### 2.5 Audio (`0x01`)
+
+```
+[0x01] [seq u16] [audio_type u8] [opus payload]
+```
+
+| `audio_type` | Meaning |
+| :--- | :--- |
+| `0x00` | Proximity |
+| `0x01` | Radio |
+| `0x02` | Profile |
+| `0x03` | PA |
+| `0x04` | Hail |
+
+`seq` is a per-client counter that wraps at 65535. An empty payload marks the end of a transmission. The server identifies the sender by the bound source address.
+
+### 2.6 Relayed audio (`0x02`)
+
+```
+[0x02] [seq u16] [audio_type u8] [sid u16]
+       [name_len u8] [name]            only when sid = 0
+       [proximity metadata]            only when audio_type = 0x00
+       [opus payload]
+```
+
+Proximity metadata:
+
+```
+[spatial u8] [distance f32] [max_range f32] [x f32] [y f32] [z f32]
+```
+
+`x`, `y` and `z` (speaker position) are present only when `spatial = 1`. Clients must drop packets whose float fields are not finite.
+
+Clients must accept relayed audio only from the server address they registered with, and drop packets with an unknown `sid`.
+
+### 2.7 Ping (`0x20`) and pong (`0x21`)
+
+```
+[0x20] [payload, 0..64 bytes]
+[0x21] [same payload]
+```
+
+Used by the network diagnostics. The server answers pings on the audio port and on the position port (UDP), with a per-IP rate limit. Pings larger than 65 bytes are dropped. No registration is required.
+
+## 3. TLS certificate trust
+
+The server uses a self-signed certificate. At startup it logs the certificate's SHA-256 fingerprint.
+
+The client uses trust on first use (TOFU)[^tofu]:
+
+1. On the first connection to a `host:port`, the client stores the certificate fingerprint.
+2. On later connections, a different fingerprint blocks the connection. The client shows both fingerprints and lets the player trust the new certificate explicitly.
+
+[^tofu]: Trust on first use: the first certificate seen for a server is trusted and pinned; any later change is treated as a possible interception.
