@@ -80,7 +80,18 @@ The `join` broadcast sent to other players also carries `sid`. The `leave` broad
 
 A client that receives a `welcome` without `my_sid` is talking to a protocol v1 server and reports `server_outdated` without retrying.
 
-### 1.5 Error reasons
+### 1.5 Connection lifetime
+
+| Rule | Value |
+| :--- | :--- |
+| Read deadline | The server closes a connection that sends nothing (message or pong) for 60 seconds. The client sends a JSON `ping` every 10 seconds. |
+| Server keepalive | The server sends WebSocket ping frames every 20 seconds. |
+| Activity timeout | A player without any activity for 30 seconds is removed. |
+| Slow consumer | Outgoing messages are queued per connection (256 messages, 5 second write deadline). A client whose queue is full is disconnected. |
+
+Every removal (disconnect, timeout, kick, ban, slow consumer) broadcasts `leave` to the other players and the admins, and releases the player's hail call and intercom state.
+
+### 1.6 Error reasons
 
 | `reason` | Meaning |
 | :--- | :--- |
