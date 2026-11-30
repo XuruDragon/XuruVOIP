@@ -155,6 +155,16 @@
     <sys:String x:Key="BtnCopyLink">Copiar enlace</sys:String>
     <sys:String x:Key="HeaderQrModal">Conexión Companion Web-GUI</sys:String>
     <sys:String x:Key="BtnShowQrCode">Mostrar QR</sys:String>
+    <sys:String x:Key="LblCompanionAllowLan">Permitir el acceso desde la red local (teléfono)</sys:String>
+    <sys:String x:Key="TxtCompanionLanRequired">Los teléfonos y tabletas solo pueden conectarse si el acceso desde la red local está activado. Guarda la configuración para aplicarlo.</sys:String>
+    <sys:String x:Key="LblCompanionToken">Token de acceso</sys:String>
+    <sys:String x:Key="TxtCompanionTokenDesc">Los dispositivos de la red local deben presentar este token. El código QR lo incluye.</sys:String>
+    <sys:String x:Key="BtnCompanionTokenShow">Mostrar</sys:String>
+    <sys:String x:Key="BtnCompanionTokenHide">Ocultar</sys:String>
+    <sys:String x:Key="BtnCompanionTokenCopy">Copiar</sys:String>
+    <sys:String x:Key="BtnCompanionTokenRegenerate">Regenerar</sys:String>
+    <sys:String x:Key="TitleCompanionTokenRegenerate">Regenerar token</sys:String>
+    <sys:String x:Key="MsgCompanionTokenRegenerateConfirm">¿Generar un nuevo token de acceso? Los teléfonos y tabletas ya conectados dejarán de funcionar hasta que escaneen el nuevo código QR.</sys:String>
 
 
 

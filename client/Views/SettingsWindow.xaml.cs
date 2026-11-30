@@ -206,6 +206,12 @@ public partial class SettingsWindow : Window
             CbEnableCompanionMap.IsChecked = Cfg.EnableCompanionMap;
             CbEnableCompanionMap.Visibility = Cfg.EnableCompanionApp ? Visibility.Visible : Visibility.Collapsed;
         }
+        if (CbCompanionAllowLan != null)
+        {
+            CbCompanionAllowLan.IsChecked = Cfg.CompanionAllowLan;
+        }
+        UpdateCompanionLanHint();
+        UpdateCompanionTokenDisplay();
 
         // Telemetry settings
         if (CbEnableTelemetry != null)
@@ -784,6 +790,78 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private bool _companionTokenVisible;
+
+    private static string Localized(string key, string fallback) =>
+        System.Windows.Application.Current?.TryFindResource(key) as string ?? fallback;
+
+    private void CompanionAllowLan_Changed(object sender, RoutedEventArgs e)
+    {
+        if (Cfg == null || CbCompanionAllowLan == null) return;
+        Cfg.CompanionAllowLan = CbCompanionAllowLan.IsChecked == true;
+        UpdateCompanionLanHint();
+    }
+
+    private void UpdateCompanionLanHint()
+    {
+        if (TbCompanionLanHint == null || Cfg == null) return;
+        TbCompanionLanHint.Visibility = Cfg.CompanionAllowLan ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Shows the token masked by default, so it is not exposed on screen captures.</summary>
+    private void UpdateCompanionTokenDisplay()
+    {
+        if (TxCompanionToken == null || Cfg == null) return;
+        string token = Cfg.CompanionToken ?? "";
+        if (_companionTokenVisible || token.Length <= 4)
+        {
+            TxCompanionToken.Text = token;
+        }
+        else
+        {
+            TxCompanionToken.Text = token.Substring(0, 4) + new string('•', 16);
+        }
+        if (BtnCompanionTokenShow != null)
+        {
+            BtnCompanionTokenShow.Content = _companionTokenVisible
+                ? Localized("BtnCompanionTokenHide", "Hide")
+                : Localized("BtnCompanionTokenShow", "Show");
+        }
+    }
+
+    private void CompanionTokenShow_Click(object sender, RoutedEventArgs e)
+    {
+        _companionTokenVisible = !_companionTokenVisible;
+        UpdateCompanionTokenDisplay();
+    }
+
+    private void CompanionTokenCopy_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Windows.Clipboard.SetText(Cfg.CompanionToken ?? "");
+        }
+        catch (Exception ex)
+        {
+            LogService.Error("Failed to copy companion token to clipboard", ex);
+        }
+    }
+
+    private void CompanionTokenRegenerate_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = System.Windows.MessageBox.Show(
+            Localized("MsgCompanionTokenRegenerateConfirm", "Generate a new token? Phones and tablets already connected will stop working until they scan the new QR code."),
+            Localized("TitleCompanionTokenRegenerate", "Regenerate token"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+
+        // The running server reads the token from the configuration, so the change applies immediately
+        Cfg.CompanionToken = CompanionSecurity.GenerateToken();
+        _vm.SaveConfig();
+        UpdateCompanionTokenDisplay();
+    }
+
     private void ShowQrCode_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -799,7 +877,7 @@ public partial class SettingsWindow : Window
                 port = Cfg.CompanionAppPort;
             }
 
-            string url = $"http://{localIp}:{port}/";
+            string url = $"http://{localIp}:{port}/#token={Uri.EscapeDataString(Cfg?.CompanionToken ?? "")}";
             var qrWindow = new QrCodeWindow(url);
             qrWindow.Owner = this;
             qrWindow.ShowDialog();

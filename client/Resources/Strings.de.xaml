@@ -155,6 +155,16 @@
     <sys:String x:Key="BtnCopyLink">Link kopieren</sys:String>
     <sys:String x:Key="HeaderQrModal">Begleit-App Web-GUI Verbindung</sys:String>
     <sys:String x:Key="BtnShowQrCode">QR zeigen</sys:String>
+    <sys:String x:Key="LblCompanionAllowLan">Zugriff aus dem lokalen Netzwerk erlauben (Smartphone)</sys:String>
+    <sys:String x:Key="TxtCompanionLanRequired">Smartphones und Tablets können sich nur verbinden, wenn der Zugriff aus dem lokalen Netzwerk aktiviert ist. Speichern Sie die Einstellungen, um sie anzuwenden.</sys:String>
+    <sys:String x:Key="LblCompanionToken">Zugriffstoken</sys:String>
+    <sys:String x:Key="TxtCompanionTokenDesc">Geräte im lokalen Netzwerk müssen dieses Token vorweisen. Der QR-Code enthält es.</sys:String>
+    <sys:String x:Key="BtnCompanionTokenShow">Anzeigen</sys:String>
+    <sys:String x:Key="BtnCompanionTokenHide">Verbergen</sys:String>
+    <sys:String x:Key="BtnCompanionTokenCopy">Kopieren</sys:String>
+    <sys:String x:Key="BtnCompanionTokenRegenerate">Neu erzeugen</sys:String>
+    <sys:String x:Key="TitleCompanionTokenRegenerate">Token neu erzeugen</sys:String>
+    <sys:String x:Key="MsgCompanionTokenRegenerateConfirm">Ein neues Zugriffstoken erzeugen? Bereits verbundene Smartphones und Tablets funktionieren erst wieder, wenn sie den neuen QR-Code scannen.</sys:String>
 
 
 

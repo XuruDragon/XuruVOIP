@@ -2011,9 +2011,10 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         // Sync companion app state
         if (Config.Config.EnableCompanionApp)
         {
-            if (_companionApp != null && _companionApp.ActivePort != Config.Config.CompanionAppPort)
+            // Restart when the port or LAN access changed, or when a previous bind failed
+            if (_companionApp != null && _companionApp.NeedsRestart(Config.Config))
             {
-                LogService.Info("Companion app port changed, restarting server...");
+                LogService.Info("Companion app settings changed or server not running, restarting server...");
                 _companionApp.Stop();
                 _companionApp = null;
             }
