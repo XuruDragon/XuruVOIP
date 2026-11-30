@@ -97,12 +97,13 @@ func RegisterWebAdminHandlers(mux *http.ServeMux) {
 	})
 
 	// Start a ticker to clean up expired sessions every 10 minutes
-	go func() {
+	core.SafeGoLoop("admin session cleanup", func() {
 		ticker := time.NewTicker(10 * time.Minute)
+		defer ticker.Stop()
 		for range ticker.C {
 			CleanupExpiredSessions()
 		}
-	}()
+	})
 }
 
 func handleWebAdmin(w http.ResponseWriter, r *http.Request) {
@@ -264,6 +265,8 @@ func handleWebAdminWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	conn.SetReadLimit(core.MaxAdminMessageBytes)
+
 	ip := core.ExtractIP(r.RemoteAddr)
 	core.Log(fmt.Sprintf("WEB ADMIN connected from %s", ip), core.ColorGreen)
 
@@ -279,7 +282,7 @@ func handleWebAdminWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	core.ActiveHub.RegisterAdmin(conn)
+	session := core.ActiveHub.RegisterAdmin(conn)
 	defer core.ActiveHub.UnregisterAdmin(conn)
 
 	// Admin websocket command loop
@@ -305,14 +308,7 @@ func handleWebAdminWS(w http.ResponseWriter, r *http.Request) {
 			Value:  val,
 		}
 		
-		core.ActiveHub.Mu.RLock()
-		admin, hasAdmin := core.ActiveHub.Admins[conn]
-		core.ActiveHub.Mu.RUnlock()
-		if hasAdmin {
-			_ = admin.SafeWriteJSON(response)
-		} else {
-			_ = conn.WriteJSON(response)
-		}
+		_ = session.SafeWriteJSON(response)
 	}
 
 	core.Log("WEB ADMIN disconnected", core.ColorOrange)

@@ -27,12 +27,14 @@ func StartPositionsServer(port int, certFile, keyFile string) {
 	mux.HandleFunc("/", handlePositionsWS)
 
 	server := &http.Server{
-		Addr:    fmt.Sprintf("%s:%d", core.BindIP, port),
-		Handler: mux,
+		Addr:              fmt.Sprintf("%s:%d", core.BindIP, port),
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 
 	// Start auxiliary UDP echo listener on same port for connection diagnostics pings
-	go func() {
+	core.SafeGo("positions UDP echo", func() {
 		addr, err := net.ResolveUDPAddr("udp", fmt.Sprintf("%s:%d", core.BindIP, port))
 		if err != nil {
 			core.Log(fmt.Sprintf("Failed to resolve UDP positions echo address: %v", err), core.ColorRed)
@@ -55,7 +57,7 @@ func StartPositionsServer(port int, certFile, keyFile string) {
 				_, _ = conn.WriteToUDP(buf[:n], remoteAddr)
 			}
 		}
-	}()
+	})
 
 	core.Log(fmt.Sprintf("Starting positions server on %s:%d (WSS)...", core.BindIP, port), core.ColorBlue)
 	var err error
@@ -76,6 +78,7 @@ func handlePositionsWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.Close()
+	conn.SetReadLimit(core.MaxPlayerMessageBytes)
 
 	ip := core.ExtractIP(r.RemoteAddr)
 
@@ -90,11 +93,13 @@ func handlePositionsWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 1. Read first authentication/join message
+	// 1. Read first authentication/join message (bounded in time)
+	_ = conn.SetReadDeadline(time.Now().Add(core.JoinTimeout))
 	_, payload, err := conn.ReadMessage()
 	if err != nil {
 		return
 	}
+	_ = conn.SetReadDeadline(time.Time{})
 
 	var base core.MessageBase
 	if err := json.Unmarshal(payload, &base); err != nil {
@@ -162,7 +167,8 @@ func handleAdminAuth(conn *websocket.Conn, ip string, msg core.MsgAuthAdmin) {
 	}
 
 	core.PosLockout.RecordSuccess(ip)
-	core.ActiveHub.RegisterAdmin(conn)
+	conn.SetReadLimit(core.MaxAdminMessageBytes)
+	session := core.ActiveHub.RegisterAdmin(conn)
 	defer core.ActiveHub.UnregisterAdmin(conn)
 
 	core.Log(fmt.Sprintf("ADMIN connected from %s", ip), core.ColorGreen)
@@ -189,7 +195,8 @@ func handleAdminAuth(conn *websocket.Conn, ip string, msg core.MsgAuthAdmin) {
 			Reason: reason,
 			Value:  val,
 		}
-		_ = conn.WriteJSON(response)
+		// Broadcasts write through the session concurrently; never write to conn directly here.
+		_ = session.SafeWriteJSON(response)
 	}
 
 	core.Log("ADMIN disconnected", core.ColorOrange)
@@ -206,8 +213,6 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 		})
 		return
 	}
-
-	core.PosLockout.RecordSuccess(ip)
 
 	// Limit capacity
 	core.ActiveHub.Mu.RLock()
@@ -285,6 +290,9 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 		})
 		return
 	}
+
+	// Fully authenticated: clear failure history only now
+	core.PosLockout.RecordSuccess(ip)
 
 	// Register player and issue ticket
 	lang := strings.TrimSpace(msg.Language)

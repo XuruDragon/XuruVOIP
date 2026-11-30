@@ -62,8 +62,8 @@ func StartAudioServer(port int, certFile, keyFile string) {
 	defer conn.Close()
 
 	core.Log(fmt.Sprintf("Starting UDP audio server on %s:%d...", core.BindIP, port), core.ColorBlue)
-	go reportStatsLoop()
-	go sweepTalkingLoop()
+	core.SafeGoLoop("audio stats", reportStatsLoop)
+	core.SafeGoLoop("talking sweep", sweepTalkingLoop)
 
 	buf := make([]byte, 65535)
 	for {
@@ -81,7 +81,7 @@ func StartAudioServer(port int, certFile, keyFile string) {
 
 		packet := make([]byte, n)
 		copy(packet, buf[:n])
-		go handleUDPPacket(packet, remoteAddr)
+		core.SafeGo("UDP packet", func() { handleUDPPacket(packet, remoteAddr) })
 	}
 }
 
@@ -215,16 +215,25 @@ func handleUDPPacket(packet []byte, remoteAddr *net.UDPAddr) {
 			return
 		}
 
-		// Validate ticket
+		// Validate ticket. Never log ticket values.
 		if player.AudioTicket == "" || !core.ConstantTimeCompare(ticket, player.AudioTicket) {
 			core.AudioLockout.RecordFailure(ip)
-			core.Log(fmt.Sprintf("REJECT UDP Audio: Invalid/expired ticket from %s (client: %s). Got: '%s', Expected: '%s'", ip, name, ticket, player.AudioTicket), core.ColorRed)
+			core.Log(fmt.Sprintf("REJECT UDP Audio: Invalid ticket from %s (client: %s)", ip, name), core.ColorRed)
+			return
+		}
+
+		// An expired ticket may only refresh the address it is already bound to (keepalive).
+		// Binding a new address requires a ticket that has not expired yet.
+		oldAddr := player.SafeGetUDPAddr()
+		sameAddr := oldAddr != nil && oldAddr.String() == remoteAddr.String()
+		if !sameAddr && time.Now().After(player.TicketExpires) {
+			core.AudioLockout.RecordFailure(ip)
+			core.Log(fmt.Sprintf("REJECT UDP Audio: Expired ticket from %s (client: %s)", ip, name), core.ColorRed)
 			return
 		}
 
 		core.AudioLockout.RecordSuccess(ip)
-		oldAddr := player.SafeGetUDPAddr()
-		if oldAddr == nil || oldAddr.String() != remoteAddr.String() {
+		if !sameAddr {
 			player.SafeSetUDPAddr(remoteAddr)
 			core.Log(fmt.Sprintf("JOIN UDP Audio: %s (%s)", name, ip), core.ColorGreen)
 		}
@@ -242,7 +251,7 @@ func handleUDPPacket(packet []byte, remoteAddr *net.UDPAddr) {
 	}
 
 	// Audio Format: [Seq (2)] [AudioType (1)] [OpusPayload]
-	if len(packet) < 3 {
+	if len(packet) < 3 || len(packet) > core.MaxAudioPayloadBytes {
 		return
 	}
 

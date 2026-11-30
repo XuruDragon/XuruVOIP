@@ -86,7 +86,7 @@ func RotateLogs() {
 func InitLogger() {
 	dataDir := ResolveDataDir()
 	logPath := filepath.Join(dataDir, "xuruvoip.log")
-	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
+	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 	if err == nil {
 		logFile = f
 	}
