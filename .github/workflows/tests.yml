@@ -67,6 +67,14 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: streamdeck/package-lock.json
+
+      - name: Build Plugin
+        run: |
+          cd streamdeck
+          npm ci
+          npm run build
 
       - name: Run Plugin Validation Tests
         run: node --test streamdeck/tests/validate.test.js

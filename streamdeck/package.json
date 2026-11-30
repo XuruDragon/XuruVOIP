@@ -1,6 +1,6 @@
 {
   "name": "com.xurudragon.xuruvoip",
-  "version": "1.0.0",
+  "version": "1.0.0-RC1",
   "description": "Stream Deck plugin for XuruVOIP",
   "main": "src/plugin.ts",
   "scripts": {
