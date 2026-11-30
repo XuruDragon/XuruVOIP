@@ -802,7 +802,7 @@ Helps players adjust microphone gains, noise gates, and voice effects in a sandb
 Renders real-time network diagnostic metrics (RSSI, latency, jitter, packet loss) in a styled HTML5 Canvas graph on the Companion App dashboard.
 
 ### How It Works
-* **Telemetry Collection:** The client tracks communication latency, network jitter, packet sequence numbers, and computes a pseudo-RSSI (Received Signal Strength Indicator) based on signal quality.
+* **Telemetry Collection:** Latency, jitter and packet loss come from the last network diagnostics run, and a pseudo-RSSI (Received Signal Strength Indicator) is derived from them. Until a diagnostics run has completed, the values show `--`; they reset to `--` when the client disconnects.
 * **Diagnostics Hub:** A "Run Network Diagnostics" button is available in both the WPF Settings Connection tab and the Companion App Network view. Clicking it triggers active UDP echo pings to Go server ports (audio & positions) to measure exact metrics, during which vertical scan lines scroll across the web canvas.
 * **Canvas Drawing:** Drawn dynamically on a canvas grid at 10Hz.
 

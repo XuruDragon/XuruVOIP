@@ -194,19 +194,50 @@ public class PositionWebSocketService : IAsyncDisposable
         AudioTicket = null;
     }
 
+    /// <summary>Maximum size of a single message accepted from the Position Server.</summary>
+    internal const int MaxMessageBytes = 1024 * 1024;
+
+    /// <summary>
+    /// Reads one complete text message, reassembling fragments until EndOfMessage.
+    /// Returns null when the server sent a Close frame.
+    /// </summary>
+    internal static async Task<string?> ReceiveFullMessageAsync(WebSocket ws, byte[] buffer, CancellationToken ct)
+    {
+        using var message = new System.IO.MemoryStream();
+        while (true)
+        {
+            var result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
+            if (result.MessageType == WebSocketMessageType.Close)
+            {
+                return null;
+            }
+
+            if (message.Length + result.Count > MaxMessageBytes)
+            {
+                throw new InvalidOperationException($"Position Server message exceeds {MaxMessageBytes} bytes");
+            }
+            message.Write(buffer, 0, result.Count);
+
+            if (result.EndOfMessage)
+            {
+                // Decode once on the full payload so multi-byte UTF-8 characters are never split
+                return Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length);
+            }
+        }
+    }
+
     private async Task<string?> ReceiveTicketAsync(CancellationToken ct)
     {
-        var buf = new byte[4096];
+        var buf = new byte[8192];
         while (!ct.IsCancellationRequested)
         {
-            var result = await _ws!.ReceiveAsync(buf, ct);
-            if (result.MessageType == WebSocketMessageType.Close)
+            var json = await ReceiveFullMessageAsync(_ws!, buf, ct);
+            if (json == null)
             {
                 LogService.Info("Received Close frame from Position Server during authentication.");
                 return null;
             }
 
-            var json = Encoding.UTF8.GetString(buf, 0, result.Count);
             using var doc = JsonDocument.Parse(json);
             if (doc.RootElement.TryGetProperty("type", out var typeEl) &&
                 typeEl.GetString() == "welcome")
@@ -260,14 +291,13 @@ public class PositionWebSocketService : IAsyncDisposable
         {
             while (!ct.IsCancellationRequested && _ws?.State == WebSocketState.Open)
             {
-                var result = await _ws.ReceiveAsync(buf, ct);
-                if (result.MessageType == WebSocketMessageType.Close)
+                var json = await ReceiveFullMessageAsync(_ws, buf, ct);
+                if (json == null)
                 {
                     LogService.Info("Position Server closed connection via Close frame.");
                     Disconnected?.Invoke("Server closed connection");
                     return;
                 }
-                var json = Encoding.UTF8.GetString(buf, 0, result.Count);
                 ServerMessage?.Invoke(json);
             }
         }

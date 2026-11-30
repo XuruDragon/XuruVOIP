@@ -18,6 +18,8 @@ public class AudioPlaybackService : IDisposable
     private const int Channels = 1; // Input Opus frames are mono (1 channel)
     private const int FrameSizeMs = 20;
     private const int FrameSamples = SampleRate * FrameSizeMs / 1000;
+    // Largest Opus frame (120 ms) so that any valid packet fits in the decode buffer
+    private const int MaxOpusFrameSamples = SampleRate * 120 / 1000;
 
     private WaveOutEvent? _waveOut;
     private MixingSampleProvider? _mixer;
@@ -477,7 +479,15 @@ public class AudioPlaybackService : IDisposable
         {
             while (await timer.WaitForNextTickAsync(ct))
             {
-                TickPlayback();
+                try
+                {
+                    TickPlayback();
+                }
+                catch (Exception ex)
+                {
+                    // Never let a single faulty tick stop playback for the whole session
+                    LogPlaybackErrorThrottled("Exception in TickPlayback", ex);
+                }
             }
         }
         catch (OperationCanceledException) { }
@@ -692,9 +702,33 @@ public class AudioPlaybackService : IDisposable
         }
     }
 
+    private DateTime _lastPlaybackErrorLog = DateTime.MinValue;
+
+    private void LogPlaybackErrorThrottled(string message, Exception ex)
+    {
+        var now = DateTime.UtcNow;
+        if (now - _lastPlaybackErrorLog < TimeSpan.FromSeconds(5)) return;
+        _lastPlaybackErrorLog = now;
+        LogService.Error(message, ex);
+    }
+
     private void DecodeAndWriteToBuffer(PlayerAudioTrack track, byte[]? opusData, bool applyRadioEffect, string speakerZone, string listenerZone, ProximityMetadata? metadata)
     {
-        Span<short> pcm = stackalloc short[FrameSamples];
+        try
+        {
+            DecodeAndWriteToBufferCore(track, opusData, applyRadioEffect, speakerZone, listenerZone, metadata);
+        }
+        catch (Exception ex)
+        {
+            // A malformed packet from one speaker must only affect that speaker, and only for one frame
+            LogPlaybackErrorThrottled($"Failed to decode audio frame from '{track.PlayerName}'", ex);
+            try { track.Decoder.ResetState(); } catch { /* decoder already unusable, next packet will retry */ }
+        }
+    }
+
+    private void DecodeAndWriteToBufferCore(PlayerAudioTrack track, byte[]? opusData, bool applyRadioEffect, string speakerZone, string listenerZone, ProximityMetadata? metadata)
+    {
+        Span<short> pcm = stackalloc short[MaxOpusFrameSamples];
         int decoded;
         
         if (opusData == null || opusData.Length == 0)
@@ -703,7 +737,7 @@ public class AudioPlaybackService : IDisposable
         }
         else
         {
-            decoded = track.Decoder.Decode(opusData, pcm, FrameSamples, false);
+            decoded = track.Decoder.Decode(opusData, pcm, MaxOpusFrameSamples, false);
         }
 
         if (decoded <= 0) return;

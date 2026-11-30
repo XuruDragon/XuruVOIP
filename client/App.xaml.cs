@@ -16,8 +16,24 @@ public partial class App : Application
     {
         // Register exception handlers first to catch any startup crashes
         AppDomain.CurrentDomain.UnhandledException += (s, args) => HandleCrash(args.ExceptionObject as Exception);
-        DispatcherUnhandledException += (s, args) => { HandleCrash(args.Exception); args.Handled = true; };
-        TaskScheduler.UnobservedTaskException += (s, args) => { HandleCrash(args.Exception); args.SetObserved(); };
+        DispatcherUnhandledException += (s, args) =>
+        {
+            args.Handled = true;
+            if (IsStartupComplete)
+            {
+                // A UI-thread error after startup must not end the voice session
+                LogService.Error("Unhandled UI exception (application kept running)", args.Exception);
+            }
+            else
+            {
+                HandleCrash(args.Exception);
+            }
+        };
+        TaskScheduler.UnobservedTaskException += (s, args) =>
+        {
+            LogService.Error("Unobserved task exception", args.Exception);
+            args.SetObserved();
+        };
 
         // Perform log rotation at application startup
         LogService.RotateLogs();
@@ -147,6 +163,7 @@ public partial class App : Application
 
             // Close the SplashWindow
             splash.Close();
+            IsStartupComplete = true;
             LogService.Info("Application startup sequence completed successfully.");
         }
         catch (Exception ex)
@@ -216,6 +233,9 @@ public partial class App : Application
     }
 
     private int _isCrashing = 0;
+
+    /// <summary>True once the main window is shown; before that any UI exception is fatal.</summary>
+    private volatile bool IsStartupComplete;
 
     private void HandleCrash(Exception? ex)
     {

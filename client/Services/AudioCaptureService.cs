@@ -140,6 +140,7 @@ public class AudioCaptureService : IDisposable
 
             double gainLinear = Math.Pow(10.0, gainDb / 20.0);
             _waveIn.DataAvailable += (_, e) => OnDataAvailable(e, gainLinear);
+            _waveIn.RecordingStopped += OnRecordingStopped;
             _waveIn.StartRecording();
             LogService.Info("AudioCaptureService started recording successfully.");
         }
@@ -150,7 +151,49 @@ public class AudioCaptureService : IDisposable
         }
     }
 
+    private DateTime _lastCaptureErrorLog = DateTime.MinValue;
+
     private void OnDataAvailable(WaveInEventArgs e, double gainLinear)
+    {
+        // NAudio stops recording when this callback throws, so no exception may escape it
+        try
+        {
+            OnDataAvailableCore(e, gainLinear);
+        }
+        catch (Exception ex)
+        {
+            var now = DateTime.UtcNow;
+            if (now - _lastCaptureErrorLog >= TimeSpan.FromSeconds(5))
+            {
+                _lastCaptureErrorLog = now;
+                LogService.Error("Error while processing microphone frame", ex);
+            }
+        }
+    }
+
+    private void OnRecordingStopped(object? sender, StoppedEventArgs e)
+    {
+        if (e.Exception == null || !_isRecording) return;
+
+        LogService.Error("Microphone capture stopped unexpectedly, attempting restart", e.Exception);
+        var waveIn = sender as WaveInEvent;
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(500);
+            if (!_isRecording || waveIn == null || !ReferenceEquals(waveIn, _waveIn)) return;
+            try
+            {
+                waveIn.StartRecording();
+                LogService.Info("Microphone capture restarted.");
+            }
+            catch (Exception ex)
+            {
+                LogService.Error("Failed to restart microphone capture", ex);
+            }
+        });
+    }
+
+    private void OnDataAvailableCore(WaveInEventArgs e, double gainLinear)
     {
         if (!_isRecording) return;
 

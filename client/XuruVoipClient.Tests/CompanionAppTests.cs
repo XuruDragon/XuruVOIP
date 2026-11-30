@@ -198,6 +198,16 @@ public class CompanionAppTests
             var cycleThemeRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", cycleThemeContent);
             Assert.True(cycleThemeRes.IsSuccessStatusCode);
 
+            // 7b. cycle_radio is a known action (used by the Stream Deck plugin)
+            var cycleRadioContent = new StringContent(JsonSerializer.Serialize(new { action = "cycle_radio" }), Encoding.UTF8, "application/json");
+            var cycleRadioRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", cycleRadioContent);
+            Assert.True(cycleRadioRes.IsSuccessStatusCode);
+
+            // 7c. Unknown actions are rejected instead of silently returning 200
+            var unknownContent = new StringContent(JsonSerializer.Serialize(new { action = "does_not_exist" }), Encoding.UTF8, "application/json");
+            var unknownRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", unknownContent);
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest, unknownRes.StatusCode);
+
             // Wait a brief moment for dispatcher to update
             await Task.Delay(150);
 
