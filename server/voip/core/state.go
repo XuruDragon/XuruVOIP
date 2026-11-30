@@ -365,7 +365,7 @@ func (h *Hub) UpdateChannel(name string, channel string) bool {
 	p.LastSeen = time.Now()
 	_ = DBSavePlayerState(name, p.Profile, p.ActiveChannel, p.ListeningChannels)
 	if OnPlayerChannelChanged != nil {
-		go OnPlayerChannelChanged(name, p.Profile, channel)
+		SafeGo("OnPlayerChannelChanged", func() { OnPlayerChannelChanged(name, p.Profile, channel) })
 	}
 	return true
 }
@@ -672,14 +672,17 @@ func (h *Hub) CleanupTimeouts(timeout time.Duration) []string {
 
 // Admin actions
 
-// RegisterAdmin registers a new admin session
-func (h *Hub) RegisterAdmin(conn *websocket.Conn) {
+// RegisterAdmin registers a new admin session and returns it.
+// All writes to the connection after registration must go through the returned session.
+func (h *Hub) RegisterAdmin(conn *websocket.Conn) *AdminSession {
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
-	h.Admins[conn] = &AdminSession{
+	session := &AdminSession{
 		Conn:        conn,
 		ConnectedAt: time.Now(),
 	}
+	h.Admins[conn] = session
+	return session
 }
 
 // UnregisterAdmin unregisters an admin session
@@ -815,6 +818,7 @@ func (h *Hub) handleIntercomTransition(p *ActivePlayer, oldContainerID, newConta
 				t.Stop()
 			}
 			ActiveIntercoms.deletions[oldChanName] = time.AfterFunc(5*time.Minute, func() {
+				defer RecoverPanic("intercom deletion timer")
 				h.deleteIntercomChannel(oldChanName)
 			})
 			ActiveIntercoms.mu.Unlock()

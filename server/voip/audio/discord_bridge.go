@@ -98,6 +98,7 @@ func StartDiscordBridge() {
 
 		// Resolve username in background
 		go func(uid string, ssrc uint32) {
+			defer core.RecoverPanic("discord username resolution")
 			userCacheMu.RLock()
 			cachedName, exists := userCache[uid]
 			userCacheMu.RUnlock()
@@ -135,7 +136,7 @@ func StartDiscordBridge() {
 		return
 	}
 
-	go connectVoiceLoop(guildID, channelID)
+	core.SafeGo("discord voice loop", func() { connectVoiceLoop(guildID, channelID) })
 }
 
 func connectVoiceLoop(guildID, channelID string) {

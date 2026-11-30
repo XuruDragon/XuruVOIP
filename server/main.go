@@ -90,12 +90,12 @@ func main() {
 	}
 	core.Log(fmt.Sprintf("Admin portal URL   : https://%s:%d/admin", adminIP, port), core.ColorPurple)
 
-	go position.StartPositionsServer(port, certPath, keyPath)
-	go audio.StartAudioServer(audioPort, certPath, keyPath)
-	go audio.StartDiscordBridge()
+	core.SafeGo("positions server", func() { position.StartPositionsServer(port, certPath, keyPath) })
+	core.SafeGo("audio server", func() { audio.StartAudioServer(audioPort, certPath, keyPath) })
+	core.SafeGo("discord bridge", audio.StartDiscordBridge)
 
 	// 5. Start player timeout cleanup loop (timeout after 30s)
-	go func() {
+	core.SafeGoLoop("player timeout cleanup", func() {
 		for {
 			time.Sleep(5 * time.Second)
 			timedOutPlayers := core.ActiveHub.CleanupTimeouts(30 * time.Second)
@@ -107,7 +107,7 @@ func main() {
 				})
 			}
 		}
-	}()
+	})
 
 	// 6. Handle clean shutdown signals
 	stop := make(chan os.Signal, 1)
