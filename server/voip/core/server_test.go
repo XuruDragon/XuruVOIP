@@ -927,7 +927,7 @@ func TestServerPasswordModes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadOrCreateConfig failed: %v", err)
 	}
-	if !PublicServer {
+	if !IsPublicServer() {
 		t.Error("Expected PublicServer to be true when XURUVOIP_PUBLIC_SERVER=1")
 	}
 

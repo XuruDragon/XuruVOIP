@@ -14,7 +14,26 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-var OnPlayerChannelChanged func(name string, profile string, newChannel string)
+// OnPlayerChannelChanged runs after an active channel change; seq increases so a handler can drop late, older changes.
+var OnPlayerChannelChanged func(name string, profile string, newChannel string, seq uint64)
+
+// channelChangeSeq numbers active channel changes; it is incremented under Hub.Mu.
+var channelChangeSeq atomic.Uint64
+
+// OnPlayerRemoved runs outside Hub.Mu after each removal and must be set before the servers start.
+var OnPlayerRemoved func(name string)
+
+// Hail call settings.
+const (
+	// HailRange is the maximum distance in meters between two players of the same zone for a hail call.
+	HailRange = 5000.0
+)
+
+// HailRingTimeout is how long a hail rings before both sides return to idle.
+var HailRingTimeout = 30 * time.Second
+
+// intercomLogLimit keeps intercom limit warnings to one line per minute and kind.
+var intercomLogLimit = NewLogLimiter(time.Minute)
 
 // ActivePlayer represents the runtime state of a connected player
 type ActivePlayer struct {
@@ -48,6 +67,8 @@ type ActivePlayer struct {
 	Language          string
 	HailState         int
 	HailPeer          string
+	// hailGen identifies the current hail call; guarded by Hub.Mu.
+	hailGen uint64
 }
 
 // GetIsRadioRepeater returns whether the player acts as a radio repeater
@@ -153,6 +174,7 @@ type Hub struct {
 	AnonymousMode bool
 	Mu            sync.RWMutex
 	lastSID       uint16
+	hailGen       uint64
 
 	// udpIndex maps a bound audio address to its player. Lock order: Mu, then udpMu.
 	// A nil index is rebuilt from Players on first use.
@@ -189,6 +211,15 @@ type hubEffects struct {
 	saves     []playerSave
 	writers   []*connWriter
 	forget    []*websocket.Conn
+	logs      []string
+	removed   []string
+}
+
+// warn queues a warning log line once per minute for key. Log takes Hub.Mu, so it runs after unlocking.
+func (fx *hubEffects) warn(key, msg string) {
+	if intercomLogLimit.Allow(key, time.Now()) {
+		fx.logs = append(fx.logs, msg)
+	}
 }
 
 func (fx *hubEffects) send(p *ActivePlayer, msg interface{}) {
@@ -227,6 +258,14 @@ func (h *Hub) apply(fx *hubEffects) {
 	}
 	for _, s := range fx.saves {
 		persistPlayerSave(s)
+	}
+	if hook := OnPlayerRemoved; hook != nil {
+		for _, name := range fx.removed {
+			hook(name)
+		}
+	}
+	for _, msg := range fx.logs {
+		Log(msg, ColorOrange)
 	}
 }
 
@@ -550,6 +589,7 @@ func (h *Hub) removePlayerLocked(name string, fx *hubEffects) bool {
 	}
 	h.setUDPAddrLocked(p, nil)
 	fx.toAll = append(fx.toAll, MsgPlayerLeave{Type: "leave", Name: name})
+	fx.removed = append(fx.removed, name)
 	return true
 }
 
@@ -647,11 +687,7 @@ func (h *Hub) UpdatePosition(name string, pos Position) bool {
 	if p.HailState == HailStateConnected && p.HailPeer != "" {
 		peer, ok := h.Players[p.HailPeer]
 		if ok && peer.HailState == HailStateConnected && peer.Pos != nil {
-			dx := pos.X - peer.Pos.X
-			dy := pos.Y - peer.Pos.Y
-			dz := pos.Z - peer.Pos.Z
-			dist := math.Sqrt(dx*dx + dy*dy + dz*dz)
-			if dist > 5000.0 {
+			if !hailInRange(&pos, peer.Pos) {
 				p.HailState = HailStateIdle
 				p.HailPeer = ""
 				peer.HailState = HailStateIdle
@@ -720,7 +756,8 @@ func (h *Hub) UpdateChannel(name string, channel string) bool {
 	fx.save(p)
 	if hook := OnPlayerChannelChanged; hook != nil {
 		profile := p.Profile
-		SafeGo("OnPlayerChannelChanged", func() { hook(name, profile, channel) })
+		seq := channelChangeSeq.Add(1)
+		SafeGo("OnPlayerChannelChanged", func() { hook(name, profile, channel, seq) })
 	}
 	return true
 }
@@ -1285,7 +1322,7 @@ func (h *Hub) handleIntercomTransition(p *ActivePlayer, oldContainerID, newConta
 
 	// 1. Leave old container intercom if we were in one
 	if oldContainerID != "" {
-		oldChanName := "Intercom_" + oldContainerID
+		oldChanName := IntercomPrefix + oldContainerID
 		p.ListeningChannels = removeStringSlice(p.ListeningChannels, oldChanName)
 		if p.ActiveChannel == oldChanName {
 			p.ActiveChannel = "General"
@@ -1301,7 +1338,7 @@ func (h *Hub) handleIntercomTransition(p *ActivePlayer, oldContainerID, newConta
 			}
 		}
 
-		if shipEmpty {
+		if shipEmpty && intercomExists(oldChanName) {
 			// Start 5-minute countdown to delete the intercom channel
 			ActiveIntercoms.mu.Lock()
 			if t, ok := ActiveIntercoms.deletions[oldChanName]; ok {
@@ -1317,7 +1354,11 @@ func (h *Hub) handleIntercomTransition(p *ActivePlayer, oldContainerID, newConta
 
 	// 2. Join new container intercom if we are entering one and it's a ship
 	if newContainerID != "" && isShipZone(p.Pos.Zone) {
-		newChanName := "Intercom_" + newContainerID
+		if len(newContainerID) > MaxIntercomContainerIDLen {
+			fx.warn("intercom_id", fmt.Sprintf("Intercom not created: container ID longer than %d characters (player %s)", MaxIntercomContainerIDLen, p.Name))
+			return
+		}
+		newChanName := IntercomPrefix + newContainerID
 
 		// Cancel any pending deletion timer
 		ActiveIntercoms.mu.Lock()
@@ -1328,7 +1369,12 @@ func (h *Hub) handleIntercomTransition(p *ActivePlayer, oldContainerID, newConta
 		ActiveIntercoms.mu.Unlock()
 
 		// Create channel if it doesn't exist
-		if channels, added := addTransientChannel(newChanName); added {
+		channels, added, listed := addIntercomChannel(newChanName)
+		if !listed {
+			fx.warn("intercom_cap", fmt.Sprintf("Intercom not created: limit of %d live intercom channels reached", MaxIntercomChannels))
+			return
+		}
+		if added {
 			fx.toPlayers = append(fx.toPlayers, MsgChannelsList{
 				Type:     "channels_list",
 				Channels: channels,
@@ -1350,7 +1396,7 @@ func (h *Hub) deleteIntercomChannel(chanName string) {
 	defer h.Mu.Unlock()
 
 	// Double check if anyone has re-entered in the meantime
-	containerID := strings.TrimPrefix(chanName, "Intercom_")
+	containerID := strings.TrimPrefix(chanName, IntercomPrefix)
 	shipEmpty := true
 	for _, p := range h.Players {
 		if p.Pos != nil && p.Pos.ContainerID == containerID {
@@ -1367,7 +1413,7 @@ func (h *Hub) deleteIntercomChannel(chanName string) {
 		return
 	}
 
-	channels := removeTransientChannel(chanName)
+	channels := removeIntercomChannel(chanName)
 
 	// Move players off the deleted channel, notify and persist them
 	for _, p := range h.Players {
@@ -1447,7 +1493,11 @@ func (h *Hub) HandleHailRequest(senderName string, targetName string) {
 	if !ok1 {
 		return
 	}
-	if !ok2 {
+	// A sender already ringing or in a call is ignored: a hail_error would reset its client to idle.
+	if sender.HailState != HailStateIdle {
+		return
+	}
+	if !ok2 || strings.EqualFold(senderName, targetName) {
 		fx.send(sender, MsgHailError{
 			Type:   "hail_error",
 			Reason: "target_offline",
@@ -1455,21 +1505,7 @@ func (h *Hub) HandleHailRequest(senderName string, targetName string) {
 		return
 	}
 
-	// Distance check: within 5,000m
-	if sender.Pos == nil || target.Pos == nil || sender.Pos.Zone != target.Pos.Zone {
-		fx.send(sender, MsgHailError{
-			Type:   "hail_error",
-			Reason: "out_of_range",
-		})
-		return
-	}
-
-	dx := sender.Pos.X - target.Pos.X
-	dy := sender.Pos.Y - target.Pos.Y
-	dz := sender.Pos.Z - target.Pos.Z
-	dist := math.Sqrt(dx*dx + dy*dy + dz*dz)
-
-	if dist > 5000.0 {
+	if !hailInRange(sender.Pos, target.Pos) {
 		fx.send(sender, MsgHailError{
 			Type:   "hail_error",
 			Reason: "out_of_range",
@@ -1491,6 +1527,14 @@ func (h *Hub) HandleHailRequest(senderName string, targetName string) {
 	sender.HailPeer = targetName
 	target.HailState = HailStateIncoming
 	target.HailPeer = senderName
+	h.hailGen++
+	gen := h.hailGen
+	sender.hailGen = gen
+	target.hailGen = gen
+	time.AfterFunc(HailRingTimeout, func() {
+		defer RecoverPanic("hail ring timeout")
+		h.expireHail(senderName, targetName, gen)
+	})
 
 	// Send messages
 	fx.send(sender, MsgHailRinging{
@@ -1501,6 +1545,45 @@ func (h *Hub) HandleHailRequest(senderName string, targetName string) {
 		Type: "hail_incoming",
 		Peer: senderName,
 	})
+}
+
+// hailInRange applies to call setup and calls in progress: same zone (coordinates are zone-relative) and within HailRange.
+func hailInRange(a, b *Position) bool {
+	if a == nil || b == nil || a.Zone != b.Zone {
+		return false
+	}
+	dx := a.X - b.X
+	dy := a.Y - b.Y
+	dz := a.Z - b.Z
+	return math.Sqrt(dx*dx+dy*dy+dz*dz) <= HailRange
+}
+
+// expireHail ends the hail call gen when it is still ringing.
+func (h *Hub) expireHail(callerName, targetName string, gen uint64) {
+	var fx hubEffects
+	defer h.apply(&fx)
+	h.Mu.Lock()
+	defer h.Mu.Unlock()
+
+	caller, ok := h.Players[callerName]
+	if !ok || caller.hailGen != gen || caller.HailState != HailStateOutgoing || caller.HailPeer != targetName {
+		return
+	}
+	caller.HailState = HailStateIdle
+	caller.HailPeer = ""
+	fx.send(caller, MsgHailDisconnected{
+		Type:   "hail_disconnected",
+		Reason: "declined_or_ended",
+	})
+	target, ok := h.Players[targetName]
+	if ok && target.hailGen == gen && target.HailState == HailStateIncoming && target.HailPeer == callerName {
+		target.HailState = HailStateIdle
+		target.HailPeer = ""
+		fx.send(target, MsgHailDisconnected{
+			Type:   "hail_disconnected",
+			Reason: "declined_or_ended",
+		})
+	}
 }
 
 func (h *Hub) HandleHailAccept(name string) {

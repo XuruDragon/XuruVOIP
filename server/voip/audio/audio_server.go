@@ -35,7 +35,15 @@ var (
 	aarMu                  sync.Mutex
 )
 
+func init() {
+	// A recording stops when its speaker leaves, even while still talking.
+	core.OnPlayerRemoved = stopRecordingSession
+}
+
+// RecordingSession is an AAR recording of one speaker; mu guards the files, closed and LastLogTime.
 type RecordingSession struct {
+	mu          sync.Mutex
+	closed      bool
 	Writer      *OggWriter
 	ID          string
 	PlayerName  string
@@ -478,60 +486,8 @@ func handleAudioPacket(packet []byte, remoteAddr *net.UDPAddr) {
 			channelVal = "PA"
 		}
 
-		if targetKey != "" {
-			aarMu.Lock()
-			isTargetActive := activeRecordingTargets[targetKey]
-			if isTargetActive && len(audioData) > 0 {
-				session, exists := activeRecordings[senderName]
-				if !exists {
-					id := core.GenerateRandomString(16)
-					dataDir := core.ResolveDataDir()
-					recDir := filepath.Join(dataDir, "recordings")
-					_ = os.MkdirAll(recDir, 0755)
-					filePath := filepath.Join(recDir, id+".ogg")
-					writer, err := NewOggWriter(filePath)
-					if err == nil {
-						posFilePath := filepath.Join(recDir, id+"_positions.jsonl")
-						posFile, _ := os.Create(posFilePath)
-						session = &RecordingSession{
-							Writer:      writer,
-							ID:          id,
-							PlayerName:  senderName,
-							StartTime:   time.Now(),
-							Channel:     channelVal,
-							AudioType:   int(audioType),
-							FilePath:    filepath.Join("recordings", id+".ogg"),
-							PosFile:     posFile,
-							LastLogTime: time.Now().Add(-500 * time.Millisecond),
-						}
-						activeRecordings[senderName] = session
-					}
-				}
-				if session != nil {
-					_ = session.Writer.WriteOpusPacket(audioData)
-					if time.Since(session.LastLogTime) >= 500*time.Millisecond {
-						session.LastLogTime = time.Now()
-						if session.PosFile != nil {
-							core.ActiveHub.Mu.RLock()
-							pos := sender.Pos
-							var x, y, z float64
-							var zone string
-							if pos != nil {
-								x = pos.X
-								y = pos.Y
-								z = pos.Z
-								zone = pos.Zone
-							}
-							core.ActiveHub.Mu.RUnlock()
-
-							offsetMs := time.Since(session.StartTime).Milliseconds()
-							logLine := fmt.Sprintf("{\"t\": %d, \"x\": %f, \"y\": %f, \"z\": %f, \"zone\": %q}\n", offsetMs, x, y, z, zone)
-							_, _ = session.PosFile.WriteString(logLine)
-						}
-					}
-				}
-			}
-			aarMu.Unlock()
+		if targetKey != "" && len(audioData) > 0 {
+			recordAudio(sender, remoteAddr, targetKey, channelVal, audioType, audioData)
 		}
 	}
 
@@ -729,6 +685,108 @@ func sweepTalkingLoop() {
 	}
 }
 
+// recordingFor returns the session of sender for an active target, creating its files outside aarMu when needed.
+func recordingFor(sender *core.ActivePlayer, remoteAddr *net.UDPAddr, targetKey, channel string, audioType byte) *RecordingSession {
+	name := sender.Name
+	aarMu.Lock()
+	active := activeRecordingTargets[targetKey]
+	session := activeRecordings[name]
+	aarMu.Unlock()
+	if !active {
+		return nil
+	}
+	if session != nil {
+		return session
+	}
+
+	id := core.GenerateRandomString(16)
+	recDir := filepath.Join(core.ResolveDataDir(), "recordings")
+	_ = os.MkdirAll(recDir, 0755)
+	writer, err := NewOggWriter(filepath.Join(recDir, id+".ogg"))
+	if err != nil {
+		return nil
+	}
+	posFile, _ := os.Create(filepath.Join(recDir, id+"_positions.jsonl"))
+	created := &RecordingSession{
+		Writer:      writer,
+		ID:          id,
+		PlayerName:  name,
+		StartTime:   time.Now(),
+		Channel:     channel,
+		AudioType:   int(audioType),
+		FilePath:    filepath.Join("recordings", id+".ogg"),
+		PosFile:     posFile,
+		LastLogTime: time.Now().Add(-500 * time.Millisecond),
+	}
+
+	aarMu.Lock()
+	existing := activeRecordings[name]
+	if existing == nil {
+		activeRecordings[name] = created
+	}
+	aarMu.Unlock()
+	if existing != nil {
+		discardRecording(created)
+		return existing
+	}
+	// The speaker may have left while the files were created: its removal hook could not see this session.
+	if core.ActiveHub.PlayerByUDPAddr(remoteAddr) != sender {
+		stopRecordingSession(name)
+		return nil
+	}
+	return created
+}
+
+// recordAudio appends one Opus frame of sender to its recording, with a position line every 500 ms.
+func recordAudio(sender *core.ActivePlayer, remoteAddr *net.UDPAddr, targetKey, channel string, audioType byte, audioData []byte) {
+	session := recordingFor(sender, remoteAddr, targetKey, channel, audioType)
+	if session == nil {
+		return
+	}
+
+	core.ActiveHub.Mu.RLock()
+	var pos core.Position
+	if sender.Pos != nil {
+		pos = *sender.Pos
+	}
+	core.ActiveHub.Mu.RUnlock()
+
+	session.mu.Lock()
+	defer session.mu.Unlock()
+	if session.closed {
+		return
+	}
+	_ = session.Writer.WriteOpusPacket(audioData)
+	if session.PosFile != nil && time.Since(session.LastLogTime) >= 500*time.Millisecond {
+		session.LastLogTime = time.Now()
+		offsetMs := time.Since(session.StartTime).Milliseconds()
+		logLine := fmt.Sprintf("{\"t\": %d, \"x\": %f, \"y\": %f, \"z\": %f, \"zone\": %q}\n", offsetMs, pos.X, pos.Y, pos.Z, pos.Zone)
+		_, _ = session.PosFile.WriteString(logLine)
+	}
+}
+
+// closeFiles closes the session files once and reports whether this call closed them.
+func (s *RecordingSession) closeFiles() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	s.closed = true
+	_ = s.Writer.Close()
+	if s.PosFile != nil {
+		_ = s.PosFile.Close()
+	}
+	return true
+}
+
+// discardRecording closes and deletes the files of a session that was never published.
+func discardRecording(s *RecordingSession) {
+	s.closeFiles()
+	_ = os.Remove(filepath.Join(core.ResolveDataDir(), s.FilePath))
+	_ = os.Remove(filepath.Join(core.ResolveDataDir(), "recordings", s.ID+"_positions.jsonl"))
+}
+
 func stopRecordingSession(playerName string) {
 	aarMu.Lock()
 	session, exists := activeRecordings[playerName]
@@ -736,9 +794,8 @@ func stopRecordingSession(playerName string) {
 		delete(activeRecordings, playerName)
 		aarMu.Unlock()
 
-		_ = session.Writer.Close()
-		if session.PosFile != nil {
-			_ = session.PosFile.Close()
+		if !session.closeFiles() {
+			return
 		}
 		durationMs := int(time.Since(session.StartTime).Milliseconds())
 		if durationMs > 100 {
@@ -753,10 +810,7 @@ func stopRecordingSession(playerName string) {
 			}
 			_ = core.DBSaveAarRecording(rec)
 		} else {
-			_ = os.Remove(filepath.Join(core.ResolveDataDir(), session.FilePath))
-			if session.PosFile != nil {
-				_ = os.Remove(filepath.Join(core.ResolveDataDir(), "recordings", session.ID+"_positions.jsonl"))
-			}
+			discardRecording(session)
 		}
 	} else {
 		aarMu.Unlock()

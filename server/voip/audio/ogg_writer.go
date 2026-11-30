@@ -2,6 +2,7 @@ package audio
 
 import (
 	"encoding/binary"
+	"errors"
 	"math/rand"
 	"os"
 	"time"
@@ -31,6 +32,12 @@ func calculateCRC(data []byte) uint32 {
 	return crc
 }
 
+// maxOggPacket is the largest packet one page holds: 255 lacing values, the last one below 255.
+const maxOggPacket = 255*255 - 1
+
+// errOggPacketTooLarge is returned for a packet that does not fit in a single Ogg page.
+var errOggPacketTooLarge = errors.New("ogg: packet larger than one page")
+
 // OggWriter packages raw Opus frames into an Ogg/Opus file
 type OggWriter struct {
 	file         *os.File
@@ -59,12 +66,12 @@ func NewOggWriter(filePath string) (*OggWriter, error) {
 	// 1. Write OpusHead Page (BOS)
 	head := make([]byte, 19)
 	copy(head[0:8], "OpusHead")
-	head[8] = 1                                     // Version
-	head[9] = 1                                     // Channel Count (Mono)
-	binary.LittleEndian.PutUint16(head[10:12], 312) // Pre-skip
+	head[8] = 1                                       // Version
+	head[9] = 1                                       // Channel Count (Mono)
+	binary.LittleEndian.PutUint16(head[10:12], 312)   // Pre-skip
 	binary.LittleEndian.PutUint32(head[12:16], 48000) // Sample Rate
 	binary.LittleEndian.PutUint16(head[16:18], 0)     // Output Gain
-	head[18] = 0                                     // Mapping Family
+	head[18] = 0                                      // Mapping Family
 
 	if err := w.writePage(0x02, 0, [][]byte{head}); err != nil {
 		f.Close()
@@ -85,6 +92,9 @@ func NewOggWriter(filePath string) (*OggWriter, error) {
 func (w *OggWriter) WriteOpusPacket(packet []byte) error {
 	if len(packet) == 0 {
 		return nil
+	}
+	if len(packet) > maxOggPacket {
+		return errOggPacketTooLarge
 	}
 
 	if w.bufferedPkt != nil {
@@ -132,9 +142,7 @@ func (w *OggWriter) writePage(headerType byte, granulePos int64, packets [][]byt
 	}
 
 	if len(segments) > 255 {
-		// For safety in this audio server context, we only put 1 packet per page,
-		// so segment count will never exceed 255.
-		segments = segments[:255]
+		return errOggPacketTooLarge
 	}
 
 	headerLen := 27 + len(segments)

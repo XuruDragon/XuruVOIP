@@ -13,7 +13,7 @@ func TestWebAdminSessions(t *testing.T) {
 	webSessionsMu.Unlock()
 
 	// 1. Create a session
-	token := CreateSession()
+	token := CreateSession("admin")
 	if token == "" {
 		t.Fatal("Expected non-empty session token")
 	}

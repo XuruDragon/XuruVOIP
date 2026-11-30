@@ -21,6 +21,12 @@ func setTestChannels(channels []string) {
 	}, nil)
 }
 
+// restoreConfigSnapshot restores the published configuration when the test ends.
+func restoreConfigSnapshot(t *testing.T) {
+	prev := configSnap.Load()
+	t.Cleanup(func() { configSnap.Store(prev) })
+}
+
 func newTestHub() *Hub {
 	return &Hub{
 		Players: make(map[string]*ActivePlayer),
@@ -96,6 +102,8 @@ func setupHailPair(t *testing.T, h *Hub) (aliceServer, aliceClient, bobClient *w
 	h.RegisterPlayer("Alice", aliceServer, "General", "10.0.0.1", "hwid-a", "en", ProtocolVersion, "test")
 	h.RegisterPlayer("Bob", bobServer, "General", "10.0.0.2", "hwid-b", "en", ProtocolVersion, "test")
 
+	restoreConfigSnapshot(t)
+	addIntercomChannel("Intercom_Ship_removal")
 	h.Mu.Lock()
 	alice, bob := h.Players["Alice"], h.Players["Bob"]
 	alice.Pos = &Position{Zone: "aegis_avenger_test", ContainerID: "Ship_removal"}
@@ -277,9 +285,9 @@ func TestSlowConsumerIsDisconnectedWithoutBlockingOthers(t *testing.T) {
 
 func TestIntercomDeletionNotifiesAndMovesPlayers(t *testing.T) {
 	h := newTestHub()
-	prev := Channels()
-	defer setTestChannels(prev)
-	setTestChannels([]string{"General", "Intercom_Gone"})
+	restoreConfigSnapshot(t)
+	setTestChannels([]string{"General"})
+	addIntercomChannel("Intercom_Gone")
 
 	server, client := newWSPair(t)
 	h.RegisterPlayer("Carol", server, "General", "10.0.0.5", "", "en", ProtocolVersion, "test")
@@ -405,8 +413,7 @@ func TestLogLimiterAllowsOneLinePerKeyPerWindow(t *testing.T) {
 }
 
 func TestConfigSnapshotConsistentUnderConcurrentUpdates(t *testing.T) {
-	prev := Channels()
-	defer setTestChannels(prev)
+	restoreConfigSnapshot(t)
 	setTestChannels([]string{"General"})
 
 	var stop atomic.Bool
@@ -442,9 +449,9 @@ func TestConfigSnapshotConsistentUnderConcurrentUpdates(t *testing.T) {
 
 	for i := 0; i < 200; i++ {
 		name := "Intercom_C" + string(rune('A'+i%26)) + string(rune('a'+i/26))
-		addTransientChannel(name)
+		addIntercomChannel(name)
 		if i%3 == 0 {
-			removeTransientChannel(name)
+			removeIntercomChannel(name)
 		}
 	}
 	stop.Store(true)

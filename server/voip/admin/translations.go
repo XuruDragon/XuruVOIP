@@ -1342,9 +1342,11 @@ const dashboardHTML = `<!DOCTYPE html>
                 <option value="zh" {{if eq .Lang "zh"}}selected{{end}}>简体中文</option>
                 <option value="ja" {{if eq .Lang "ja"}}selected{{end}}>日本語</option>
             </select>
-            <a href="/admin/logout" class="px-4 py-1.5 text-sm font-semibold rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition">
-                {{index .T "Logout"}}
-            </a>
+            <form method="POST" action="/admin/logout" class="inline">
+                <button type="submit" class="px-4 py-1.5 text-sm font-semibold rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition">
+                    {{index .T "Logout"}}
+                </button>
+            </form>
         </div>
     </header>
 
