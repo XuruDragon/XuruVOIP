@@ -171,7 +171,7 @@ graph TB
         POS_SEL -->|Coordinates & Zone| POS_WS["WSクライアントの位置"]
         HELM_DET -->|Visor State| POS_WS
         GF_DET -->|G-Force / Exertion| GF_FIL
-        OPUS_ENC -->|Audio Packets| AUD_WS["オーディオ WS クライアント"]
+        OPUS_ENC -->|Audio Packets| AUD_WS["オーディオ UDP クライアント"]
     end
 
     subgraph SERVER ["XuruVOIP Go サーバー"]
@@ -194,7 +194,7 @@ graph TB
     end
 
     POS_WS <-->|WS Port 8888| WS_HUB
-    AUD_WS <-->|WS Port 8889| WS_HUB
+    AUD_WS <-->|UDP Port 8889| WS_HUB
 ```
 ---
 
@@ -582,15 +582,17 @@ go run .
 永続的な運用準備が整ったヘッドレス インストールの場合、サーバーは、起動時に自動的に開始され、障害が発生した場合には再起動されるバックグラウンド システム デーモン/サービスとして実行する必要があります。
 
 #### 1. ネットワークとファイアウォールの構成
-`.env` ファイルで定義されている受信 TCP ポート (デフォルトは、位置/管理ポータルの場合は `8888`、空間オーディオの場合は `8889`) がホスト ファイアウォールで開いていることを確認します。
+`.env` ファイルで定義されている受信ポートがホスト ファイアウォールで開いていることを確認します。デフォルト: 位置情報と管理ポータル用の `8888` (TCP)、ネットワーク診断用の `8888` (UDP)、空間オーディオ用の `8889` (UDP)。
 * **Linux (UFW):**  ```bash
   sudo ufw allow 8888/tcp
-  sudo ufw allow 8889/tcp
+  sudo ufw allow 8888/udp
+  sudo ufw allow 8889/udp
   sudo ufw reload
   ```
 * **Linux (ファイアウォール):**  ```bash
   sudo firewall-cmd --zone=public --add-port=8888/tcp --permanent
-  sudo firewall-cmd --zone=public --add-port=8889/tcp --permanent
+  sudo firewall-cmd --zone=public --add-port=8888/udp --permanent
+  sudo firewall-cmd --zone=public --add-port=8889/udp --permanent
   sudo firewall-cmd --reload
   ```
 ---

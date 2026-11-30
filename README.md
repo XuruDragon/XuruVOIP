@@ -57,6 +57,7 @@ If you do not have a background in computer science, we have written simple, ste
 * 🎮 **[Client User Guide](doc/client_guide.md)**: Friendly guide on choosing microphones/speakers, setting up Push-to-Talk, using space suit helmets, and turning on exertion voice effects.
 * 🖥️ **[Server Configuration Guide](doc/server_guide.md)**: Explains how to host a server, adjust passwords/settings in the `.env` settings file, and set up the Discord Voice Bridge.
 * 🎛️ **[Stream Deck Plugin Guide](doc/streamdeck_guide.md)**: Walkthrough on installing physical buttons for muting, visor toggling, and displaying active radio channels.
+* 🔌 **[Network Protocol](doc/protocol.md)**: Wire format between client and server (position WebSocket, UDP audio packets, version negotiation, certificate trust).
 
 ---
 
@@ -173,7 +174,7 @@ graph TB
         POS_SEL -->|Coordinates & Zone| POS_WS["Position WS Client"]
         HELM_DET -->|Visor State| POS_WS
         GF_DET -->|G-Force / Exertion| GF_FIL
-        OPUS_ENC -->|Audio Packets| AUD_WS["Audio WS Client"]
+        OPUS_ENC -->|Audio Packets| AUD_WS["Audio UDP Client"]
     end
 
     subgraph SERVER ["XuruVOIP Go Server"]
@@ -196,7 +197,7 @@ graph TB
     end
 
     POS_WS <-->|WS Port 8888| WS_HUB
-    AUD_WS <-->|WS Port 8889| WS_HUB
+    AUD_WS <-->|UDP Port 8889| WS_HUB
 ```
 
 ---
@@ -596,17 +597,19 @@ go run .
 For permanent, production-ready headless installations, the server should run as a background system daemon/service that automatically starts on boot and restarts in case of failure.
 
 #### 1. Network & Firewall Configuration
-Ensure that the incoming TCP ports defined in your `.env` file (defaults are `8888` for positions/admin portal and `8889` for spatial audio) are open on your host firewall:
+Ensure that the incoming ports defined in your `.env` file are open on your host firewall. Defaults: `8888` TCP for positions and the admin portal, `8888` UDP for network diagnostics, and `8889` UDP for spatial audio:
 * **Linux (UFW):**
   ```bash
   sudo ufw allow 8888/tcp
-  sudo ufw allow 8889/tcp
+  sudo ufw allow 8888/udp
+  sudo ufw allow 8889/udp
   sudo ufw reload
   ```
 * **Linux (firewalld):**
   ```bash
   sudo firewall-cmd --zone=public --add-port=8888/tcp --permanent
-  sudo firewall-cmd --zone=public --add-port=8889/tcp --permanent
+  sudo firewall-cmd --zone=public --add-port=8888/udp --permanent
+  sudo firewall-cmd --zone=public --add-port=8889/udp --permanent
   sudo firewall-cmd --reload
   ```
 

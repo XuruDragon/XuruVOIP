@@ -171,7 +171,7 @@ graph TB
         POS_SEL -->|Coordinates & Zone| POS_WS["Posición cliente WS"]
         HELM_DET -->|Visor State| POS_WS
         GF_DET -->|G-Force / Exertion| GF_FIL
-        OPUS_ENC -->|Audio Packets| AUD_WS["Cliente WS de audio"]
+        OPUS_ENC -->|Audio Packets| AUD_WS["Cliente UDP de audio"]
     end
 
     subgraph SERVER ["Servidor XuruVOIP Go"]
@@ -194,7 +194,7 @@ graph TB
     end
 
     POS_WS <-->|WS Port 8888| WS_HUB
-    AUD_WS <-->|WS Port 8889| WS_HUB
+    AUD_WS <-->|UDP Port 8889| WS_HUB
 ```
 ---
 
@@ -577,15 +577,17 @@ go run .
 Para instalaciones headless permanentes y listas para producción, el servidor debe ejecutarse como un demonio/servicio del sistema en segundo plano que se inicia automáticamente al arrancar y se reinicia en caso de falla.
 
 #### 1. Configuración de red y firewall
-Asegúrese de que los puertos TCP entrantes definidos en su archivo `.env` (los valores predeterminados son `8888` para posiciones/portal de administración y `8889` para audio espacial) estén abiertos en su firewall host:
+Asegúrese de que los puertos entrantes definidos en su archivo `.env` estén abiertos en su firewall host. Valores predeterminados: `8888` TCP para posiciones y el portal de administración, `8888` UDP para el diagnóstico de red y `8889` UDP para el audio espacial:
 * **Linux (UFW):**  ```bash
   sudo ufw allow 8888/tcp
-  sudo ufw allow 8889/tcp
+  sudo ufw allow 8888/udp
+  sudo ufw allow 8889/udp
   sudo ufw reload
   ```
 * **Linux (cortafuegos):**  ```bash
   sudo firewall-cmd --zone=public --add-port=8888/tcp --permanent
-  sudo firewall-cmd --zone=public --add-port=8889/tcp --permanent
+  sudo firewall-cmd --zone=public --add-port=8888/udp --permanent
+  sudo firewall-cmd --zone=public --add-port=8889/udp --permanent
   sudo firewall-cmd --reload
   ```
 ---
