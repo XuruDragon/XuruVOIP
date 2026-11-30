@@ -257,7 +257,7 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 		return
 	}
 
-	if serverToken := core.ServerToken(); !core.PublicServer && serverToken != "" && !core.ConstantTimeCompare(msg.Token, serverToken) {
+	if serverToken := core.ServerToken(); !core.IsPublicServer() && serverToken != "" && !core.ConstantTimeCompare(msg.Token, serverToken) {
 		core.PosLockout.RecordFailure(ip)
 		core.Log(fmt.Sprintf("REJECT: Invalid token from %s (client: %s)", ip, msg.Name), core.ColorRed)
 		_ = conn.WriteJSON(core.MsgError{
@@ -454,8 +454,7 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 			if err := json.Unmarshal(payload, &m); err != nil {
 				continue
 			}
-			// Validate position inputs (prevent NaNs / Infs)
-			if mathIsInvalid(m.Pos.X) || mathIsInvalid(m.Pos.Y) || mathIsInvalid(m.Pos.Z) {
+			if !validPosition(m.Pos) {
 				continue
 			}
 
@@ -621,7 +620,15 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 	}
 }
 
-// mathIsInvalid checks if float is NaN or Infinite
-func mathIsInvalid(f float64) bool {
-	return f != f || f == math.MaxFloat64 || f == -math.MaxFloat64
+// MaxCoordinate bounds each axis in meters; 1e12 m (about 6.7 AU) covers a Star Citizen star system.
+const MaxCoordinate = 1e12
+
+// validPosition reports whether every coordinate is finite and within MaxCoordinate.
+func validPosition(p core.Position) bool {
+	for _, v := range [...]float64{p.X, p.Y, p.Z} {
+		if math.IsNaN(v) || math.IsInf(v, 0) || math.Abs(v) > MaxCoordinate {
+			return false
+		}
+	}
+	return true
 }

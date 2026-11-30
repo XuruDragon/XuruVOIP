@@ -57,6 +57,9 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		if name == "" {
 			return false, "Empty channel name"
 		}
+		if core.IsIntercomChannel(name) {
+			return false, "Reserved channel name"
+		}
 		channels, err := core.UpdateChannels(func(cur []string) ([]string, error) {
 			for _, c := range cur {
 				if strings.EqualFold(c, name) {
@@ -80,6 +83,9 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		newName := strings.TrimSpace(cmd.New)
 		if oldName == "" || newName == "" {
 			return false, "Invalid names"
+		}
+		if core.IsIntercomChannel(newName) {
+			return false, "Reserved channel name"
 		}
 		channels, err := core.UpdateChannels(func(cur []string) ([]string, error) {
 			if err := renameInList(cur, oldName, newName, "Channel not found"); err != nil {
@@ -310,6 +316,7 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		if err := core.SetAdminToken(pwd); err != nil {
 			return false, err.Error()
 		}
+		RevokeAdminSessions("admin")
 		core.Log("ADMIN: Admin token changed", core.ColorBlue)
 		return true, ""
 
@@ -381,6 +388,7 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		if err := core.DBDeleteAdmin(username); err != nil {
 			return false, err.Error()
 		}
+		RevokeAdminSessions(username)
 		core.Log(fmt.Sprintf("ADMIN: Admin deleted: '%s'", username), core.ColorOrange)
 		core.ActiveHub.BroadcastToAdmins(core.MsgAdminRefresh{Type: "admin_refresh", Tab: "admins"})
 		return true, ""
@@ -394,6 +402,7 @@ func ExecuteAdminCommand(cmd core.AdminCommand) (bool, string) {
 		if err := core.DBChangeAdminPassword(username, pwd); err != nil {
 			return false, err.Error()
 		}
+		RevokeAdminSessions(username)
 		core.Log(fmt.Sprintf("ADMIN: Password of admin '%s' changed", username), core.ColorBlue)
 		core.ActiveHub.BroadcastToAdmins(core.MsgAdminRefresh{Type: "admin_refresh", Tab: "admins"})
 		return true, ""

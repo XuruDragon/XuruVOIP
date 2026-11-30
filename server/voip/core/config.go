@@ -2,6 +2,7 @@ package core
 
 import (
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"math/big"
 	"os"
@@ -63,9 +64,27 @@ var ServerConfig Config
 
 // configSnapshot holds the runtime-mutable configuration. A published snapshot is never modified.
 type configSnapshot struct {
+	// channels are persisted; intercoms are runtime-only and never written to the database.
 	channels    []string
+	intercoms   []string
+	listed      []string
 	profiles    []string
 	serverToken string
+	public      bool
+}
+
+// Intercom channel limits.
+const (
+	IntercomPrefix = "Intercom_"
+	// MaxIntercomChannels bounds the live intercom channels created from client container IDs.
+	MaxIntercomChannels = 256
+	// MaxIntercomContainerIDLen bounds the container ID length used to build an intercom channel name.
+	MaxIntercomContainerIDLen = 64
+)
+
+// IsIntercomChannel reports whether name is reserved for runtime intercom channels.
+func IsIntercomChannel(name string) bool {
+	return strings.HasPrefix(name, IntercomPrefix)
 }
 
 var (
@@ -81,8 +100,14 @@ func loadConfigSnapshot() *configSnapshot {
 	return &configSnapshot{}
 }
 
-// Channels returns the current channel list. The returned slice must not be modified.
+// Channels returns the channel list sent to clients: persisted channels followed by live intercoms.
+// The returned slice must not be modified.
 func Channels() []string {
+	return loadConfigSnapshot().listed
+}
+
+// PersistedChannels returns the channel list stored in the database. The returned slice must not be modified.
+func PersistedChannels() []string {
 	return loadConfigSnapshot().channels
 }
 
@@ -110,13 +135,16 @@ func updateConfig(edit func(next *configSnapshot) error, persist func(next *conf
 			*next = *cur
 		}
 		next.channels = slices.Clone(next.channels)
+		next.intercoms = slices.Clone(next.intercoms)
 		next.profiles = slices.Clone(next.profiles)
 		if err := edit(next); err != nil {
 			return nil, err
 		}
 		// Clipping makes an append by a reader allocate instead of writing into the shared array.
 		next.channels = slices.Clip(next.channels)
+		next.intercoms = slices.Clip(next.intercoms)
 		next.profiles = slices.Clip(next.profiles)
+		next.listed = listedChannels(next.channels, next.intercoms)
 		if persist != nil {
 			if err := persist(next); err != nil {
 				return nil, err
@@ -128,7 +156,21 @@ func updateConfig(edit func(next *configSnapshot) error, persist func(next *conf
 	}
 }
 
-// UpdateChannels applies edit to a private copy of the channel list, persists the result and publishes it.
+// listedChannels returns channels followed by the intercoms that are not already listed.
+func listedChannels(channels, intercoms []string) []string {
+	if len(intercoms) == 0 {
+		return channels
+	}
+	listed := slices.Clone(channels)
+	for _, name := range intercoms {
+		if !slices.Contains(channels, name) {
+			listed = append(listed, name)
+		}
+	}
+	return slices.Clip(listed)
+}
+
+// UpdateChannels edits, persists and publishes the persisted channel list, and returns the list sent to clients.
 func UpdateChannels(edit func(channels []string) ([]string, error)) ([]string, error) {
 	snap, err := updateConfig(func(next *configSnapshot) error {
 		list, err := edit(next.channels)
@@ -140,7 +182,7 @@ func UpdateChannels(edit func(channels []string) ([]string, error)) ([]string, e
 	if err != nil {
 		return nil, err
 	}
-	return snap.channels, nil
+	return snap.listed, nil
 }
 
 // UpdateProfiles applies edit to a private copy of the profile list, persists the result and publishes it.
@@ -158,36 +200,42 @@ func UpdateProfiles(edit func(profiles []string) ([]string, error)) ([]string, e
 	return snap.profiles, nil
 }
 
-// addTransientChannel publishes name in the channel list without persisting it and reports whether it was added.
-func addTransientChannel(name string) ([]string, bool) {
-	added := false
+// addIntercomChannel publishes a runtime intercom channel; listed is false when MaxIntercomChannels is reached.
+func addIntercomChannel(name string) (channels []string, added, listed bool) {
 	snap, _ := updateConfig(func(next *configSnapshot) error {
-		added = !slices.Contains(next.channels, name)
-		if added {
-			next.channels = append(next.channels, name)
+		added, listed = false, true
+		switch {
+		case slices.Contains(next.channels, name) || slices.Contains(next.intercoms, name):
+		case len(next.intercoms) >= MaxIntercomChannels:
+			listed = false
+		default:
+			next.intercoms = append(next.intercoms, name)
+			added = true
 		}
 		return nil
 	}, nil)
-	return snap.channels, added
+	return snap.listed, added, listed
 }
 
-// removeTransientChannel removes name from the published channel list without persisting it.
-func removeTransientChannel(name string) []string {
+// removeIntercomChannel removes the runtime intercom channel name and returns the listed channels.
+func removeIntercomChannel(name string) []string {
 	snap, _ := updateConfig(func(next *configSnapshot) error {
-		next.channels = slices.DeleteFunc(next.channels, func(c string) bool { return c == name })
+		next.intercoms = slices.DeleteFunc(next.intercoms, func(c string) bool { return c == name })
 		return nil
 	}, nil)
-	return snap.channels
+	return snap.listed
 }
 
-func setServerTokenSnapshot(token string) {
-	_, _ = updateConfig(func(next *configSnapshot) error {
-		next.serverToken = token
-		return nil
-	}, nil)
+// intercomExists reports whether name is a live runtime intercom channel.
+func intercomExists(name string) bool {
+	return slices.Contains(loadConfigSnapshot().intercoms, name)
 }
 
-var PublicServer bool
+// IsPublicServer reports whether players may join without the server password.
+func IsPublicServer() bool {
+	return loadConfigSnapshot().public
+}
+
 var VerboseLogs int = 1
 
 // ResolveDataDir returns the directory where runtime data is stored
@@ -235,7 +283,6 @@ func LoadOrCreateConfig() error {
 		_ = os.Setenv("XURUVOIP_SERVER_PASSWORD", envServerPassword)
 		UpdateEnvFile("XURUVOIP_SERVER_PASSWORD", envServerPassword)
 	}
-	setServerTokenSnapshot(envServerPassword)
 
 	envAdminServerPassword := os.Getenv("XURUVOIP_ADMIN_SERVER_PASSWORD")
 	if envAdminServerPassword == "" {
@@ -251,7 +298,12 @@ func LoadOrCreateConfig() error {
 		_ = os.Setenv("XURUVOIP_PUBLIC_SERVER", publicServerStr)
 		UpdateEnvFile("XURUVOIP_PUBLIC_SERVER", publicServerStr)
 	}
-	PublicServer = publicServerStr == "1" || strings.ToLower(publicServerStr) == "true"
+	public := publicServerStr == "1" || strings.ToLower(publicServerStr) == "true"
+	_, _ = updateConfig(func(next *configSnapshot) error {
+		next.serverToken = envServerPassword
+		next.public = public
+		return nil
+	}, nil)
 
 	verboseLogsStr := os.Getenv("XURUVOIP_VERBOSE_LOGS")
 	if verboseLogsStr == "" {
@@ -338,6 +390,12 @@ func LoadOrCreateConfig() error {
 	if err != nil {
 		return err
 	}
+	// Older versions could persist intercom channels: they are runtime-only and dropped here.
+	persisted := slices.DeleteFunc(slices.Clone(chList), IsIntercomChannel)
+	if len(persisted) != len(chList) {
+		_ = dbReplaceChannels(persisted)
+	}
+	chList = persisted
 	if len(chList) == 0 {
 		chList = []string{"General"}
 		_ = DBSaveChannel("General")
@@ -360,15 +418,22 @@ func LoadOrCreateConfig() error {
 	return nil
 }
 
-// SetServerPassword changes the server player password
+// SetServerPassword changes the player password; an empty one persists XURUVOIP_PUBLIC_SERVER=1 and keeps the stored password.
 func SetServerPassword(pwd string) error {
 	pwd = strings.TrimSpace(pwd)
 	_, err := updateConfig(func(next *configSnapshot) error {
 		next.serverToken = pwd
+		next.public = pwd == ""
 		return nil
 	}, func(next *configSnapshot) error {
-		_ = os.Setenv("XURUVOIP_SERVER_PASSWORD", next.serverToken)
-		UpdateEnvFile("XURUVOIP_SERVER_PASSWORD", next.serverToken)
+		public := "1"
+		if !next.public {
+			public = "0"
+			_ = os.Setenv("XURUVOIP_SERVER_PASSWORD", next.serverToken)
+			UpdateEnvFile("XURUVOIP_SERVER_PASSWORD", next.serverToken)
+		}
+		_ = os.Setenv("XURUVOIP_PUBLIC_SERVER", public)
+		UpdateEnvFile("XURUVOIP_PUBLIC_SERVER", public)
 		return nil
 	})
 	return err
@@ -378,7 +443,7 @@ func SetServerPassword(pwd string) error {
 func SetAdminToken(pwd string) error {
 	pwd = strings.TrimSpace(pwd)
 	if pwd == "" {
-		return DBResetPlayerPassword("admin", "adminpass")
+		return errors.New("empty admin password")
 	}
 	return DBChangeAdminPassword("admin", pwd)
 }

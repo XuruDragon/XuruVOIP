@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,18 +20,35 @@ import (
 )
 
 var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool {
-		return true // Allow all origins for local gaming networks
-	},
+	CheckOrigin: sameOrigin,
+}
+
+// sameOrigin requires an Origin naming the requested host; browsers always send it, so a missing one is rejected.
+func sameOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return false
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	return strings.EqualFold(u.Host, r.Host)
 }
 
 //go:embed logo.png
 var logoFS embed.FS
 
+// sessionCookie is the name of the admin session cookie.
+const sessionCookie = "xuruvoip_session"
+
 // AdminWebSession holds session information
 type AdminWebSession struct {
 	Token     string
+	Username  string
 	ExpiresAt time.Time
+	// revoked is closed when the session is removed, which closes its admin websockets.
+	revoked chan struct{}
 }
 
 var (
@@ -45,27 +63,59 @@ func GenerateSecureToken() string {
 	return hex.EncodeToString(b)
 }
 
-// CreateSession registers a new session valid for 2 hours
-func CreateSession() string {
+// CreateSession registers a new session of the admin username valid for 2 hours
+func CreateSession(username string) string {
 	token := GenerateSecureToken()
 	webSessionsMu.Lock()
 	defer webSessionsMu.Unlock()
 	webSessions[token] = AdminWebSession{
 		Token:     token,
+		Username:  username,
 		ExpiresAt: time.Now().Add(2 * time.Hour),
+		revoked:   make(chan struct{}),
 	}
 	return token
 }
 
-// ValidateSession verifies if a session token is valid
-func ValidateSession(token string) bool {
+// lookupSession returns the session of token when it exists and has not expired.
+func lookupSession(token string) (AdminWebSession, bool) {
 	webSessionsMu.RLock()
 	defer webSessionsMu.RUnlock()
 	sess, ok := webSessions[token]
-	if !ok {
-		return false
+	if !ok || !time.Now().Before(sess.ExpiresAt) {
+		return AdminWebSession{}, false
 	}
-	return time.Now().Before(sess.ExpiresAt)
+	return sess, true
+}
+
+// ValidateSession verifies if a session token is valid
+func ValidateSession(token string) bool {
+	_, ok := lookupSession(token)
+	return ok
+}
+
+// deleteSessionLocked removes a session and closes its websockets. Caller holds webSessionsMu.
+func deleteSessionLocked(token string) {
+	if sess, ok := webSessions[token]; ok {
+		delete(webSessions, token)
+		if sess.revoked != nil {
+			close(sess.revoked)
+		}
+	}
+}
+
+// RevokeAdminSessions removes every session of the admin username and returns how many were removed.
+func RevokeAdminSessions(username string) int {
+	webSessionsMu.Lock()
+	defer webSessionsMu.Unlock()
+	removed := 0
+	for token, sess := range webSessions {
+		if strings.EqualFold(sess.Username, username) {
+			deleteSessionLocked(token)
+			removed++
+		}
+	}
+	return removed
 }
 
 // CleanupExpiredSessions periodically sweeps the session map
@@ -75,9 +125,18 @@ func CleanupExpiredSessions() {
 	now := time.Now()
 	for k, sess := range webSessions {
 		if now.After(sess.ExpiresAt) {
-			delete(webSessions, k)
+			deleteSessionLocked(k)
 		}
 	}
+}
+
+// sessionFromCookie returns the valid session named by the request cookie.
+func sessionFromCookie(r *http.Request) (AdminWebSession, bool) {
+	cookie, err := r.Cookie(sessionCookie)
+	if err != nil || cookie.Value == "" {
+		return AdminWebSession{}, false
+	}
+	return lookupSession(cookie.Value)
 }
 
 // RegisterWebAdminHandlers mounts the administration endpoints on the serve mux
@@ -125,13 +184,7 @@ func handleWebAdmin(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	cookie, err := r.Cookie("xuruvoip_session")
-	authorized := false
-	if err == nil && ValidateSession(cookie.Value) {
-		authorized = true
-	}
-
-	if authorized {
+	if _, authorized := sessionFromCookie(r); authorized {
 		serveDashboard(w, r)
 	} else {
 		serveLogin(w, r, "")
@@ -202,17 +255,14 @@ func handleWebAdminLogin(w http.ResponseWriter, r *http.Request) {
 	ok, err := core.AuthenticateAdmin(username, password)
 	if err == nil && ok {
 		core.PosLockout.RecordSuccess(ip)
-		sessToken := CreateSession()
-
-		// Determine if accessing over HTTPS to mark cookie secure
-		isSecure := r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
+		sessToken := CreateSession(strings.TrimSpace(username))
 
 		http.SetCookie(w, &http.Cookie{
-			Name:     "xuruvoip_session",
+			Name:     sessionCookie,
 			Value:    sessToken,
 			Path:     "/",
 			HttpOnly: true,
-			Secure:   isSecure,
+			Secure:   isSecureRequest(r),
 			SameSite: http.SameSiteLaxMode,
 			MaxAge:   7200, // 2 hours
 		})
@@ -225,19 +275,30 @@ func handleWebAdminLogin(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// isSecureRequest reports whether the request reached the server over HTTPS.
+func isSecureRequest(r *http.Request) bool {
+	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
+}
+
 func handleWebAdminLogout(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie("xuruvoip_session")
-	if err == nil {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if cookie, err := r.Cookie(sessionCookie); err == nil {
 		webSessionsMu.Lock()
-		delete(webSessions, cookie.Value)
+		deleteSessionLocked(cookie.Value)
 		webSessionsMu.Unlock()
 	}
 
 	http.SetCookie(w, &http.Cookie{
-		Name:     "xuruvoip_session",
+		Name:     sessionCookie,
 		Value:    "",
 		Path:     "/",
 		HttpOnly: true,
+		Secure:   isSecureRequest(r),
+		SameSite: http.SameSiteLaxMode,
 		MaxAge:   -1,
 	})
 
@@ -245,17 +306,13 @@ func handleWebAdminLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleWebAdminWS(w http.ResponseWriter, r *http.Request) {
-	// Authenticate session token from cookie or query parameter
-	token := ""
-	cookie, err := r.Cookie("xuruvoip_session")
-	if err == nil {
-		token = cookie.Value
+	if !sameOrigin(r) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
 	}
-	if token == "" {
-		token = r.URL.Query().Get("token")
-	}
-
-	if token == "" || !ValidateSession(token) {
+	// The session token is only accepted from the cookie.
+	sess, ok := sessionFromCookie(r)
+	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -264,6 +321,15 @@ func handleWebAdminWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
+	wsDone := make(chan struct{})
+	defer close(wsDone)
+	core.SafeGo("admin session watch", func() {
+		select {
+		case <-sess.revoked:
+			_ = conn.Close()
+		case <-wsDone:
+		}
+	})
 
 	conn.SetReadLimit(core.MaxAdminMessageBytes)
 
@@ -315,8 +381,7 @@ func handleWebAdminWS(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleAarList(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie("xuruvoip_session")
-	if err != nil || !ValidateSession(cookie.Value) {
+	if _, ok := sessionFromCookie(r); !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -334,8 +399,7 @@ func handleAarList(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleAarServe(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie("xuruvoip_session")
-	if err != nil || !ValidateSession(cookie.Value) {
+	if _, ok := sessionFromCookie(r); !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -371,8 +435,7 @@ func handleAarServe(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleAarDelete(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie("xuruvoip_session")
-	if err != nil || !ValidateSession(cookie.Value) {
+	if _, ok := sessionFromCookie(r); !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}

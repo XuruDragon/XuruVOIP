@@ -126,6 +126,55 @@ func (al *AuthLockout) RecordSuccess(ip string) {
 	delete(al.banned, ip)
 }
 
+// EvictExpired removes expired bans and failure histories older than the window and returns the number of removed IPs.
+func (al *AuthLockout) EvictExpired(now time.Time) int {
+	al.mu.Lock()
+	defer al.mu.Unlock()
+	ts := now.Unix()
+	removed := 0
+	for ip, until := range al.banned {
+		if ts >= until {
+			delete(al.banned, ip)
+			delete(al.failures, ip)
+			removed++
+		}
+	}
+	for ip, fails := range al.failures {
+		if _, banned := al.banned[ip]; banned {
+			continue
+		}
+		if len(fails) == 0 || ts-fails[len(fails)-1] >= al.windowSec {
+			delete(al.failures, ip)
+			removed++
+		}
+	}
+	return removed
+}
+
+// Len returns the number of IPs with a failure history or a ban.
+func (al *AuthLockout) Len() int {
+	al.mu.Lock()
+	defer al.mu.Unlock()
+	n := len(al.failures)
+	for ip := range al.banned {
+		if _, ok := al.failures[ip]; !ok {
+			n++
+		}
+	}
+	return n
+}
+
+// StartEviction evicts expired lockout entries every interval for the lifetime of the process.
+func (al *AuthLockout) StartEviction(interval time.Duration) {
+	SafeGoLoop("auth lockout eviction", func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for now := range ticker.C {
+			al.EvictExpired(now)
+		}
+	})
+}
+
 // ClientRateLimiter stores token-bucket data for a single client connection
 type ClientRateLimiter struct {
 	rate   float64

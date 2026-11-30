@@ -60,6 +60,8 @@ func main() {
 	core.InitSecurityManagers()
 	core.PosLimit.StartEviction(core.LimiterSweepInterval, core.LimiterMaxIdle)
 	core.AudioLimit.StartEviction(core.LimiterSweepInterval, core.LimiterMaxIdle)
+	core.PosLockout.StartEviction(core.LimiterSweepInterval)
+	core.AudioLockout.StartEviction(core.LimiterSweepInterval)
 
 	dataDir := core.ResolveDataDir()
 	core.Log(fmt.Sprintf("Data directory: %s", dataDir), core.ColorMuted)
@@ -87,7 +89,7 @@ func main() {
 
 	// 4. Start servers in separate goroutines
 	publicModeStr := "DISABLED (server password required)"
-	if core.PublicServer {
+	if core.IsPublicServer() {
 		publicModeStr = "ENABLED (server password not required)"
 	}
 	core.Log(fmt.Sprintf("Public server mode : %s", publicModeStr), core.ColorBlue)
