@@ -8,7 +8,7 @@ namespace XuruVoipClient.Services;
 
 public class ConfigService
 {
-    private static readonly string ConfigDir =
+    internal static string ConfigDir =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XuruVoip");
 
     internal static string ConfigPath = Path.Combine(ConfigDir, "config.json");

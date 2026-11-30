@@ -9,7 +9,7 @@ namespace XuruVoipClient.Services;
 
 public class SpeechToTextService : IDisposable
 {
-    private static readonly string ModelDir =
+    internal static string ModelDir =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XuruVoip", "models");
 
     private readonly string _modelPath = Path.Combine(ModelDir, "ggml-tiny.bin");

@@ -15,6 +15,8 @@ public class AudioPlaybackServiceTests
     public void GenerateKeyDownChime_ShouldCreateSinePitchSweep()
     {
         // GIVEN
+        // No view model config, so the built-in chime defaults apply
+        using var noAppViewModel = TestEnvironment.UseAppViewModel(null);
         var method = typeof(AudioPlaybackService).GetMethod(
             "GenerateKeyDownChime",
             BindingFlags.NonPublic | BindingFlags.Static)
@@ -41,6 +43,8 @@ public class AudioPlaybackServiceTests
     public void GenerateKeyUpChime_ShouldCreateBandpassNoiseSquelch()
     {
         // GIVEN
+        // No view model config, so the built-in chime defaults apply
+        using var noAppViewModel = TestEnvironment.UseAppViewModel(null);
         var method = typeof(AudioPlaybackService).GetMethod(
             "GenerateKeyUpChime",
             BindingFlags.NonPublic | BindingFlags.Static)
