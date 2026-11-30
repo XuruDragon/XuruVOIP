@@ -56,9 +56,21 @@ function getSettings() {
     }
 }
 
+function readPort() {
+    const input = document.getElementById("port-input");
+    const raw = input.value.trim();
+    const port = Number(raw);
+    const valid = raw === "" || (Number.isInteger(port) && port >= 1 && port <= 65535);
+    input.setCustomValidity(valid ? "" : "Port must be between 1 and 65535");
+    input.reportValidity();
+    if (!valid) return null;
+    return raw === "" ? 8891 : port;
+}
+
 function saveSettings() {
     if (websocket) {
-        const portVal = parseInt(document.getElementById("port-input").value, 10) || 8891;
+        const portVal = readPort();
+        if (portVal === null) return;
         const commandVal = document.getElementById("command-input").value || "";
         websocket.send(JSON.stringify({
             "event": "setSettings",
@@ -71,11 +83,16 @@ function saveSettings() {
     }
 }
 
-// Bind input change events to save settings instantly
+let saveTimer = null;
+function saveSettingsDebounced() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveSettings, 400);
+}
+
 document.getElementById("port-input").addEventListener("change", saveSettings);
-document.getElementById("port-input").addEventListener("keyup", saveSettings);
+document.getElementById("port-input").addEventListener("input", saveSettingsDebounced);
 document.getElementById("command-input").addEventListener("change", saveSettings);
-document.getElementById("command-input").addEventListener("keyup", saveSettings);
+document.getElementById("command-input").addEventListener("input", saveSettingsDebounced);
 
 // Entry point called by Elgato Stream Deck
 window.connectElgatoStreamDeckSocket = function(inPort, inUUID, inRegisterEvent, inInfo) {

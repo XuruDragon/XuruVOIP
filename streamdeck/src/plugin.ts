@@ -14,19 +14,51 @@ const latestStatusByPort: Record<number, any> = {};
 // Polling interval ID
 let pollingIntervalId: ReturnType<typeof setInterval> | null = null;
 
+const DEFAULT_PORT = 8891;
+const REQUEST_TIMEOUT_MS = 1500;
+const OFFLINE_AFTER_FAILURES = 3;
+
+type ActionSettings = { port?: number; command?: string };
+
+// Settings of visible actions, kept in sync from Stream Deck events instead of being re-read on every poll
+const settingsByActionId = new Map<string, ActionSettings>();
+
+// Last state/title pushed to each action, so unchanged values are not re-sent every second
+const lastRenderByActionId = new Map<string, string>();
+
+// Consecutive polling failures per port, used to flag the client as offline
+const failuresByPort = new Map<number, number>();
+
+let pollInFlight = false;
+
+function portOf(settings: ActionSettings | undefined): number {
+  const port = Number(settings?.port);
+  return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : DEFAULT_PORT;
+}
+
+// Every API call identifies the plugin; requests from 127.0.0.1 need no token (see doc/protocol.md section 4)
+async function companionFetch(port: number, path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(`http://127.0.0.1:${port}${path}`, {
+    ...init,
+    headers: { "X-XuruVoip-Client": "streamdeck", ...(init.headers ?? {}) },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  });
+}
+
 // Helper function to send API actions to the Companion App
 async function postAction(port: number, actionName: string, body: any = {}, evAction: any) {
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/api/action`, {
+    const response = await companionFetch(port, "/api/action", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: actionName, ...body })
     });
-    
+
     if (response.ok) {
       setTimeout(pollCompanionApp, 50);
+    } else {
+      streamDeck.logger.warn(`Companion App rejected action ${actionName}: HTTP ${response.status}`);
+      await evAction.showAlert();
     }
   } catch (e) {
     streamDeck.logger.error(`Failed to execute action ${actionName} on Companion App:`, e);
@@ -36,25 +68,47 @@ async function postAction(port: number, actionName: string, body: any = {}, evAc
 
 // Fetch status from companion app and update Stream Deck states
 async function pollCompanionApp() {
-  const ports = new Set<number>();
-  
-  // Collect all unique ports configured on visible actions
-  for (const actionInstance of streamDeck.actions) {
-    const settings = await actionInstance.getSettings<{ port?: number }>();
-    const port = settings.port || 8891;
-    ports.add(port);
-  }
+  // A slow or unreachable client must not stack up concurrent polls
+  if (pollInFlight) return;
+  pollInFlight = true;
+  try {
+    const ports = new Set<number>();
+    for (const settings of settingsByActionId.values()) {
+      ports.add(portOf(settings));
+    }
 
-  for (const port of ports) {
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/api/status`);
-      if (response.ok) {
+    for (const port of ports) {
+      try {
+        const response = await companionFetch(port, "/api/status");
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const status = await response.json();
         latestStatusByPort[port] = status;
+        failuresByPort.set(port, 0);
         await updateStreamDeckStates(port, status);
+      } catch (e) {
+        const failures = (failuresByPort.get(port) ?? 0) + 1;
+        failuresByPort.set(port, failures);
+        if (failures === OFFLINE_AFTER_FAILURES) {
+          streamDeck.logger.warn(`Companion App on port ${port} is not responding`);
+          await showOffline(port);
+        }
       }
-    } catch (e) {
-      // Silent error to prevent console spam when client is closed
+    }
+  } finally {
+    pollInFlight = false;
+  }
+}
+
+// Marks every key bound to an unreachable client as offline
+async function showOffline(port: number) {
+  delete latestStatusByPort[port];
+  for (const actionInstance of streamDeck.actions) {
+    if (portOf(settingsByActionId.get(actionInstance.id)) !== port) continue;
+    lastRenderByActionId.delete(actionInstance.id);
+    if (actionInstance.isDial()) {
+      await actionInstance.setFeedback({ title: "XuruVOIP", value: "OFFLINE", indicator: 0 });
+    } else if (actionInstance.isKey()) {
+      await actionInstance.setTitle("OFFLINE");
     }
   }
 }
@@ -62,9 +116,8 @@ async function pollCompanionApp() {
 // Update state/title of visible buttons matching a specific port
 async function updateStreamDeckStates(port: number, status: any) {
   for (const actionInstance of streamDeck.actions) {
-    const settings = await actionInstance.getSettings<{ port?: number; command?: string }>();
-    const actionPort = settings.port || 8891;
-    if (actionPort !== port) continue;
+    const settings = settingsByActionId.get(actionInstance.id) ?? {};
+    if (portOf(settings) !== port) continue;
 
     const manifestId = actionInstance.manifestId;
 
@@ -275,9 +328,13 @@ async function updateStreamDeckStates(port: number, status: any) {
         break;
     }
 
-    await actionInstance.setState(state);
-    if (title !== null) {
-      await actionInstance.setTitle(title);
+    // Only push changes; a null title restores the manifest title (clears "OFFLINE")
+    const render = `${state}|${title ?? ""}`;
+    if (lastRenderByActionId.get(actionInstance.id) === render) continue;
+    lastRenderByActionId.set(actionInstance.id, render);
+    if (actionInstance.isKey()) {
+      await actionInstance.setState(state);
+      await actionInstance.setTitle(title ?? undefined);
     }
   }
 }
@@ -680,6 +737,19 @@ streamDeck.actions.registerAction(new ToggleWakeWordAction());
 
 // Initialize plugin and start polling
 async function main() {
+  streamDeck.actions.onWillAppear<ActionSettings>((ev) => {
+    settingsByActionId.set(ev.action.id, ev.payload.settings ?? {});
+    lastRenderByActionId.delete(ev.action.id);
+  });
+  streamDeck.actions.onWillDisappear((ev) => {
+    settingsByActionId.delete(ev.action.id);
+    lastRenderByActionId.delete(ev.action.id);
+  });
+  streamDeck.settings.onDidReceiveSettings<ActionSettings>((ev) => {
+    settingsByActionId.set(ev.action.id, ev.payload.settings ?? {});
+    lastRenderByActionId.delete(ev.action.id);
+  });
+
   pollingIntervalId = setInterval(pollCompanionApp, 1000);
   await streamDeck.connect();
 }
