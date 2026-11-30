@@ -30,10 +30,15 @@ jobs:
           cd server
           go mod download
 
-      - name: Run Go Tests
+      - name: Run Go Vet
         run: |
           cd server
-          go test -v ./...
+          go vet ./...
+
+      - name: Run Go Tests (race detector)
+        run: |
+          cd server
+          CGO_ENABLED=1 go test -race -count=1 ./...
 
       - name: Build Go Server
         run: |
