@@ -89,7 +89,13 @@ test('Stream Deck Plugin Manifest Validation', async (t) => {
         assert.deepStrictEqual(external, [], `Bundle references unbundled modules: ${external.join(', ')}`);
     });
 
-    // 7. Two-state actions are driven by the client status, not by Stream Deck auto-toggle
+    // 7. Companion API requires the client header (doc/protocol.md section 4)
+    await t.test('bundle identifies itself to the Companion API', () => {
+        const code = fs.readFileSync(pluginJsPath, 'utf8');
+        assert.ok(code.includes('X-XuruVoip-Client'), 'Requests must send the X-XuruVoip-Client header');
+    });
+
+    // 8. Two-state actions are driven by the client status, not by Stream Deck auto-toggle
     await t.test('multi-state actions disable automatic state toggling', () => {
         for (const action of manifest.Actions) {
             if ((action.States || []).length > 1) {
