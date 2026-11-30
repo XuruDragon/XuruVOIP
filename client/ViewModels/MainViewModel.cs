@@ -236,6 +236,20 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     public event Action? ScreenshotCaptured;
 
+    /// <summary>
+    /// Raised when the server requires a newer client and the user accepted to update.
+    /// The main window handles it through the existing update path.
+    /// </summary>
+    public event Action? ClientUpdateRequested;
+
+    /// <summary>
+    /// Local player identity: the canonical name returned by the server (welcome.my_name),
+    /// or the configured username when not connected.
+    /// </summary>
+    public string LocalPlayerName => string.IsNullOrEmpty(_posWs.MyName) ? Config.Config.Username : _posWs.MyName;
+
+    private bool IsLocalPlayer(string name) => string.Equals(name, LocalPlayerName, StringComparison.OrdinalIgnoreCase);
+
     private bool _isUpdateAvailable;
     public bool IsUpdateAvailable { get => _isUpdateAvailable; set => Set(ref _isUpdateAvailable, value); }
 
@@ -793,7 +807,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         vuTimer.Start();
 
         // Wire position server messages & state
-        _posWs.Connected += () => Application.Current.Dispatcher.Invoke(async () =>
+        _audioWs.Sessions = _posWs.Sessions;
+        _posWs.CertificatePinned += () => Application.Current.Dispatcher.BeginInvoke(() => Config.Save());
+        _posWs.Connected +=() => Application.Current.Dispatcher.Invoke(async () =>
         {
             PosConnected = true;
             StatusMessage = Application.Current.TryFindResource("StatusConnecting") as string ?? "Connecting...";
@@ -845,7 +861,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                         foreach (var player in playersEl.EnumerateArray())
                         {
                             string name = player.GetProperty("name").GetString() ?? "";
-                            if (name == Config.Config.Username) continue;
+                            if (IsLocalPlayer(name)) continue;
 
                             if (player.TryGetProperty("pos", out var posEl) && posEl.ValueKind == JsonValueKind.Object)
                             {
@@ -1060,7 +1076,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                         string name = nameEl.GetString() ?? "";
                         string channel = chanEl.GetString() ?? "";
                         _remoteChannels[name] = channel;
-                        if (name == Config.Config.Username)
+                        if (IsLocalPlayer(name))
                         {
                             _activeChannel = channel;
                             ActiveChannelName = string.IsNullOrEmpty(channel) ? "General" : channel;
@@ -1107,6 +1123,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             UpdateDiscordPresence();
             HandleUnexpectedDisconnect("Audio Server");
         });
+        _audioWs.RegisterRejected += reject => Application.Current.Dispatcher.Invoke(() => HandleRegisterReject(reject));
 
         _audioWs.AudioPacketReceived += (name, type, opus, metadata, seq) =>
         {
@@ -1499,7 +1516,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         UpdateDiscordPresence();
     }
 
-    public async Task ConnectAsync()
+    public Task ConnectAsync() => ConnectAsync(allowCertificateRetry: true);
+
+    private async Task ConnectAsync(bool allowCertificateRetry)
     {
         if (Config.Config.UseGrtpr && string.IsNullOrWhiteSpace(Config.Config.CustomGameLogPath))
         {
@@ -1518,34 +1537,116 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         if (!ok)
         {
             _isManualDisconnect = true;
-            string errorKey = "ErrorUnknown";
-            if (!string.IsNullOrEmpty(_posWs.WelcomeErrorReason))
-            {
-                errorKey = _posWs.WelcomeErrorReason switch
-                {
-                    "invalid_server_password" => "ErrorInvalidToken",
-                    "invalid_token" => "ErrorInvalidToken",
-                    "server_full" => "ErrorServerFull",
-                    "invalid_password" => "ErrorInvalidPassword",
-                    "player_banned" => "ErrorPlayerBanned",
-                    "db_error" => "ErrorDbError",
-                    _ => "ErrorUnknown"
-                };
-            }
-            else if (_posWs.WelcomeError == "Server did not provide an audio ticket.")
-            {
-                errorKey = "ErrorNoTicket";
-            }
-
-            string localizedError = Application.Current.TryFindResource(errorKey) as string ?? _posWs.WelcomeError ?? "Unknown error";
-            string format = Application.Current.TryFindResource("StatusConnectionFailed") as string ?? "Connection failed: {0}";
-            StatusMessage = string.Format(format, localizedError);
-            LogService.Error($"ConnectAsync: Position Server connection failed: {localizedError}");
+            await HandlePositionConnectFailureAsync(allowCertificateRetry);
         }
         else
         {
             LogService.Info("ConnectAsync: Position Server connection succeeded.");
         }
+    }
+
+    /// <summary>
+    /// Reports a failed position channel connection: certificate change prompt, localized error status,
+    /// and update prompt when the client protocol is too old. Must run on the UI thread.
+    /// </summary>
+    private async Task HandlePositionConnectFailureAsync(bool allowCertificateRetry)
+    {
+        var mismatch = _posWs.CertificateMismatch;
+        if (mismatch != null)
+        {
+            string statusFormat = Application.Current.TryFindResource("StatusConnectionFailed") as string ?? "Connection failed: {0}";
+            string certError = Application.Current.TryFindResource("ErrorCertificateNotTrusted") as string ?? "Server certificate not trusted";
+            StatusMessage = string.Format(statusFormat, certError);
+            LogService.Error($"ConnectAsync: certificate mismatch for {mismatch.HostPort}");
+
+            if (allowCertificateRetry && PromptTrustNewCertificate(mismatch))
+            {
+                CertificatePinning.Trust(Config.Config.PinnedCertificates, mismatch.HostPort, mismatch.ActualFingerprint);
+                Config.Save();
+                LogService.Info($"User trusted the new certificate for {mismatch.HostPort}: {mismatch.ActualFingerprint}");
+                await ConnectAsync(allowCertificateRetry: false);
+            }
+            return;
+        }
+
+        string errorKey = ConnectionErrorMapper.GetResourceKey(_posWs.WelcomeErrorReason, _posWs.WelcomeError);
+        string localizedError = Application.Current.TryFindResource(errorKey) as string ?? _posWs.WelcomeError ?? "Unknown error";
+        string format = Application.Current.TryFindResource("StatusConnectionFailed") as string ?? "Connection failed: {0}";
+        StatusMessage = string.Format(format, localizedError);
+        LogService.Error($"ConnectAsync: Position Server connection failed: {localizedError}");
+
+        if (errorKey == ConnectionErrorMapper.KeyUnsupportedVersion)
+        {
+            PromptClientUpdate(localizedError);
+        }
+    }
+
+    private bool PromptTrustNewCertificate(CertificateMismatch mismatch)
+    {
+        string title = Application.Current.TryFindResource("TitleCertificateChanged") as string ?? "Server certificate changed";
+        string intro = Application.Current.TryFindResource("CertificateChangedMessage") as string ??
+            "The security certificate of server {0} has changed since your last connection. This is expected after a server reinstall, but it can also indicate an interception attempt.";
+        string expectedLabel = Application.Current.TryFindResource("CertificateExpectedFingerprint") as string ?? "Trusted fingerprint (SHA-256):";
+        string actualLabel = Application.Current.TryFindResource("CertificateActualFingerprint") as string ?? "Received fingerprint (SHA-256):";
+        string question = Application.Current.TryFindResource("CertificateTrustQuestion") as string ??
+            "Only trust the new certificate if the server administrator confirmed the change. Trust the new certificate and connect?";
+
+        string message = string.Format(intro, mismatch.HostPort) + "\n\n" +
+            expectedLabel + "\n" + mismatch.ExpectedFingerprint + "\n\n" +
+            actualLabel + "\n" + mismatch.ActualFingerprint + "\n\n" +
+            question;
+
+        var result = System.Windows.MessageBox.Show(message, title, System.Windows.MessageBoxButton.YesNo,
+            System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.No);
+        return result == System.Windows.MessageBoxResult.Yes;
+    }
+
+    private void PromptClientUpdate(string localizedError)
+    {
+        string title = Application.Current.TryFindResource("TitleUpdateRequired") as string ?? "Update required";
+        string question = Application.Current.TryFindResource("UpdateRequiredQuestion") as string ?? "Do you want to update XuruVoip now?";
+        var result = System.Windows.MessageBox.Show(localizedError + "\n\n" + question, title,
+            System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning);
+        if (result == System.Windows.MessageBoxResult.Yes)
+        {
+            ClientUpdateRequested?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Handles a UDP register reject: reasons 1 and 3 reconnect the position channel to obtain a new ticket,
+    /// reason 2 (unsupported protocol) stops without retrying and reports the version error.
+    /// </summary>
+    private void HandleRegisterReject(RegisterReject reject)
+    {
+        AudioConnected = false;
+        if (reject.Reason == UdpProtocol.RejectUnsupportedProtocol)
+        {
+            _isManualDisconnect = true;
+            _reconnectCts?.Cancel();
+            _posWs.Disconnect();
+            _audioWs.Disconnect();
+            _capture.Stop();
+            _playback.Stop();
+            PosConnected = false;
+            UpdateDiscordPresence();
+
+            string reason = ConnectionErrorMapper.GetVersionReason(Protocol.Version, reject.MinProtocol, reject.MaxProtocol);
+            string errorKey = ConnectionErrorMapper.GetResourceKey(reason, null);
+            string localizedError = Application.Current.TryFindResource(errorKey) as string ?? reason;
+            string format = Application.Current.TryFindResource("StatusConnectionFailed") as string ?? "Connection failed: {0}";
+            StatusMessage = string.Format(format, localizedError);
+            LogService.Error($"Audio Server rejected protocol {Protocol.Version} (accepted {reject.MinProtocol} to {reject.MaxProtocol}).");
+
+            if (errorKey == ConnectionErrorMapper.KeyUnsupportedVersion)
+            {
+                PromptClientUpdate(localizedError);
+            }
+            return;
+        }
+
+        LogService.Info($"Audio Server rejected the audio ticket (reason {reject.Reason}). Reconnecting to obtain a new ticket.");
+        HandleUnexpectedDisconnect("Audio Server (ticket rejected)");
     }
 
     private async Task ConnectAudioAsync()
@@ -1559,8 +1660,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         await _audioWs.ConnectAsync(
             Config.Config.ServerAddress,
             Config.Config.AudioPort,
-            Config.Config.Username,
-            Config.Config.ServerPassword,
+            _posWs.MySid,
             _posWs.AudioTicket);
     }
 
@@ -1793,6 +1893,18 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                                 _isReconnecting = false;
                             }
                             return; // Reconnection succeeded/initiated
+                        }
+                        else if (_posWs.CertificateMismatch != null || ConnectionErrorMapper.IsFatalReason(_posWs.WelcomeErrorReason))
+                        {
+                            // Retrying cannot succeed without user action: stop the loop and report the error
+                            LogService.Error("Auto-reconnect: Position Server connection failed with a non-retryable error. Stopping auto-reconnect.");
+                            _isManualDisconnect = true;
+                            lock (_reconnectLock)
+                            {
+                                _isReconnecting = false;
+                            }
+                            await Application.Current.Dispatcher.InvokeAsync(() => HandlePositionConnectFailureAsync(allowCertificateRetry: true)).Task.Unwrap();
+                            return;
                         }
                         else
                         {
@@ -2117,7 +2229,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         }
         
         // Add local player (destination)
-        string localName = Config.Config.Username;
+        string localName = LocalPlayerName;
         nodes.Add((localName, _lastSentPos));
 
         int n = nodes.Count;

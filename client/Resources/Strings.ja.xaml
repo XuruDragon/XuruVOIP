@@ -192,6 +192,17 @@
     <sys:String x:Key="ErrorDbError">内部データベースエラー</sys:String>
     <sys:String x:Key="ErrorUnknown">不明な接続エラー</sys:String>
     <sys:String x:Key="ErrorNoTicket">サーバーからオーディオチケットが提供されませんでした</sys:String>
+    <sys:String x:Key="ErrorUnsupportedVersion">このバージョンの XuruVoip はサーバーでサポートされなくなりました。クライアントを更新する必要があります。</sys:String>
+    <sys:String x:Key="ErrorServerOutdated">サーバーは古いバージョンの XuruVoip を実行しています。サーバー管理者がサーバーを更新する必要があります。</sys:String>
+    <sys:String x:Key="ErrorInvalidName">ユーザー名が無効です。3〜32文字で、英字、数字、'_'、'-' のみ使用できます ('__' で始めることはできません)。</sys:String>
+    <sys:String x:Key="ErrorCertificateNotTrusted">サーバー証明書が変更され、信頼されませんでした</sys:String>
+    <sys:String x:Key="TitleUpdateRequired">更新が必要です</sys:String>
+    <sys:String x:Key="UpdateRequiredQuestion">今すぐ XuruVoip を更新しますか？</sys:String>
+    <sys:String x:Key="TitleCertificateChanged">サーバー証明書が変更されました</sys:String>
+    <sys:String x:Key="CertificateChangedMessage">サーバー {0} のセキュリティ証明書が前回の接続から変更されています。サーバーの再インストール後であれば正常ですが、通信の傍受を示している可能性もあります。</sys:String>
+    <sys:String x:Key="CertificateExpectedFingerprint">信頼済みのフィンガープリント (SHA-256):</sys:String>
+    <sys:String x:Key="CertificateActualFingerprint">受信したフィンガープリント (SHA-256):</sys:String>
+    <sys:String x:Key="CertificateTrustQuestion">サーバー管理者が変更を確認した場合にのみ、新しい証明書を信頼してください。新しい証明書を信頼して接続しますか？</sys:String>
     
     <!-- Settings Dialog Box -->
     <sys:String x:Key="MsgSettingsSaved">設定が正常に保存されました。</sys:String>

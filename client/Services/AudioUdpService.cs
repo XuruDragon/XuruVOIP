@@ -1,7 +1,8 @@
 using System;
+using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -18,9 +19,9 @@ public class ProximityMetadata
 }
 
 /// <summary>
-/// Manages the UDP connection to the audio server (port 8889).
-/// Sends encoded Opus frames prepended with sequence numbers, handles periodic registration,
-/// and receives/decodes audio packets with jitter buffer support.
+/// Manages the UDP connection to the audio server (port 8889), protocol v2 (see doc/protocol.md section 2).
+/// Sends Register (0x10) once per second as handshake and keepalive, sends audio frames (0x01),
+/// and receives relayed audio (0x02) whose sender sid is resolved through <see cref="Sessions"/>.
 /// </summary>
 public class AudioUdpService : IAsyncDisposable
 {
@@ -30,9 +31,9 @@ public class AudioUdpService : IAsyncDisposable
     private Task? _registrationTask;
     private TaskCompletionSource<bool>? _connectTcs;
     private IPEndPoint? _serverEndpoint;
-    private string _username = "";
+    private ushort _sid;
     private string _audioTicket = "";
-    private bool _isAuthenticated = false;
+    private volatile bool _isAuthenticated = false;
     private int _sequenceNumber = 0;
 
     /// <summary>
@@ -42,17 +43,37 @@ public class AudioUdpService : IAsyncDisposable
     public event Action? Connected;
     public event Action<string>? Disconnected;
 
+    /// <summary>
+    /// Fired when the server rejects the Register packet (0x12). The UDP channel is already stopped.
+    /// Reasons 1 and 3 require a new ticket (reconnect the position channel); reason 2 is a version error.
+    /// </summary>
+    public event Action<RegisterReject>? RegisterRejected;
+
+    /// <summary>Session ID to player name map used to resolve relayed audio senders.</summary>
+    public PlayerSessionMap Sessions { get; set; } = new();
+
+    /// <summary>Last register reject received during the current connection attempt or session.</summary>
+    public RegisterReject? LastReject { get; private set; }
+
     public bool IsConnected => _udpClient != null && _isAuthenticated;
 
-    public async Task<bool> ConnectAsync(string serverAddress, int audioPort, string name, string token, string audioTicket)
+    /// <summary>Registered server endpoint. Datagrams from any other endpoint are dropped.</summary>
+    internal IPEndPoint? ServerEndpoint
     {
-        LogService.Info($"Initiating UDP connection to Audio Server for user '{name}'...");
+        get => _serverEndpoint;
+        set => _serverEndpoint = value;
+    }
+
+    public async Task<bool> ConnectAsync(string serverAddress, int audioPort, ushort sid, string audioTicket)
+    {
+        LogService.Info($"Initiating UDP connection to Audio Server with sid {sid}...");
         Disconnect();
-        
-        _username = name;
+
+        _sid = sid;
         _audioTicket = audioTicket;
+        LastReject = null;
         _cts = new CancellationTokenSource();
-        _connectTcs = new TaskCompletionSource<bool>();
+        _connectTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         try
         {
@@ -85,7 +106,7 @@ public class AudioUdpService : IAsyncDisposable
 
             // Create UdpClient bound to ephemeral local port (port 0)
             _udpClient = new UdpClient(0, targetAddress.AddressFamily);
-            
+
             // Start receive loop
             _receiveTask = ReceiveLoopAsync(_cts.Token);
 
@@ -95,24 +116,32 @@ public class AudioUdpService : IAsyncDisposable
             // Wait for handshake completion with 5-second timeout
             using var delayCts = new CancellationTokenSource(5000);
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, delayCts.Token);
-            
-            // Handle cancellation or timeout
-            linkedCts.Token.Register(() => _connectTcs.TrySetResult(false));
+            var connectTcs = _connectTcs;
 
-            bool success = await _connectTcs.Task;
+            // Handle cancellation or timeout
+            using var registration = linkedCts.Token.Register(() => connectTcs.TrySetResult(false));
+
+            bool success = await connectTcs.Task;
             if (success && _isAuthenticated)
             {
                 LogService.Info("Successfully authenticated and bound UDP port with Audio Server.");
                 Connected?.Invoke();
                 return true;
             }
+
+            var reject = LastReject;
+            Disconnect();
+            if (reject.HasValue)
+            {
+                LogService.Error($"UDP Audio Server rejected registration (reason {reject.Value.Reason}, accepted protocol {reject.Value.MinProtocol} to {reject.Value.MaxProtocol}).");
+                RegisterRejected?.Invoke(reject.Value);
+            }
             else
             {
-                LogService.Error("Failed to authenticate with UDP Audio Server (handshake timeout or rejected).");
-                Disconnect();
+                LogService.Error("Failed to authenticate with UDP Audio Server (handshake timeout).");
                 Disconnected?.Invoke("UDP handshake timeout or rejected");
-                return false;
             }
+            return false;
         }
         catch (Exception ex)
         {
@@ -125,7 +154,7 @@ public class AudioUdpService : IAsyncDisposable
 
     /// <summary>
     /// Sends an Opus-encoded audio frame.
-    /// Packet format: [Seq (2 bytes - BigEndian)] + [audioType (1 byte)] + [opusData...]
+    /// Packet format: [0x01] [seq u16 LE] [audio_type u8] [opus payload]
     /// </summary>
     public async Task SendAudioFrameAsync(byte audioType, byte[] opusData)
     {
@@ -136,13 +165,7 @@ public class AudioUdpService : IAsyncDisposable
         try
         {
             ushort seq = (ushort)(Interlocked.Increment(ref _sequenceNumber) & 0xFFFF);
-            
-            byte[] packet = new byte[3 + opusData.Length];
-            packet[0] = (byte)((seq >> 8) & 0xFF);
-            packet[1] = (byte)(seq & 0xFF);
-            packet[2] = audioType;
-            Buffer.BlockCopy(opusData, 0, packet, 3, opusData.Length);
-
+            byte[] packet = UdpProtocol.BuildAudio(seq, audioType, opusData);
             await client.SendAsync(packet, packet.Length, endpoint);
         }
         catch (Exception ex)
@@ -177,17 +200,7 @@ public class AudioUdpService : IAsyncDisposable
 
         try
         {
-            byte[] nameBytes = Encoding.UTF8.GetBytes(_username);
-            byte[] ticketBytes = Encoding.UTF8.GetBytes(_audioTicket);
-
-            byte[] packet = new byte[2 + nameBytes.Length + 32];
-            packet[0] = 0xFF; // Registration packet identifier
-            packet[1] = (byte)nameBytes.Length;
-            Buffer.BlockCopy(nameBytes, 0, packet, 2, nameBytes.Length);
-
-            int ticketLen = Math.Min(ticketBytes.Length, 32);
-            Buffer.BlockCopy(ticketBytes, 0, packet, 2 + nameBytes.Length, ticketLen);
-
+            byte[] packet = UdpProtocol.BuildRegister((byte)Protocol.Version, _sid, _audioTicket);
             await client.SendAsync(packet, packet.Length, endpoint);
         }
         catch (Exception ex)
@@ -195,6 +208,56 @@ public class AudioUdpService : IAsyncDisposable
             if (_udpClient == null || client != _udpClient) return; // Ignore if disconnecting/disposed
             LogService.Error("Failed to send UDP registration/keep-alive packet", ex);
         }
+    }
+
+    /// <summary>
+    /// Processes one received datagram. Datagrams that do not come from the registered server endpoint,
+    /// unknown packet types and malformed packets are dropped.
+    /// </summary>
+    internal void HandleDatagram(byte[] data, IPEndPoint remote)
+    {
+        if (data.Length == 0) return;
+        if (!UdpProtocol.IsSameEndpoint(remote, _serverEndpoint)) return;
+
+        switch (data[0])
+        {
+            case UdpProtocol.TypeRegisterAck:
+                if (!_isAuthenticated)
+                {
+                    _isAuthenticated = true;
+                    _connectTcs?.TrySetResult(true);
+                }
+                break;
+
+            case UdpProtocol.TypeRegisterReject:
+                if (UdpProtocol.TryParseRegisterReject(data, out var reject))
+                {
+                    HandleRegisterReject(reject);
+                }
+                break;
+
+            case UdpProtocol.TypeRelayedAudio:
+                if (UdpProtocol.TryParseRelayedAudio(data, Sessions, out var packet) && packet != null)
+                {
+                    AudioPacketReceived?.Invoke(packet.SenderName, packet.AudioType, packet.Opus, packet.Metadata, packet.Sequence);
+                }
+                break;
+        }
+    }
+
+    private void HandleRegisterReject(RegisterReject reject)
+    {
+        LastReject = reject;
+        if (!_isAuthenticated)
+        {
+            // Handshake in progress: ConnectAsync reports the reject
+            _connectTcs?.TrySetResult(false);
+            return;
+        }
+
+        LogService.Error($"UDP Audio Server rejected keepalive registration (reason {reject.Reason}). Stopping audio channel.");
+        Disconnect();
+        RegisterRejected?.Invoke(reject);
     }
 
     private async Task ReceiveLoopAsync(CancellationToken ct)
@@ -207,79 +270,7 @@ public class AudioUdpService : IAsyncDisposable
             try
             {
                 var result = await client.ReceiveAsync(ct);
-                byte[] data = result.Buffer;
-
-                if (data.Length == 0) continue;
-
-                // 1. Handshake ACK verification
-                if (data.Length == 1 && data[0] == 0xFE)
-                {
-                    if (!_isAuthenticated)
-                    {
-                        _isAuthenticated = true;
-                        _connectTcs?.TrySetResult(true);
-                    }
-                    continue;
-                }
-
-                // 2. Relayed Audio Packets: [Seq (2)] [AudioType (1)] [NameLen (1)] [Name (NameLen)] [Metadata/Payload]
-                if (data.Length < 4) continue;
-
-                ushort seq = (ushort)((data[0] << 8) | data[1]);
-                byte audioType = data[2];
-                int nameLen = data[3];
-
-                if (data.Length < 4 + nameLen) continue;
-                string senderName = Encoding.UTF8.GetString(data, 4, nameLen);
-                int offset = 4 + nameLen;
-
-                ProximityMetadata? metadata = null;
-                int opusStart = offset;
-
-                if (audioType == 0x00) // Proximity Audio with Spatial Metadata
-                {
-                    // Check minimum: [SpatialEnabled (1)] [Distance (4)] [MaxRange (4)] = 9 bytes
-                    if (data.Length < offset + 9) continue;
-
-                    byte spatialEnabledByte = data[offset];
-                    bool spatialEnabled = spatialEnabledByte != 0;
-                    float distance = BitConverter.ToSingle(data, offset + 1);
-                    float maxRange = BitConverter.ToSingle(data, offset + 5);
-
-                    metadata = new ProximityMetadata
-                    {
-                        SpatialEnabled = spatialEnabled,
-                        Distance = distance,
-                        MaxRange = maxRange
-                    };
-
-                    if (spatialEnabled)
-                    {
-                        // Needs additional: [SpeakerX (4)] [SpeakerY (4)] [SpeakerZ (4)] = 12 bytes
-                        if (data.Length < offset + 21) continue;
-                        metadata.SpeakerX = BitConverter.ToSingle(data, offset + 9);
-                        metadata.SpeakerY = BitConverter.ToSingle(data, offset + 13);
-                        metadata.SpeakerZ = BitConverter.ToSingle(data, offset + 17);
-                        opusStart = offset + 21;
-                    }
-                    else
-                    {
-                        opusStart = offset + 9;
-                    }
-                }
-
-                int opusLen = data.Length - opusStart;
-                if (opusLen <= 0 && data.Length > 0)
-                {
-                    // Keep-alive or end-of-transmission empty frame
-                    AudioPacketReceived?.Invoke(senderName, audioType, Array.Empty<byte>(), metadata, seq);
-                    continue;
-                }
-
-                byte[] opusData = new byte[opusLen];
-                Buffer.BlockCopy(data, opusStart, opusData, 0, opusLen);
-
-                AudioPacketReceived?.Invoke(senderName, audioType, opusData, metadata, seq);
+                HandleDatagram(result.Buffer, result.RemoteEndPoint);
             }
             catch (OperationCanceledException)
             {
@@ -337,12 +328,17 @@ public class AudioUdpService : IAsyncDisposable
         }
     }
 
+    /// <summary>Builds the diagnostics ping payload: [seq u8] [ticks i64 LE] (9 bytes).</summary>
+    internal static byte[] BuildPingPayload(byte seq, long ticks)
+    {
+        var payload = new byte[9];
+        payload[0] = seq;
+        BinaryPrimitives.WriteInt64LittleEndian(payload.AsSpan(1), ticks);
+        return payload;
+    }
+
     public static async Task<(double rtt, double jitter, double loss)> PingUdpPortAsync(string serverAddress, int port, int pingCount = 10, int timeoutMs = 500)
     {
-        using var udp = new UdpClient();
-        udp.Client.SendTimeout = timeoutMs;
-        udp.Client.ReceiveTimeout = timeoutMs;
-        
         try
         {
             string host = serverAddress.Trim();
@@ -368,67 +364,67 @@ public class AudioUdpService : IAsyncDisposable
             }
             targetAddress ??= addresses[0];
             var ep = new IPEndPoint(targetAddress, port);
-            
+
+            using var udp = new UdpClient(targetAddress.AddressFamily);
+            udp.Client.SendTimeout = timeoutMs;
+
             System.Collections.Generic.List<double> rtts = new();
             int lost = 0;
-            
+
             for (int i = 0; i < pingCount; i++)
             {
-                byte[] packet = new byte[10];
-                packet[0] = 0xFD; // Ping indicator
-                packet[1] = (byte)i; // Seq number
-                
-                long sentTicks = DateTime.UtcNow.Ticks;
-                byte[] tickBytes = BitConverter.GetBytes(sentTicks);
-                Buffer.BlockCopy(tickBytes, 0, packet, 2, 8);
-                
+                byte[] payload = BuildPingPayload((byte)i, DateTime.UtcNow.Ticks);
+                byte[] packet = UdpProtocol.BuildPing(payload);
+                bool answered = false;
+
+                // A cancellable receive guarantees that a timed-out read does not stay pending
+                // and consume the reply of the next ping.
+                using var timeoutCts = new CancellationTokenSource(timeoutMs);
                 try
                 {
+                    long start = Stopwatch.GetTimestamp();
                     await udp.SendAsync(packet, packet.Length, ep);
-                    
-                    var receiveTask = udp.ReceiveAsync();
-                    var delayTask = Task.Delay(timeoutMs);
-                    var completedTask = await Task.WhenAny(receiveTask, delayTask);
-                    
-                    if (completedTask == receiveTask)
+
+                    while (!answered)
                     {
-                        var result = await receiveTask;
-                        byte[] recvData = result.Buffer;
-                        if (recvData.Length >= 10 && recvData[0] == 0xFD && recvData[1] == i)
+                        var result = await udp.ReceiveAsync(timeoutCts.Token);
+
+                        // Late replies to earlier pings and foreign datagrams are skipped
+                        if (UdpProtocol.IsSameEndpoint(result.RemoteEndPoint, ep) &&
+                            UdpProtocol.IsPongFor(result.Buffer, payload))
                         {
-                            long rcvdTicks = DateTime.UtcNow.Ticks;
-                            long sentTicksRecv = BitConverter.ToInt64(recvData, 2);
-                            double rtt = (rcvdTicks - sentTicksRecv) / 10000.0; // convert ticks to ms
-                            rtts.Add(rtt);
+                            rtts.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                            answered = true;
                         }
-                        else
-                        {
-                            lost++;
-                        }
-                    }
-                    else
-                    {
-                        lost++;
                     }
                 }
-                catch
+                catch (OperationCanceledException)
+                {
+                    // Timed out
+                }
+                catch (SocketException)
+                {
+                    // Port unreachable or network error
+                }
+
+                if (!answered)
                 {
                     lost++;
                 }
-                
+
                 await Task.Delay(20); // Interval between pings
             }
-            
+
             double avgRtt = 0;
             double jitter = 0;
             double lossPct = (double)lost / pingCount * 100.0;
-            
+
             if (rtts.Count > 0)
             {
                 double sum = 0;
                 foreach (var r in rtts) sum += r;
                 avgRtt = sum / rtts.Count;
-                
+
                 if (rtts.Count > 1)
                 {
                     double jitterSum = 0;
@@ -439,7 +435,7 @@ public class AudioUdpService : IAsyncDisposable
                     jitter = jitterSum / (rtts.Count - 1);
                 }
             }
-            
+
             return (avgRtt, jitter, lossPct);
         }
         catch (Exception ex)

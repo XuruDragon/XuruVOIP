@@ -21,6 +21,12 @@ public class AppConfig
     public bool EnableGeneralLogs { get; set; } = false;
     public string CustomGameLogPath { get; set; } = "";
 
+    /// <summary>
+    /// TLS certificate pins (trust on first use), keyed by "host:port".
+    /// Values are SHA-256 fingerprints of the certificate DER encoding, uppercase hex pairs separated by ':'.
+    /// </summary>
+    public System.Collections.Generic.Dictionary<string, string> PinnedCertificates { get; set; } = new();
+
     // --- OCR ---
     public bool UseGrtpr { get; set; } = true;
     public int OcrMonitorIndex { get; set; } = 0;
