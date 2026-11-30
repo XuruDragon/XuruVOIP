@@ -139,8 +139,18 @@ The server handles hailing and private calling automatically at the protocol lev
 
 ### My friends cannot connect to my server!
 * **Check your IP Address:** Make sure you gave them your public IP address (you can find it by searching "what is my IP" on Google).
-* **Firewall blocks:** Ensure that ports `8888` (TCP) and `8889` (UDP) are allowed through your Windows Defender Firewall.
-* **Port Forwarding:** If you are hosting the server from home, you must configure your home router to forward TCP port `8888` and UDP port `8889` to the local IP address of your gaming PC.
+* **Firewall blocks:** Ensure that ports `8888` (TCP and UDP) and `8889` (UDP) are allowed through your Windows Defender Firewall. UDP `8888` is only used by the network diagnostics.
+* **Port Forwarding:** If you are hosting the server from home, you must configure your home router to forward TCP port `8888`, UDP port `8888` and UDP port `8889` to the local IP address of your gaming PC.
+
+### Players get "client version not supported"
+* The server only accepts clients that speak a compatible network protocol version. Players must update XuruVOIP to the version matching the server. If the message says the *server* is outdated, update the server instead.
+
+### A player's name is refused
+* Player names must be 3 to 32 characters long and may only contain letters (`A-Z`, `a-z`), digits, `_` and `-`. Names are not case-sensitive: `alice` and `Alice` are the same account.
+
+### Players see a "server certificate changed" warning
+* The client remembers your server's certificate the first time it connects. If you regenerated `cert.pem`/`key.pem` or moved the server, players will see this warning once.
+* The server prints the certificate fingerprint at startup (`TLS certificate SHA-256 fingerprint`). Share it with your players so they can compare it with the one shown in the warning before accepting it.
 
 ### The Discord Bot is online but won't join channels.
 * Ensure the bot has permission to see and join the specific voice channels you mapped in the settings.

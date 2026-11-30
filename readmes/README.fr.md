@@ -171,7 +171,7 @@ graph TB
         POS_SEL -->|Coordinates & Zone| POS_WS["Positionner le client WS"]
         HELM_DET -->|Visor State| POS_WS
         GF_DET -->|G-Force / Exertion| GF_FIL
-        OPUS_ENC -->|Audio Packets| AUD_WS["Client WS audio"]
+        OPUS_ENC -->|Audio Packets| AUD_WS["Client UDP audio"]
     end
 
     subgraph SERVER ["Serveur XuruVOIP Go"]
@@ -194,7 +194,7 @@ graph TB
     end
 
     POS_WS <-->|WS Port 8888| WS_HUB
-    AUD_WS <-->|WS Port 8889| WS_HUB
+    AUD_WS <-->|UDP Port 8889| WS_HUB
 ```
 ---
 
@@ -579,15 +579,17 @@ go run .
 Pour les installations sans tête permanentes et prêtes pour la production, le serveur doit s'exécuter en tant que démon/service système en arrière-plan qui démarre automatiquement au démarrage et redémarre en cas de panne.
 
 #### 1. Configuration du réseau et du pare-feu
-Assurez-vous que les ports TCP entrants définis dans votre fichier `.env` (les valeurs par défaut sont `8888` pour le portail positions/admin et `8889` pour l'audio spatial) sont ouverts sur votre pare-feu hôte :
+Assurez-vous que les ports entrants définis dans votre fichier `.env` sont ouverts sur votre pare-feu hôte. Valeurs par défaut : `8888` en TCP pour les positions et le portail admin, `8888` en UDP pour les diagnostics réseau, et `8889` en UDP pour l'audio spatial :
 * **Linux (UFW) :**  ```bash
   sudo ufw allow 8888/tcp
-  sudo ufw allow 8889/tcp
+  sudo ufw allow 8888/udp
+  sudo ufw allow 8889/udp
   sudo ufw reload
   ```
 * **Linux (pare-feu) :**  ```bash
   sudo firewall-cmd --zone=public --add-port=8888/tcp --permanent
-  sudo firewall-cmd --zone=public --add-port=8889/tcp --permanent
+  sudo firewall-cmd --zone=public --add-port=8888/udp --permanent
+  sudo firewall-cmd --zone=public --add-port=8889/udp --permanent
   sudo firewall-cmd --reload
   ```
 ---

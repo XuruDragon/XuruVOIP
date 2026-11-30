@@ -331,6 +331,17 @@ For players with custom cockpit simulator setups (sim-pits) or external displays
 ### The space suit helmet mode does not toggle automatically.
 * Verify that your game directory path is set correctly in settings. You can click **Auto-Detect** to find it automatically. The app needs access to Star Citizen's `Game.log` file to detect helmet actions automatically.
 
+### "Client version not supported" when connecting
+* The server requires a newer version of XuruVOIP. Update the client (the app offers to open the update for you), then connect again.
+* If the message says the server is outdated, the server administrator must update the server.
+
+### My name is refused by the server
+* Use 3 to 32 characters: letters, digits, `_` and `-` only (no spaces). Your Star Citizen handle usually fits these rules.
+
+### "Server certificate changed" warning
+* XuruVOIP remembers the server's security certificate the first time you connect. If it changes later, the client blocks the connection and shows the old and new fingerprints.
+* Ask your server administrator whether the certificate was renewed, and compare the fingerprint they give you with the one shown. Only accept the new certificate if they match.
+
 ### The overlay is blocking my clicks in the game.
 * The HUD overlay is designed to be completely click-through, but make sure Star Citizen is running in **Borderless Windowed** mode (not Exclusive Fullscreen) for the best results.
 
