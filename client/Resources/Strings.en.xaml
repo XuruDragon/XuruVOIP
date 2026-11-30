@@ -155,6 +155,16 @@
     <sys:String x:Key="BtnCopyLink">Copy Link</sys:String>
     <sys:String x:Key="HeaderQrModal">Companion Web-GUI Connection</sys:String>
     <sys:String x:Key="BtnShowQrCode">Show QR</sys:String>
+    <sys:String x:Key="LblCompanionAllowLan">Allow access from the local network (phone)</sys:String>
+    <sys:String x:Key="TxtCompanionLanRequired">Phones and tablets can only connect when local network access is enabled. Save the settings to apply.</sys:String>
+    <sys:String x:Key="LblCompanionToken">Access token</sys:String>
+    <sys:String x:Key="TxtCompanionTokenDesc">Devices on the local network must present this token. The QR code includes it.</sys:String>
+    <sys:String x:Key="BtnCompanionTokenShow">Show</sys:String>
+    <sys:String x:Key="BtnCompanionTokenHide">Hide</sys:String>
+    <sys:String x:Key="BtnCompanionTokenCopy">Copy</sys:String>
+    <sys:String x:Key="BtnCompanionTokenRegenerate">Regenerate</sys:String>
+    <sys:String x:Key="TitleCompanionTokenRegenerate">Regenerate token</sys:String>
+    <sys:String x:Key="MsgCompanionTokenRegenerateConfirm">Generate a new access token? Phones and tablets already connected will stop working until they scan the new QR code.</sys:String>
 
 
 

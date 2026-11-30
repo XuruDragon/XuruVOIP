@@ -154,6 +154,15 @@ public class AppConfig
     public int CompanionAppPort { get; set; } = 8891;
     public bool EnableCompanionMap { get; set; } = false;
 
+    /// <summary>
+    /// When false the companion server only listens on 127.0.0.1. When true it listens on all interfaces
+    /// and network callers must present <see cref="CompanionToken"/>.
+    /// </summary>
+    public bool CompanionAllowLan { get; set; } = false;
+
+    /// <summary>Installation token (256-bit, base64url) required from local network callers. Generated on load when empty.</summary>
+    public string CompanionToken { get; set; } = "";
+
     // --- Telemetry Sync ---
     public bool EnableTelemetry { get; set; } = false;
     public int TelemetryPort { get; set; } = 8895;

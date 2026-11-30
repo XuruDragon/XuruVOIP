@@ -155,6 +155,16 @@
     <sys:String x:Key="BtnCopyLink">复制链接</sys:String>
     <sys:String x:Key="HeaderQrModal">Companion Web-GUI 连接</sys:String>
     <sys:String x:Key="BtnShowQrCode">显示二维码</sys:String>
+    <sys:String x:Key="LblCompanionAllowLan">允许从局域网访问（手机）</sys:String>
+    <sys:String x:Key="TxtCompanionLanRequired">只有启用局域网访问后，手机和平板电脑才能连接。请保存设置以应用。</sys:String>
+    <sys:String x:Key="LblCompanionToken">访问令牌</sys:String>
+    <sys:String x:Key="TxtCompanionTokenDesc">局域网中的设备必须提供此令牌。二维码中已包含该令牌。</sys:String>
+    <sys:String x:Key="BtnCompanionTokenShow">显示</sys:String>
+    <sys:String x:Key="BtnCompanionTokenHide">隐藏</sys:String>
+    <sys:String x:Key="BtnCompanionTokenCopy">复制</sys:String>
+    <sys:String x:Key="BtnCompanionTokenRegenerate">重新生成</sys:String>
+    <sys:String x:Key="TitleCompanionTokenRegenerate">重新生成令牌</sys:String>
+    <sys:String x:Key="MsgCompanionTokenRegenerateConfirm">要生成新的访问令牌吗？已连接的手机和平板电脑将无法使用，直到重新扫描新的二维码。</sys:String>
 
 
 

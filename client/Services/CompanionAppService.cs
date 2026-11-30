@@ -1,365 +1,229 @@
 using System;
-using System.IO;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
 using System.Text.Json;
-using System.Threading;
 using System.Threading.Tasks;
 using XuruVoipClient.ViewModels;
 using XuruVoipClient.Models;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace XuruVoipClient.Services;
 
+/// <summary>Outcome of a companion action.</summary>
+internal enum CompanionActionResult
+{
+    Ok,
+    UnknownAction,
+    InvalidParameter
+}
+
 public class CompanionAppService : IDisposable
 {
-    private TcpListener? _listener;
-    private CancellationTokenSource? _cts;
-    private readonly MainViewModel _viewModel;
-    private bool _running;
+    private static readonly TimeSpan StatusSnapshotTimeout = TimeSpan.FromSeconds(2);
 
+    private readonly MainViewModel _viewModel;
+    private CompanionHttpServer? _server;
+
+    /// <summary>Port the server is bound to; 0 when it is not running.</summary>
     public int ActivePort { get; private set; }
+
+    /// <summary>Whether the running server listens on all interfaces.</summary>
+    public bool ActiveAllowLan { get; private set; }
+
+    public bool IsRunning => _server != null;
 
     public CompanionAppService(MainViewModel viewModel)
     {
         _viewModel = viewModel;
     }
 
-    public void Start()
+    /// <summary>
+    /// Returns true when the server must be (re)started to match the configuration:
+    /// it is not running (for example after a failed bind), or the port or LAN access changed.
+    /// </summary>
+    public bool NeedsRestart(AppConfig config)
     {
-        if (_running) return;
-        _running = true;
-        _cts = new CancellationTokenSource();
+        return _server == null
+               || ActivePort != CompanionSecurity.NormalizePort(config.CompanionAppPort)
+               || ActiveAllowLan != config.CompanionAllowLan;
+    }
 
-        int port = _viewModel.Config.Config.CompanionAppPort;
-        if (port <= 0 || port > 65535) port = 8891;
-        ActivePort = port;
+    /// <summary>Starts the server. Returns false when the bind fails; calling Start again retries.</summary>
+    public bool Start()
+    {
+        if (_server != null) return true;
 
+        var cfg = _viewModel.Config.Config;
+        int port = CompanionSecurity.NormalizePort(cfg.CompanionAppPort);
+        bool allowLan = cfg.CompanionAllowLan;
+
+        var server = new CompanionHttpServer(HandleRequestAsync, () => _viewModel.Config.Config.CompanionToken);
         try
         {
-            _listener = new TcpListener(IPAddress.Any, port);
-            _listener.Start();
-            string localIp = GetLocalIPAddress();
-            LogService.Info($"Companion HTTP API Server started on http://localhost:{port}/ and http://{localIp}:{port}/");
+            server.Start(allowLan ? IPAddress.Any : IPAddress.Loopback, port);
         }
         catch (Exception ex)
         {
-            LogService.Error("Failed to start Companion HTTP API Server", ex);
-            _running = false;
-            return;
+            server.Dispose();
+            LogService.Error($"Failed to start Companion HTTP API Server on port {port}", ex);
+            return false;
         }
 
-        if (_listener != null)
+        _server = server;
+        ActivePort = port;
+        ActiveAllowLan = allowLan;
+
+        if (allowLan)
         {
-            Task.Run(() => ListenAsync(_cts.Token));
+            string localIp = GetLocalIPAddress();
+            LogService.Info($"Companion HTTP API Server started on http://127.0.0.1:{port}/ and http://{localIp}:{port}/ (local network access enabled)");
         }
+        else
+        {
+            LogService.Info($"Companion HTTP API Server started on http://127.0.0.1:{port}/ (local machine only)");
+        }
+        return true;
     }
 
     public void Stop()
     {
-        if (!_running) return;
-        _running = false;
-        _cts?.Cancel();
-        try
-        {
-            _listener?.Stop();
-        }
-        catch { }
-        _cts?.Dispose();
-        _cts = null;
-        _listener = null;
+        var server = _server;
+        if (server == null) return;
+        _server = null;
+        ActivePort = 0;
+        server.Stop();
         LogService.Info("Companion HTTP API Server stopped.");
     }
 
-    private async Task ListenAsync(CancellationToken ct)
+    private async Task<CompanionResponse> HandleRequestAsync(CompanionRequest request)
     {
-        while (!ct.IsCancellationRequested && _listener != null)
+        switch (request.Path)
         {
-            try
-            {
-                var client = await _listener.AcceptTcpClientAsync(ct);
-                _ = Task.Run(() => HandleClientAsync(client), ct);
-            }
-            catch (Exception ex)
-            {
-                if (ct.IsCancellationRequested) break;
-                LogService.Error("Error in TcpListener loop", ex);
-            }
-        }
-    }
+            case "/":
+                return CompanionResponse.Html(HtmlDashboard);
 
-    private async Task HandleClientAsync(TcpClient client)
-    {
-        using (client)
-        {
-            try
-            {
-                using (var stream = client.GetStream())
+            case "/api/status":
+                try
                 {
-                    var headerBuilder = new StringBuilder();
-                    byte[] buffer = new byte[4096];
-                    int bytesRead;
-                    string headersStr = "";
-                    int doubleLineBreakIndex = -1;
-
-                    while ((bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length)) > 0)
-                    {
-                        string chunk = Encoding.UTF8.GetString(buffer, 0, bytesRead);
-                        headerBuilder.Append(chunk);
-                        headersStr = headerBuilder.ToString();
-                        doubleLineBreakIndex = headersStr.IndexOf("\r\n\r\n");
-                        if (doubleLineBreakIndex >= 0)
-                        {
-                            break;
-                        }
-                        if (headersStr.Length > 8192)
-                        {
-                            return;
-                        }
-                    }
-
-                    if (doubleLineBreakIndex < 0) return;
-
-                    string headerPart = headersStr.Substring(0, doubleLineBreakIndex);
-                    string bodyPart = headersStr.Substring(doubleLineBreakIndex + 4);
-
-                    string[] lines = headerPart.Split(new[] { "\r\n" }, StringSplitOptions.None);
-                    if (lines.Length == 0) return;
-
-                    string[] requestLine = lines[0].Split(' ');
-                    if (requestLine.Length < 2) return;
-
-                    string method = requestLine[0].ToUpper();
-                    string urlPath = requestLine[1];
-
-                    int qIdx = urlPath.IndexOf('?');
-                    if (qIdx >= 0)
-                    {
-                        urlPath = urlPath.Substring(0, qIdx);
-                    }
-
-                    int contentLength = 0;
-                    foreach (string line in lines)
-                    {
-                        if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
-                        {
-                            int.TryParse(line.Substring(15).Trim(), out contentLength);
-                        }
-                    }
-
-                    string requestBody = "";
-                    if (method == "POST" && contentLength > 0)
-                    {
-                        var bodyBuilder = new StringBuilder(bodyPart);
-                        byte[] bodyBytes = Encoding.UTF8.GetBytes(bodyPart);
-                        int remaining = contentLength - bodyBytes.Length;
-
-                        while (remaining > 0 && (bytesRead = await stream.ReadAsync(buffer, 0, Math.Min(buffer.Length, remaining))) > 0)
-                        {
-                            bodyBuilder.Append(Encoding.UTF8.GetString(buffer, 0, bytesRead));
-                            remaining -= bytesRead;
-                        }
-                        requestBody = bodyBuilder.ToString();
-                    }
-
-                    string responseStatus = "200 OK";
-                    string contentType = "text/plain";
-                    byte[] responseBodyBytes = Array.Empty<byte>();
-
-                    if (method == "OPTIONS")
-                    {
-                        responseStatus = "204 No Content";
-                    }
-                    else if (method == "GET" && urlPath == "/")
-                    {
-                        responseStatus = "200 OK";
-                        contentType = "text/html; charset=utf-8";
-                        responseBodyBytes = Encoding.UTF8.GetBytes(HtmlDashboard);
-                    }
-                    else if (method == "GET" && urlPath == "/api/status")
-                    {
-                        responseStatus = "200 OK";
-                        contentType = "application/json";
-                        string json = GetStatusJson();
-                        responseBodyBytes = Encoding.UTF8.GetBytes(json);
-                    }
-                    else if (method == "POST" && urlPath == "/api/action")
-                    {
-                        responseStatus = "200 OK";
-                        contentType = "application/json";
-                        try
-                        {
-                            using (var doc = JsonDocument.Parse(requestBody))
-                            {
-                                var root = doc.RootElement;
-                                string action = root.TryGetProperty("action", out var actionProp) && actionProp.ValueKind == JsonValueKind.String
-                                    ? actionProp.GetString() ?? ""
-                                    : "";
-                                if (await ExecuteActionAsync(action, root))
-                                {
-                                    responseBodyBytes = Encoding.UTF8.GetBytes("{\"status\":\"ok\"}");
-                                }
-                                else
-                                {
-                                    LogService.Info($"Companion App: unknown action '{action}'");
-                                    responseStatus = "400 Bad Request";
-                                    responseBodyBytes = Encoding.UTF8.GetBytes("{\"error\":\"Unknown action\"}");
-                                }
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            LogService.Error("Error processing POST action", ex);
-                            responseStatus = "500 Internal Server Error";
-                            responseBodyBytes = Encoding.UTF8.GetBytes("{\"error\":\"Internal Server Error\"}");
-                        }
-                    }
-                    else
-                    {
-                        responseStatus = "404 Not Found";
-                        responseBodyBytes = Encoding.UTF8.GetBytes("Not Found");
-                    }
-
-                    var sb = new StringBuilder();
-                    sb.Append($"HTTP/1.1 {responseStatus}\r\n");
-                    sb.Append("Server: XuruVOIP\r\n");
-                    sb.Append("Access-Control-Allow-Origin: *\r\n");
-                    sb.Append("Access-Control-Allow-Headers: Content-Type\r\n");
-                    sb.Append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n");
-                    if (responseBodyBytes.Length > 0)
-                    {
-                        sb.Append($"Content-Type: {contentType}\r\n");
-                        sb.Append($"Content-Length: {responseBodyBytes.Length}\r\n");
-                    }
-                    sb.Append("Connection: close\r\n\r\n");
-
-                    byte[] headerBytes = Encoding.UTF8.GetBytes(sb.ToString());
-                    await stream.WriteAsync(headerBytes, 0, headerBytes.Length);
-                    if (responseBodyBytes.Length > 0)
-                    {
-                        await stream.WriteAsync(responseBodyBytes, 0, responseBodyBytes.Length);
-                    }
-                    await stream.FlushAsync();
+                    string json = await GetStatusJsonAsync();
+                    return CompanionResponse.Json(200, json);
                 }
-            }
-            catch (Exception ex)
-            {
-                LogService.Error("Error handling companion TCP client", ex);
-            }
+                catch (TimeoutException)
+                {
+                    return CompanionResponse.Error(503, "Client busy");
+                }
+
+            case "/api/action":
+                JsonDocument doc;
+                try
+                {
+                    doc = JsonDocument.Parse(request.Body);
+                }
+                catch (JsonException)
+                {
+                    return CompanionResponse.Error(400, "Invalid JSON");
+                }
+                using (doc)
+                {
+                    var root = doc.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object)
+                    {
+                        return CompanionResponse.Error(400, "Invalid JSON");
+                    }
+                    string action = GetString(root, "action") ?? "";
+                    var result = await ExecuteActionAsync(action, root);
+                    switch (result)
+                    {
+                        case CompanionActionResult.Ok:
+                            return CompanionResponse.Json(200, "{\"status\":\"ok\"}");
+                        case CompanionActionResult.InvalidParameter:
+                            return CompanionResponse.Error(400, "Invalid parameter");
+                        default:
+                            LogService.Info($"Companion App: unknown action '{action}'");
+                            return CompanionResponse.Error(400, "Unknown action");
+                    }
+                }
+
+            default:
+                return CompanionResponse.Error(404, "Not found");
         }
     }
 
-    private string GetStatusJson()
+    private bool TryGetUiDispatcher(out Dispatcher dispatcher)
     {
-        var remotePositions = new System.Collections.Generic.Dictionary<string, object>();
+        var app = Application.Current;
+        if (app != null && !_viewModel.DisableDispatcherRouting && !app.Dispatcher.CheckAccess())
+        {
+            dispatcher = app.Dispatcher;
+            return true;
+        }
+        dispatcher = null!;
+        return false;
+    }
+
+    /// <summary>
+    /// Serializes a status snapshot on the UI thread, so view-model state is never read from the thread pool.
+    /// Throws TimeoutException when the UI thread does not respond in time.
+    /// </summary>
+    private async Task<string> GetStatusJsonAsync()
+    {
+        if (TryGetUiDispatcher(out var dispatcher))
+        {
+            var op = dispatcher.InvokeAsync(BuildStatusJson);
+            return await op.Task.WaitAsync(StatusSnapshotTimeout);
+        }
+        return BuildStatusJson();
+    }
+
+    private string BuildStatusJson()
+    {
+        var cfg = _viewModel.Config.Config;
+        bool mapEnabled = cfg.EnableCompanionMap;
+
+        Dictionary<string, object>? remotePositions = null;
         object? localPos = null;
-        double headingX = 0;
-        double headingY = 1.0;
+        object? heading = null;
 
-        bool mapEnabled = _viewModel.Config.Config.EnableCompanionMap;
-        bool copied = false;
-        if (Application.Current != null && !_viewModel.DisableDispatcherRouting && !Application.Current.Dispatcher.CheckAccess())
+        if (mapEnabled)
         {
-            try
+            remotePositions = new Dictionary<string, object>();
+            foreach (var kvp in _viewModel.RemotePositions)
             {
-                var op = Application.Current.Dispatcher.InvokeAsync(() =>
+                remotePositions[kvp.Key] = new
                 {
-                    if (mapEnabled)
-                    {
-                        foreach (var kvp in _viewModel.RemotePositions)
-                        {
-                            remotePositions[kvp.Key] = new
-                            {
-                                x = kvp.Value.X,
-                                y = kvp.Value.Y,
-                                z = kvp.Value.Z,
-                                zone = kvp.Value.Zone,
-                                containerId = kvp.Value.ContainerID,
-                                containerName = kvp.Value.ContainerName
-                            };
-                        }
-                    }
-                    var lp = _viewModel.LastSentPos;
-                    if (lp != null && !lp.IsEmpty)
-                    {
-                        localPos = new
-                        {
-                            x = lp.X,
-                            y = lp.Y,
-                            z = lp.Z,
-                            zone = lp.Zone,
-                            containerId = lp.ContainerID,
-                            containerName = lp.ContainerName
-                        };
-                    }
-                    if (mapEnabled)
-                    {
-                        headingX = _viewModel.Playback.ListenerHeadingX;
-                        headingY = _viewModel.Playback.ListenerHeadingY;
-                    }
-                });
-
-                if (op.Task.Wait(100))
-                {
-                    copied = true;
-                }
+                    x = kvp.Value.X,
+                    y = kvp.Value.Y,
+                    z = kvp.Value.Z,
+                    zone = kvp.Value.Zone,
+                    containerId = kvp.Value.ContainerID,
+                    containerName = kvp.Value.ContainerName
+                };
             }
-            catch
-            {
-                // Ignore and fallback
-            }
+            heading = new { x = _viewModel.Playback.ListenerHeadingX, y = _viewModel.Playback.ListenerHeadingY };
         }
 
-        if (!copied)
+        var lp = _viewModel.LastSentPos;
+        if (lp != null && !lp.IsEmpty)
         {
-            try
+            localPos = new
             {
-                if (mapEnabled)
-                {
-                    foreach (var kvp in _viewModel.RemotePositions)
-                    {
-                        remotePositions[kvp.Key] = new
-                        {
-                            x = kvp.Value.X,
-                            y = kvp.Value.Y,
-                            z = kvp.Value.Z,
-                            zone = kvp.Value.Zone,
-                            containerId = kvp.Value.ContainerID,
-                            containerName = kvp.Value.ContainerName
-                        };
-                    }
-                }
-                var lp = _viewModel.LastSentPos;
-                if (lp != null && !lp.IsEmpty)
-                {
-                    localPos = new
-                    {
-                        x = lp.X,
-                        y = lp.Y,
-                        z = lp.Z,
-                        zone = lp.Zone,
-                        containerId = lp.ContainerID,
-                        containerName = lp.ContainerName
-                    };
-                }
-                if (mapEnabled)
-                {
-                    headingX = _viewModel.Playback.ListenerHeadingX;
-                    headingY = _viewModel.Playback.ListenerHeadingY;
-                }
-            }
-            catch
-            {
-                // If dictionary is modified during direct read, we just return whatever we got
-            }
+                x = lp.X,
+                y = lp.Y,
+                z = lp.Z,
+                zone = lp.Zone,
+                containerId = lp.ContainerID,
+                containerName = lp.ContainerName
+            };
         }
 
         var status = new
         {
-            username = _viewModel.Config.Config.Username,
+            username = cfg.Username,
             activeChannel = _viewModel.ActiveChannelName,
-            availableChannels = _viewModel.AvailableChannels,
+            availableChannels = _viewModel.AvailableChannels.ToArray(),
             micProximityMuted = _viewModel.MicProximityMuted,
             micRadioMuted = _viewModel.MicRadioMuted,
             micProfileMuted = _viewModel.MicProfileMuted,
@@ -368,103 +232,145 @@ public class CompanionAppService : IDisposable
             audioProfileMuted = _viewModel.AudioProfileMuted,
             isHelmetOn = _viewModel.IsHelmetOn,
             activeSpeakers = _viewModel.Playback.GetActiveSpeakers(400),
-            voiceChangerType = _viewModel.Config.Config.VoiceChangerType,
-            voiceChangerEnabled = _viewModel.Config.Config.EnableVoiceChanger,
+            voiceChangerType = cfg.VoiceChangerType,
+            voiceChangerEnabled = cfg.EnableVoiceChanger,
             posConnected = _viewModel.PosConnected,
             audioConnected = _viewModel.AudioConnected,
             gforce = _viewModel.GForce,
             exertion = _viewModel.Exertion,
-            enableExertionDistortion = _viewModel.Config.Config.EnableExertionDistortion,
-            isRadioRepeater = _viewModel.Config.Config.IsRadioRepeater,
-            enableRadioRepeaters = _viewModel.Config.Config.EnableRadioRepeaters,
-            enableShipPa = _viewModel.Config.Config.EnableShipPa,
+            enableExertionDistortion = cfg.EnableExertionDistortion,
+            isRadioRepeater = cfg.IsRadioRepeater,
+            enableRadioRepeaters = cfg.EnableRadioRepeaters,
+            enableShipPa = cfg.EnableShipPa,
             isPttPaDown = _viewModel.IsPttPaDown,
             enableCompanionMap = mapEnabled,
             localPos = localPos,
-            heading = mapEnabled ? new { x = headingX, y = headingY } : null,
-            remotePositions = mapEnabled ? remotePositions : null,
-            enableIntercomDegradation = _viewModel.Config.Config.EnableIntercomDegradation,
-            intercomShieldHitsEnabled = _viewModel.Config.Config.IntercomShieldHitsEnabled,
-            intercomCriticalPowerEnabled = _viewModel.Config.Config.IntercomCriticalPowerEnabled,
-            intercomQuantumTravelEnabled = _viewModel.Config.Config.IntercomQuantumTravelEnabled,
+            heading = heading,
+            remotePositions = remotePositions,
+            enableIntercomDegradation = cfg.EnableIntercomDegradation,
+            intercomShieldHitsEnabled = cfg.IntercomShieldHitsEnabled,
+            intercomCriticalPowerEnabled = cfg.IntercomCriticalPowerEnabled,
+            intercomQuantumTravelEnabled = cfg.IntercomQuantumTravelEnabled,
             intercomState = _viewModel.IntercomState.ToString(),
-            voiceCommandsEnabled = _viewModel.Config.Config.EnableVoiceCommands,
+            voiceCommandsEnabled = cfg.EnableVoiceCommands,
             isListening = _viewModel.IsVoiceListening,
             lastRecognizedCommand = _viewModel.VoiceCommandStatusText,
             hailState = _viewModel.CurrentHailState.ToString(),
             hailPeerName = _viewModel.HailPeerName,
-            enableHrtf = _viewModel.Config.Config.EnableHrtf,
-            enableVisorSpectrogram = _viewModel.Config.Config.EnableVisorSpectrogram,
-            enableTranslationSubtitles = _viewModel.Config.Config.EnableTranslationSubtitles,
-            hudTheme = _viewModel.Config.Config.HudTheme,
-            overlayPosition = _viewModel.Config.Config.OverlayPosition,
-            hudShowRadar = _viewModel.Config.Config.HudShowRadar,
-            hudShowActiveSpeakers = _viewModel.Config.Config.HudShowActiveSpeakers,
-            hudShowChannel = _viewModel.Config.Config.HudShowChannel,
-            pttChimeType = _viewModel.Config.Config.PttChimeType,
-            proximityVolume = _viewModel.Config.Config.ProximityVolume,
-            radioVolume = _viewModel.Config.Config.RadioVolume,
-            profileVolume = _viewModel.Config.Config.ProfileVolume,
+            enableHrtf = cfg.EnableHrtf,
+            enableVisorSpectrogram = cfg.EnableVisorSpectrogram,
+            enableTranslationSubtitles = cfg.EnableTranslationSubtitles,
+            hudTheme = cfg.HudTheme,
+            overlayPosition = cfg.OverlayPosition,
+            hudShowRadar = cfg.HudShowRadar,
+            hudShowActiveSpeakers = cfg.HudShowActiveSpeakers,
+            hudShowChannel = cfg.HudShowChannel,
+            pttChimeType = cfg.PttChimeType,
+            proximityVolume = cfg.ProximityVolume,
+            radioVolume = cfg.RadioVolume,
+            profileVolume = cfg.ProfileVolume,
             whisperModeActive = _viewModel.WhisperModeActive,
-            enableMicLoopback = _viewModel.Config.Config.EnableMicLoopback,
+            enableMicLoopback = cfg.EnableMicLoopback,
             isMicClipping = _viewModel.IsMicClipping,
-            noiseGateThreshold = _viewModel.Config.Config.NoiseGateThreshold,
-            enablePttLatch = _viewModel.Config.Config.EnablePttLatch,
-            enableTts = _viewModel.Config.Config.EnableTts,
-            hailRingtoneProfile = _viewModel.Config.Config.HailRingtoneProfile,
-            enableWakeWord = _viewModel.Config.Config.EnableWakeWord,
+            noiseGateThreshold = cfg.NoiseGateThreshold,
+            enablePttLatch = cfg.EnablePttLatch,
+            enableTts = cfg.EnableTts,
+            hailRingtoneProfile = cfg.HailRingtoneProfile,
+            enableWakeWord = cfg.EnableWakeWord,
             latency = _viewModel.Latency,
             jitter = _viewModel.Jitter,
             packetLoss = _viewModel.PacketLoss,
-            customChimeWaveform = _viewModel.Config.Config.CustomChimeWaveform,
-            customChimeStartFreq = _viewModel.Config.Config.CustomChimeStartFreq,
-            customChimeEndFreq = _viewModel.Config.Config.CustomChimeEndFreq,
-            customChimeAttackMs = _viewModel.Config.Config.CustomChimeAttackMs,
-            customChimeDecayMs = _viewModel.Config.Config.CustomChimeDecayMs,
-            voiceMacros = _viewModel.Config.Config.VoiceMacros,
+            customChimeWaveform = cfg.CustomChimeWaveform,
+            customChimeStartFreq = cfg.CustomChimeStartFreq,
+            customChimeEndFreq = cfg.CustomChimeEndFreq,
+            customChimeAttackMs = cfg.CustomChimeAttackMs,
+            customChimeDecayMs = cfg.CustomChimeDecayMs,
+            voiceMacros = cfg.VoiceMacros,
             isDiagnosticsRunning = _viewModel.IsDiagnosticsRunning
         };
 
+        // Serialized here so the snapshot is complete before leaving the UI thread
         return JsonSerializer.Serialize(status);
     }
 
     /// <summary>Runs an async view-model operation on the UI thread when a dispatcher is available.</summary>
-    private Task RunOnUiAsync(Func<Task> operation)
+    private Task<T> RunOnUiAsync<T>(Func<Task<T>> operation)
     {
-        if (Application.Current != null && !_viewModel.DisableDispatcherRouting && !Application.Current.Dispatcher.CheckAccess())
+        if (TryGetUiDispatcher(out var dispatcher))
         {
-            return Application.Current.Dispatcher.InvokeAsync(operation).Task.Unwrap();
+            return dispatcher.InvokeAsync(operation).Task.Unwrap();
         }
         return operation();
     }
 
-    /// <summary>Executes a companion action. Returns false when the action is unknown.</summary>
-    private async Task<bool> ExecuteActionAsync(string action, JsonElement root)
+    private enum NumberParam
     {
+        Missing,
+        Invalid,
+        Valid
+    }
+
+    private static string? GetString(JsonElement root, string name)
+    {
+        return root.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String
+            ? prop.GetString()
+            : null;
+    }
+
+    private static NumberParam ReadNumber(JsonElement root, string name, out double value)
+    {
+        value = 0;
+        if (!root.TryGetProperty(name, out var prop))
+        {
+            return NumberParam.Missing;
+        }
+        if (prop.ValueKind != JsonValueKind.Number || !prop.TryGetDouble(out value) || !double.IsFinite(value))
+        {
+            value = 0;
+            return NumberParam.Invalid;
+        }
+        return NumberParam.Valid;
+    }
+
+    /// <summary>Executes a companion action on the UI thread.</summary>
+    internal Task<CompanionActionResult> ExecuteActionAsync(string action, JsonElement root)
+    {
+        return RunOnUiAsync(() => ExecuteActionCoreAsync(action, root));
+    }
+
+    private async Task<CompanionActionResult> ExecuteActionCoreAsync(string action, JsonElement root)
+    {
+        var cfg = _viewModel.Config.Config;
         switch (action)
         {
             case "cycle_radio":
-                await RunOnUiAsync(() => _viewModel.CycleRadioChannelAsync());
+                await _viewModel.CycleRadioChannelAsync();
                 break;
             case "set_volume":
-                if (root.TryGetProperty("channel", out var volChanProp) && root.TryGetProperty("volume", out var volProp))
                 {
-                    string channel = volChanProp.GetString() ?? "";
-                    double vol = volProp.GetDouble();
-                    if (channel == "proximity")
+                    string? channel = GetString(root, "channel");
+                    var volState = ReadNumber(root, "volume", out double rawVol);
+                    if (volState == NumberParam.Invalid || !CompanionSecurity.TryClampVolume(rawVol, out double vol))
                     {
-                        _viewModel.Config.Config.ProximityVolume = vol;
+                        return CompanionActionResult.InvalidParameter;
                     }
-                    else if (channel == "radio")
+                    if (channel != null && volState == NumberParam.Valid)
                     {
-                        _viewModel.Config.Config.RadioVolume = vol;
+                        if (channel == "proximity")
+                        {
+                            cfg.ProximityVolume = vol;
+                        }
+                        else if (channel == "radio")
+                        {
+                            cfg.RadioVolume = vol;
+                        }
+                        else if (channel == "profile")
+                        {
+                            cfg.ProfileVolume = vol;
+                        }
+                        _viewModel.SaveConfig();
+                        _viewModel.ApplySettings();
                     }
-                    else if (channel == "profile")
-                    {
-                        _viewModel.Config.Config.ProfileVolume = vol;
-                    }
-                    _viewModel.SaveConfig();
-                    _viewModel.ApplySettings();
                 }
                 break;
             case "toggle_proximity_mute":
@@ -489,37 +395,47 @@ public class CompanionAppService : IDisposable
                 _viewModel.ToggleHelmet();
                 break;
             case "set_channel":
-                if (root.TryGetProperty("channel", out var chanProp))
                 {
-                    string ch = chanProp.GetString() ?? "";
-                    await _viewModel.ChangeRadioChannelAsync(ch);
+                    string? ch = GetString(root, "channel");
+                    if (ch != null)
+                    {
+                        await _viewModel.ChangeRadioChannelAsync(ch);
+                    }
                 }
                 break;
             case "set_voice_changer":
-                if (root.TryGetProperty("type", out var typeProp))
+                if (root.TryGetProperty("type", out _))
                 {
-                    string type = typeProp.GetString() ?? "None";
-                    _viewModel.Config.Config.EnableVoiceChanger = (type != "None");
-                    _viewModel.Config.Config.VoiceChangerType = type;
+                    string type = GetString(root, "type") ?? "None";
+                    cfg.EnableVoiceChanger = (type != "None");
+                    cfg.VoiceChangerType = type;
                     _viewModel.SaveConfig();
                 }
                 break;
             case "set_exertion":
-                if (root.TryGetProperty("gforce", out var gfProp) && gfProp.ValueKind == JsonValueKind.Number)
                 {
-                    _viewModel.GForce = gfProp.GetDouble();
-                }
-                if (root.TryGetProperty("exertion", out var exProp) && exProp.ValueKind == JsonValueKind.Number)
-                {
-                    _viewModel.Exertion = exProp.GetDouble();
+                    var gfState = ReadNumber(root, "gforce", out double gf);
+                    var exState = ReadNumber(root, "exertion", out double ex);
+                    if (gfState == NumberParam.Invalid || exState == NumberParam.Invalid)
+                    {
+                        return CompanionActionResult.InvalidParameter;
+                    }
+                    if (gfState == NumberParam.Valid && CompanionSecurity.TryClampExertion(gf, out double gfClamped))
+                    {
+                        _viewModel.GForce = gfClamped;
+                    }
+                    if (exState == NumberParam.Valid && CompanionSecurity.TryClampExertion(ex, out double exClamped))
+                    {
+                        _viewModel.Exertion = exClamped;
+                    }
                 }
                 break;
             case "toggle_exertion_distortion":
-                _viewModel.Config.Config.EnableExertionDistortion = !_viewModel.Config.Config.EnableExertionDistortion;
+                cfg.EnableExertionDistortion = !cfg.EnableExertionDistortion;
                 _viewModel.SaveConfig();
                 break;
             case "toggle_repeater":
-                _viewModel.Config.Config.IsRadioRepeater = !_viewModel.Config.Config.IsRadioRepeater;
+                cfg.IsRadioRepeater = !cfg.IsRadioRepeater;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
@@ -530,9 +446,9 @@ public class CompanionAppService : IDisposable
                 _viewModel.SetMockPttPaState(false);
                 break;
             case "simulate_intercom_state":
-                if (root.TryGetProperty("state", out var stateProp))
+                if (root.TryGetProperty("state", out _))
                 {
-                    string stStr = stateProp.GetString()?.ToLower() ?? "normal";
+                    string stStr = GetString(root, "state")?.ToLowerInvariant() ?? "normal";
                     var stateVal = stStr switch
                     {
                         "shield_hit" => IntercomDegradationState.ShieldHit,
@@ -544,10 +460,12 @@ public class CompanionAppService : IDisposable
                 }
                 break;
             case "simulate_voice_command":
-                if (root.TryGetProperty("command", out var cmdProp))
                 {
-                    string cmd = cmdProp.GetString() ?? "";
-                    _viewModel.ProcessVoiceCommand(cmd);
+                    string? cmd = GetString(root, "command");
+                    if (cmd != null)
+                    {
+                        _viewModel.ProcessVoiceCommand(cmd);
+                    }
                 }
                 break;
             case "hail_initiate":
@@ -560,72 +478,72 @@ public class CompanionAppService : IDisposable
                 _viewModel.DeclineHailCall();
                 break;
             case "toggle_translation":
-                _viewModel.Config.Config.EnableTranslationSubtitles = !_viewModel.Config.Config.EnableTranslationSubtitles;
+                cfg.EnableTranslationSubtitles = !cfg.EnableTranslationSubtitles;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
             case "toggle_hrtf":
-                _viewModel.Config.Config.EnableHrtf = !_viewModel.Config.Config.EnableHrtf;
+                cfg.EnableHrtf = !cfg.EnableHrtf;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
             case "toggle_spectrogram":
-                _viewModel.Config.Config.EnableVisorSpectrogram = !_viewModel.Config.Config.EnableVisorSpectrogram;
+                cfg.EnableVisorSpectrogram = !cfg.EnableVisorSpectrogram;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
             case "set_hud_theme":
-                if (root.TryGetProperty("theme", out var themeProp))
+                if (root.TryGetProperty("theme", out _))
                 {
-                    _viewModel.Config.Config.HudTheme = themeProp.GetString() ?? "Aegis";
+                    cfg.HudTheme = GetString(root, "theme") ?? "Aegis";
                     _viewModel.SaveConfig();
                     _viewModel.ApplySettings();
                 }
                 break;
             case "toggle_voice_commands":
-                _viewModel.Config.Config.EnableVoiceCommands = !_viewModel.Config.Config.EnableVoiceCommands;
+                cfg.EnableVoiceCommands = !cfg.EnableVoiceCommands;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
             case "cycle_hud_theme":
                 {
                     var themes = new[] { "Aegis", "Anvil", "Drake", "RSI", "Origin" };
-                    string currentTheme = _viewModel.Config.Config.HudTheme ?? "RSI";
+                    string currentTheme = cfg.HudTheme ?? "RSI";
                     int idx = Array.IndexOf(themes, currentTheme);
                     if (idx == -1) idx = 3; // default RSI
                     idx = (idx + 1) % themes.Length;
-                    _viewModel.Config.Config.HudTheme = themes[idx];
+                    cfg.HudTheme = themes[idx];
                     _viewModel.SaveConfig();
                     _viewModel.ApplySettings();
                 }
                 break;
             case "set_hud_position":
-                if (root.TryGetProperty("position", out var posProp))
+                if (root.TryGetProperty("position", out _))
                 {
-                    _viewModel.Config.Config.OverlayPosition = posProp.GetString() ?? "TopLeft";
+                    cfg.OverlayPosition = GetString(root, "position") ?? "TopLeft";
                     _viewModel.SaveConfig();
                     _viewModel.ApplySettings();
                 }
                 break;
             case "toggle_hud_radar":
-                _viewModel.Config.Config.HudShowRadar = !_viewModel.Config.Config.HudShowRadar;
+                cfg.HudShowRadar = !cfg.HudShowRadar;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
             case "toggle_hud_speakers":
-                _viewModel.Config.Config.HudShowActiveSpeakers = !_viewModel.Config.Config.HudShowActiveSpeakers;
+                cfg.HudShowActiveSpeakers = !cfg.HudShowActiveSpeakers;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
             case "toggle_hud_channel":
-                _viewModel.Config.Config.HudShowChannel = !_viewModel.Config.Config.HudShowChannel;
+                cfg.HudShowChannel = !cfg.HudShowChannel;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
             case "set_chime_type":
-                if (root.TryGetProperty("type", out var chimeProp))
+                if (root.TryGetProperty("type", out _))
                 {
-                    _viewModel.Config.Config.PttChimeType = chimeProp.GetString() ?? "Military";
+                    cfg.PttChimeType = GetString(root, "type") ?? "Military";
                     _viewModel.SaveConfig();
                     _viewModel.ApplySettings();
                 }
@@ -634,63 +552,63 @@ public class CompanionAppService : IDisposable
                 _viewModel.WhisperModeActive = !_viewModel.WhisperModeActive;
                 break;
             case "toggle_loopback":
-                _viewModel.Config.Config.EnableMicLoopback = !_viewModel.Config.Config.EnableMicLoopback;
+                cfg.EnableMicLoopback = !cfg.EnableMicLoopback;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
             case "toggle_noise_gate":
-                _viewModel.Config.Config.EnableNoiseGate = !_viewModel.Config.Config.EnableNoiseGate;
+                cfg.EnableNoiseGate = !cfg.EnableNoiseGate;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
             case "set_noise_gate_threshold":
-                if (root.TryGetProperty("threshold", out var thProp) && thProp.ValueKind == JsonValueKind.Number)
                 {
-                    _viewModel.Config.Config.NoiseGateThreshold = thProp.GetDouble();
-                    _viewModel.SaveConfig();
-                    _viewModel.ApplySettings();
+                    var thState = ReadNumber(root, "threshold", out double rawTh);
+                    if (thState == NumberParam.Invalid || !CompanionSecurity.TryClampNoiseGateThreshold(rawTh, out double th))
+                    {
+                        return CompanionActionResult.InvalidParameter;
+                    }
+                    if (thState == NumberParam.Valid)
+                    {
+                        cfg.NoiseGateThreshold = th;
+                        _viewModel.SaveConfig();
+                        _viewModel.ApplySettings();
+                    }
                 }
                 break;
             case "toggle_ptt_latch":
-                _viewModel.Config.Config.EnablePttLatch = !_viewModel.Config.Config.EnablePttLatch;
+                cfg.EnablePttLatch = !cfg.EnablePttLatch;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
             case "toggle_tts":
-                _viewModel.Config.Config.EnableTts = !_viewModel.Config.Config.EnableTts;
+                cfg.EnableTts = !cfg.EnableTts;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
             case "set_hail_ringtone_profile":
-                if (root.TryGetProperty("profile", out var profProp))
+                if (root.TryGetProperty("profile", out _))
                 {
-                    _viewModel.Config.Config.HailRingtoneProfile = profProp.GetString() ?? "Aegis";
+                    cfg.HailRingtoneProfile = GetString(root, "profile") ?? "Aegis";
                     _viewModel.SaveConfig();
                     _viewModel.ApplySettings();
                 }
                 break;
             case "toggle_wake_word":
-                _viewModel.Config.Config.EnableWakeWord = !_viewModel.Config.Config.EnableWakeWord;
+                cfg.EnableWakeWord = !cfg.EnableWakeWord;
                 _viewModel.SaveConfig();
                 _viewModel.ApplySettings();
                 break;
             case "capture_screenshot":
-                if (Application.Current != null && !_viewModel.DisableDispatcherRouting && !Application.Current.Dispatcher.CheckAccess())
-                {
-                    Application.Current.Dispatcher.Invoke(() => _viewModel.CaptureGameScreenshot());
-                }
-                else
-                {
-                    _viewModel.CaptureGameScreenshot();
-                }
+                _viewModel.CaptureGameScreenshot();
                 break;
             case "run_diagnostics":
                 await _viewModel.RunNetworkDiagnosticsAsync();
                 break;
             default:
-                return false;
+                return CompanionActionResult.UnknownAction;
         }
-        return true;
+        return CompanionActionResult.Ok;
     }
 
     public static string GetLocalIPAddress()
@@ -1067,6 +985,11 @@ public class CompanionAppService : IDisposable
             </button>
         </div>
 
+        <div id="auth-error" role="alert" style="display: none; margin-bottom: 20px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--danger); background: rgba(255, 78, 106, 0.12); color: var(--text-title); font-size: 14px; line-height: 1.4;">
+            <strong style="color: var(--danger);">Access denied.</strong>
+            This device is not authorized. Scan the QR code again from the XuruVoip settings (Companion section) to reconnect.
+        </div>
+
         <!-- Tab Navigation -->
         <div class="tabs" id="tab-container">
             <div class="tab active" id="tab-controls" onclick="switchTab('controls')">🎛️ Controls</div>
@@ -1348,6 +1271,56 @@ public class CompanionAppService : IDisposable
     </div>
 
     <script>
+        // Companion API authentication: the token arrives in the URL fragment (#token=...) from the QR code,
+        // is kept in local storage and sent as a header. The fragment is never sent to the server.
+        const TOKEN_STORAGE_KEY = 'xuruvoip.companionToken';
+        let companionToken = '';
+
+        (function initCompanionToken() {
+            const match = /(?:^#|&)token=([^&]*)/.exec(window.location.hash || '');
+            if (match) {
+                try {
+                    companionToken = decodeURIComponent(match[1]);
+                } catch (e) {
+                    companionToken = match[1];
+                }
+                try {
+                    localStorage.setItem(TOKEN_STORAGE_KEY, companionToken);
+                } catch (e) {
+                    // Storage unavailable: the token is kept for this page only
+                }
+                try {
+                    history.replaceState(null, '', window.location.pathname + window.location.search);
+                } catch (e) {
+                    // Ignore
+                }
+            } else {
+                try {
+                    companionToken = localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+                } catch (e) {
+                    companionToken = '';
+                }
+            }
+        })();
+
+        function apiHeaders(extra) {
+            const headers = Object.assign({ 'X-XuruVoip-Client': 'dashboard' }, extra || {});
+            if (companionToken) {
+                headers['X-XuruVoip-Token'] = companionToken;
+            }
+            return headers;
+        }
+
+        // Shows the access banner on 401. Returns true when the request was rejected for authentication.
+        function handleAuthStatus(res) {
+            const banner = document.getElementById('auth-error');
+            const denied = res.status === 401;
+            if (banner) {
+                banner.style.display = denied ? 'block' : 'none';
+            }
+            return denied;
+        }
+
         let isDraggingGForce = false;
         let isDiagnosticsActive = false;
         let isDraggingExertion = false;
@@ -1464,7 +1437,8 @@ public class CompanionAppService : IDisposable
 
         async function fetchStatus() {
             try {
-                const res = await fetch('/api/status');
+                const res = await fetch('/api/status', { headers: apiHeaders(), cache: 'no-store' });
+                if (handleAuthStatus(res)) return;
                 if (!res.ok) return;
                 const data = await res.json();
                 
@@ -1687,11 +1661,12 @@ public class CompanionAppService : IDisposable
 
         async function postAction(action, params = {}) {
             try {
-                await fetch('/api/action', {
+                const res = await fetch('/api/action', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: apiHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ action, ...params })
                 });
+                if (handleAuthStatus(res)) return;
                 setTimeout(fetchStatus, 50);
             } catch (err) {
                 console.error(err);
@@ -2034,14 +2009,24 @@ public class CompanionAppService : IDisposable
 
         function toggleOledMode() {
             const active = document.body.classList.toggle('oled-theme');
-            localStorage.setItem('oled-theme', active ? 'true' : 'false');
+            try {
+                localStorage.setItem('oled-theme', active ? 'true' : 'false');
+            } catch (e) {
+                // Storage unavailable
+            }
             const btn = document.getElementById('btn-oled-toggle');
             if (btn) {
                 btn.innerText = active ? '☀️ NORMAL' : '🌙 OLED';
             }
         }
 
-        if (localStorage.getItem('oled-theme') === 'true') {
+        let oledStored = false;
+        try {
+            oledStored = localStorage.getItem('oled-theme') === 'true';
+        } catch (e) {
+            oledStored = false;
+        }
+        if (oledStored) {
             document.body.classList.add('oled-theme');
             const btn = document.getElementById('btn-oled-toggle');
             if (btn) btn.innerText = '☀️ NORMAL';

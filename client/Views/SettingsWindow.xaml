@@ -1078,6 +1078,34 @@
                                             Style="{StaticResource GhostButton}" Padding="12,6"
                                             Click="ShowQrCode_Click"/>
                                 </Grid>
+
+                                <CheckBox x:Name="CbCompanionAllowLan"
+                                          Content="{DynamicResource LblCompanionAllowLan}"
+                                          IsChecked="{Binding Config.CompanionAllowLan, UpdateSourceTrigger=PropertyChanged}"
+                                          Foreground="{StaticResource TextPrimary}"
+                                          VerticalContentAlignment="Center" FontSize="12" Margin="0,8,0,0"
+                                          Checked="CompanionAllowLan_Changed" Unchecked="CompanionAllowLan_Changed"/>
+                                <TextBlock x:Name="TbCompanionLanHint" Text="{DynamicResource TxtCompanionLanRequired}"
+                                           Foreground="{StaticResource TextSecondary}" FontSize="11"
+                                           TextWrapping="Wrap" Margin="20,4,0,0"/>
+
+                                <TextBlock Text="{DynamicResource LblCompanionToken}" Style="{StaticResource LabelStyle}" Margin="0,10,0,2"/>
+                                <TextBox x:Name="TxCompanionToken" IsReadOnly="True" IsReadOnlyCaretVisible="False"
+                                         FontFamily="Consolas" Style="{StaticResource InputStyle}"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                    <Button x:Name="BtnCompanionTokenShow" Content="{DynamicResource BtnCompanionTokenShow}"
+                                            Style="{StaticResource GhostButton}" Padding="12,6" Margin="0,0,8,0"
+                                            Click="CompanionTokenShow_Click"/>
+                                    <Button x:Name="BtnCompanionTokenCopy" Content="{DynamicResource BtnCompanionTokenCopy}"
+                                            Style="{StaticResource GhostButton}" Padding="12,6" Margin="0,0,8,0"
+                                            Click="CompanionTokenCopy_Click"/>
+                                    <Button x:Name="BtnCompanionTokenRegenerate" Content="{DynamicResource BtnCompanionTokenRegenerate}"
+                                            Style="{StaticResource GhostButton}" Padding="12,6"
+                                            Click="CompanionTokenRegenerate_Click"/>
+                                </StackPanel>
+                                <TextBlock Text="{DynamicResource TxtCompanionTokenDesc}"
+                                           Foreground="{StaticResource TextSecondary}" FontSize="11"
+                                           TextWrapping="Wrap" Margin="0,4,0,0"/>
                             </StackPanel>
 
                             <CheckBox x:Name="CbEnableCompanionMap"

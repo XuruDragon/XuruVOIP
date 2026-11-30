@@ -72,6 +72,11 @@ public class ConfigService
                     Config.VoiceCommandLandingRequestModifier = "None";
                 }
                 
+                if (EnsureCompanionToken(Config))
+                {
+                    Save();
+                }
+
                 LogService.Info("Configuration loaded successfully from: " + ConfigPath);
             }
             else
@@ -79,6 +84,7 @@ public class ConfigService
                 Config = new AppConfig();
                 // Auto-generate HWID on first launch
                 Config.Hwid = GetOrCreateHwid();
+                EnsureCompanionToken(Config);
                 Save();
                 LogService.Info("No configuration found. Created a default configuration at: " + ConfigPath);
             }
@@ -86,6 +92,7 @@ public class ConfigService
         catch (Exception ex)
         {
             Config = new AppConfig();
+            EnsureCompanionToken(Config);
             LogService.Error("Failed to load configuration", ex);
         }
     }
@@ -102,6 +109,17 @@ public class ConfigService
         {
             LogService.Error("Failed to save configuration", ex);
         }
+    }
+
+    /// <summary>Generates the companion installation token when it is missing. Returns true when it was generated.</summary>
+    public static bool EnsureCompanionToken(AppConfig config)
+    {
+        if (!string.IsNullOrWhiteSpace(config.CompanionToken))
+        {
+            return false;
+        }
+        config.CompanionToken = CompanionSecurity.GenerateToken();
+        return true;
     }
 
     private static string GetOrCreateHwid()

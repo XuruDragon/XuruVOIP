@@ -75,6 +75,20 @@ public class CompanionAppTests
             // we can just make HTTP requests to the listening server immediately!
             using var client = new HttpClient();
 
+            // 0. The API requires the client header (spec 4.1); requests without it are rejected
+            var unauthorized = await client.GetAsync($"http://127.0.0.1:{port}/api/status");
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, unauthorized.StatusCode);
+            Assert.False(unauthorized.Headers.Contains("Access-Control-Allow-Origin"));
+
+            // The dashboard page stays reachable without the header
+            // (headers only: the page body is not needed here)
+            using (var page = await client.GetAsync($"http://127.0.0.1:{port}/", HttpCompletionOption.ResponseHeadersRead))
+            {
+                Assert.True(page.IsSuccessStatusCode);
+            }
+
+            client.DefaultRequestHeaders.Add("X-XuruVoip-Client", "test");
+
             // 1. Test GET /api/status
             var statusResponse = await client.GetAsync($"http://127.0.0.1:{port}/api/status");
             Assert.True(statusResponse.IsSuccessStatusCode);
@@ -208,6 +222,11 @@ public class CompanionAppTests
             var unknownRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action", unknownContent);
             Assert.Equal(System.Net.HttpStatusCode.BadRequest, unknownRes.StatusCode);
 
+            // 7d. Invalid JSON is rejected
+            var invalidJsonRes = await client.PostAsync($"http://127.0.0.1:{port}/api/action",
+                new StringContent("{not json", Encoding.UTF8, "application/json"));
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest, invalidJsonRes.StatusCode);
+
             // Wait a brief moment for dispatcher to update
             await Task.Delay(150);
 
@@ -241,6 +260,27 @@ public class CompanionAppTests
             await Task.Delay(150);
 
             Assert.Equal(75.0, vm.Config.Config.ProximityVolume);
+
+            // 9b. Numeric parameters are clamped to their valid range
+            var loudContent = new StringContent(JsonSerializer.Serialize(new { action = "set_volume", channel = "radio", volume = 250.0 }), Encoding.UTF8, "application/json");
+            Assert.True((await client.PostAsync($"http://127.0.0.1:{port}/api/action", loudContent)).IsSuccessStatusCode);
+            Assert.Equal(100.0, vm.Config.Config.RadioVolume);
+
+            var gateContent = new StringContent(JsonSerializer.Serialize(new { action = "set_noise_gate_threshold", threshold = -500.0 }), Encoding.UTF8, "application/json");
+            Assert.True((await client.PostAsync($"http://127.0.0.1:{port}/api/action", gateContent)).IsSuccessStatusCode);
+            Assert.Equal(-60.0, vm.Config.Config.NoiseGateThreshold);
+
+            var exertionContent = new StringContent(JsonSerializer.Serialize(new { action = "set_exertion", gforce = 5.0, exertion = -2.0 }), Encoding.UTF8, "application/json");
+            Assert.True((await client.PostAsync($"http://127.0.0.1:{port}/api/action", exertionContent)).IsSuccessStatusCode);
+            Assert.Equal(1.0, vm.GForce);
+            Assert.Equal(0.0, vm.Exertion);
+
+            // Non-numeric and non-finite values are rejected
+            var badVolContent = new StringContent("{\"action\":\"set_volume\",\"channel\":\"radio\",\"volume\":\"loud\"}", Encoding.UTF8, "application/json");
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await client.PostAsync($"http://127.0.0.1:{port}/api/action", badVolContent)).StatusCode);
+            var hugeVolContent = new StringContent("{\"action\":\"set_volume\",\"channel\":\"radio\",\"volume\":1e400}", Encoding.UTF8, "application/json");
+            Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await client.PostAsync($"http://127.0.0.1:{port}/api/action", hugeVolContent)).StatusCode);
+            Assert.Equal(100.0, vm.Config.Config.RadioVolume);
 
             var statusResponseVol2 = await client.GetAsync($"http://127.0.0.1:{port}/api/status");
             Assert.True(statusResponseVol2.IsSuccessStatusCode);

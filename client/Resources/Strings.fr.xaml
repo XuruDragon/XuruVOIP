@@ -155,6 +155,16 @@
     <sys:String x:Key="BtnCopyLink">Copier le lien</sys:String>
     <sys:String x:Key="HeaderQrModal">Connexion Compagnon Web-GUI</sys:String>
     <sys:String x:Key="BtnShowQrCode">Afficher QR</sys:String>
+    <sys:String x:Key="LblCompanionAllowLan">Autoriser l'accès depuis le réseau local (téléphone)</sys:String>
+    <sys:String x:Key="TxtCompanionLanRequired">Les téléphones et tablettes ne peuvent se connecter que si l'accès depuis le réseau local est activé. Sauvegardez les paramètres pour l'appliquer.</sys:String>
+    <sys:String x:Key="LblCompanionToken">Jeton d'accès</sys:String>
+    <sys:String x:Key="TxtCompanionTokenDesc">Les appareils du réseau local doivent présenter ce jeton. Le code QR le contient.</sys:String>
+    <sys:String x:Key="BtnCompanionTokenShow">Afficher</sys:String>
+    <sys:String x:Key="BtnCompanionTokenHide">Masquer</sys:String>
+    <sys:String x:Key="BtnCompanionTokenCopy">Copier</sys:String>
+    <sys:String x:Key="BtnCompanionTokenRegenerate">Régénérer</sys:String>
+    <sys:String x:Key="TitleCompanionTokenRegenerate">Régénérer le jeton</sys:String>
+    <sys:String x:Key="MsgCompanionTokenRegenerateConfirm">Générer un nouveau jeton d'accès ? Les téléphones et tablettes déjà connectés ne fonctionneront plus tant qu'ils n'auront pas scanné le nouveau code QR.</sys:String>
 
 
 
