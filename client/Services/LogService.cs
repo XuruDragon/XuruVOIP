@@ -5,10 +5,10 @@ namespace XuruVoipClient.Services;
 
 public static class LogService
 {
-    private static readonly string LogDir =
+    internal static string LogDir { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XuruVoip");
-    private static readonly string LogPath = Path.Combine(LogDir, "xuru_voip.log");
-    private static readonly string CrashLogPath = Path.Combine(LogDir, "crash.log");
+    private static string LogPath => Path.Combine(LogDir, "xuru_voip.log");
+    private static string CrashLogPath => Path.Combine(LogDir, "crash.log");
     private static readonly object LogLock = new();
 
     public static bool EnableGeneralLogs { get; set; } = false;

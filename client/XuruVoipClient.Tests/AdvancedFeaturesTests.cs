@@ -22,8 +22,7 @@ public class AdvancedFeaturesTests
     {
         // GIVEN
         await using var vm = new MainViewModel();
-        var viewModelProp = typeof(App).GetProperty("ViewModel", BindingFlags.Public | BindingFlags.Static);
-        viewModelProp!.SetValue(null, vm);
+        using var appViewModel = TestEnvironment.UseAppViewModel(vm);
 
         using var capture = new AudioCaptureService();
         var recordingField = typeof(AudioCaptureService).GetField("_isRecording", BindingFlags.NonPublic | BindingFlags.Instance);

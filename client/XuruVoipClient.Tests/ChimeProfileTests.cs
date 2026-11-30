@@ -14,6 +14,8 @@ public class ChimeProfileTests
     public void ChimeTypeChange_ShouldRegenerateChimesCorrectly()
     {
         // GIVEN
+        // No view model config, so the built-in chime defaults apply
+        using var noAppViewModel = TestEnvironment.UseAppViewModel(null);
         var service = new AudioPlaybackService();
 
         // WHEN: Default is Military
@@ -131,6 +133,8 @@ public class ChimeProfileTests
     public async Task CustomChimeParameters_ShouldInfluenceChimeLengthsAndFrequencies()
     {
         // GIVEN
+        // No view model config, so the built-in chime defaults apply
+        using var noAppViewModel = TestEnvironment.UseAppViewModel(null);
         var service = new AudioPlaybackService();
 
         // 1. Verify default values produce expected lengths
@@ -147,8 +151,7 @@ public class ChimeProfileTests
 
         // 2. Configure VM and custom values
         await using var vm = new MainViewModel();
-        var viewModelProp = typeof(App).GetProperty("ViewModel", BindingFlags.Public | BindingFlags.Static);
-        viewModelProp!.SetValue(null, vm);
+        var appViewModel = TestEnvironment.UseAppViewModel(vm);
 
         try
         {
@@ -170,7 +173,7 @@ public class ChimeProfileTests
         }
         finally
         {
-            viewModelProp!.SetValue(null, null); // clean up
+            appViewModel.Dispose();
         }
     }
 }

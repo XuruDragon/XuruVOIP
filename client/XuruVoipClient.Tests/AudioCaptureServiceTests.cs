@@ -67,9 +67,8 @@ public class AudioCaptureServiceTests
         // GIVEN
         await using var vm = new MainViewModel();
         
-        // Set App.ViewModel using reflection so the static property is set for the capture service
-        var viewModelProp = typeof(App).GetProperty("ViewModel", BindingFlags.Public | BindingFlags.Static);
-        viewModelProp!.SetValue(null, vm);
+        // Set App.ViewModel so the static property is set for the capture service
+        using var appViewModel = TestEnvironment.UseAppViewModel(vm);
 
         using var capture = new AudioCaptureService();
         var encoder = Concentus.OpusCodecFactory.CreateEncoder(48000, 1, Concentus.Enums.OpusApplication.OPUS_APPLICATION_VOIP);
@@ -164,8 +163,7 @@ public class AudioCaptureServiceTests
         // GIVEN
         await using var vm = new MainViewModel();
         
-        var viewModelProp = typeof(App).GetProperty("ViewModel", BindingFlags.Public | BindingFlags.Static);
-        viewModelProp!.SetValue(null, vm);
+        using var appViewModel = TestEnvironment.UseAppViewModel(vm);
 
         using var capture = new AudioCaptureService();
         var encoder = Concentus.OpusCodecFactory.CreateEncoder(48000, 1, Concentus.Enums.OpusApplication.OPUS_APPLICATION_VOIP);
