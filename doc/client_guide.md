@@ -297,8 +297,9 @@ The Companion App allows you to control XuruVOIP from your smartphone, tablet, o
 
 1. **Enable it:** Go to **Settings**, check **Enable Companion HTTP Server**, and set a port (default: `8891`).
 2. **Enable Tactical Map Mode (Optional):** Check the box **Enable Tactical Co-Pilot Map (MFD)** (disabled by default) to stream location coordinates and enable the radar screen tab on the companion interface.
-3. **Access it:** Open any web browser on your device and type `http://localhost:8891` (if on the same PC) or `http://[Your-PC-IP-Address]:8891` (if on your phone connected to the same Wi-Fi). Alternatively, you can click the **Show QR** button next to the companion port field in Settings to show a connection QR code and copy the exact connection link, letting you easily connect from any phone or tablet on your network.
-4. **Features & Layout:**
+3. **Allow your phone (optional):** By default the Companion App only accepts connections from the same PC (for example the Stream Deck plugin). To use a phone or tablet, check **Allow access from the local network (phone)** and save the settings.
+4. **Access it:** Click the **Show QR** button next to the companion port field in Settings and scan the QR code with your phone (connected to the same Wi-Fi). The QR code contains your **Access token**, which devices on the local network must present. If you click **Regenerate** next to the token, every phone has to scan the new QR code.
+5. **Features & Layout:**
    * **🎛️ Controls Tab:** Toggle mic/audio mutes, helmet modulation, PA broadcasts, adjust channel volumes (Proximity, Radio, Profile), select active radio channels, select voice changer profiles, or mock test G-Force/Exertion stress levels.
    * **🗺️ Tactical Map Tab (MFD):**
      * Displays a sci-fi glassmorphic radar screen tracking your local position.

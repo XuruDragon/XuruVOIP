@@ -238,9 +238,10 @@ Hosts a local web server displaying a glassmorphic dashboard to monitor status o
 * **REST API:** Exposes endpoints:
   * `GET /api/status`: Returns current client configuration and intercom states.
   * `POST /api/action`: Triggers manual overrides (like simulated ship failures, voice commands, or mute toggles).
+  * Every API request must send the `X-XuruVoip-Client` header; devices on the local network must also send the access token. See the [Companion API section of the protocol reference](protocol.md#4-companion-api-local-http).
 
 ### How to Use
-* Check **Enable Companion HTTP Server** in General Settings. Open `http://localhost:8891` in a browser on any local device.
+* Check **Enable Companion HTTP Server** in General Settings. Open `http://localhost:8891` on the same PC, or check **Allow access from the local network (phone)** and scan the QR code (it includes the access token) from a phone or tablet.
 
 ### Why It's Good to Have
 Enables secondary screens (tablets or smartphones) to serve as physical ship MFDs or co-pilot radar maps. Also provides integration points for external developers.

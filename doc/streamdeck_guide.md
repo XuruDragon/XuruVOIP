@@ -314,6 +314,10 @@ The ultimate layout, offering the full 36-key keypad grid of the XL along with 6
   1. Ensure the XuruVOIP client application is running.
   2. Verify that **Enable Companion HTTP Server** is checked in the client's settings.
   3. Double-check that the **Companion Port** in your Stream Deck Property Inspector (for that button) matches the port listed in the client settings (usually `8891`).
+* The plugin runs on the same PC as the client, so it does not need the Companion **Access token**.
+
+### My buttons show "OFFLINE"
+* The plugin could not reach the XuruVOIP client three times in a row. Start the client (or check the port as above); the buttons recover automatically within a second once the client answers.
 
 ### The active radio frequency name or location coordinate is not appearing.
 * Make sure you are connected to a XuruVOIP server. If you are disconnected or game telemetry is not running, the active channel will display as "Proximity" or "General", and coordinates will display as "NO GPS".
