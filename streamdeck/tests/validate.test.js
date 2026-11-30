@@ -68,9 +68,33 @@ test('Stream Deck Plugin Manifest Validation', async (t) => {
         }
     });
 
-    // 5. Verify bin/plugin.js exists
+    // 5. Verify bin/plugin.js exists (run `npm run build` first)
+    const pluginJsPath = path.join(PLUGIN_DIR, 'bin/plugin.js');
     await t.test('compiled background bin/plugin.js file exists', () => {
-        const pluginJsPath = path.join(PLUGIN_DIR, 'bin/plugin.js');
         assert.ok(fs.existsSync(pluginJsPath), 'bin/plugin.js background script does not exist');
+    });
+
+    // 6. The bundle must be self-contained: the packaged plugin ships without node_modules
+    await t.test('bundle is an ES module that only imports Node.js built-ins', () => {
+        const pkgPath = path.join(PLUGIN_DIR, 'bin/package.json');
+        assert.ok(fs.existsSync(pkgPath), 'bin/package.json is missing');
+        assert.strictEqual(JSON.parse(fs.readFileSync(pkgPath, 'utf8')).type, 'module', 'bin/package.json must declare "type": "module"');
+
+        const code = fs.readFileSync(pluginJsPath, 'utf8');
+        const builtins = new Set(require('node:module').builtinModules);
+        // Optional native accelerators of the "ws" package, loaded inside try/catch
+        const optional = new Set(['bufferutil', 'utf-8-validate']);
+        const specifiers = [...code.matchAll(/(?:from\s*|import\s*\(\s*|require\s*\(\s*)["']([^"']+)["']/g)].map(m => m[1]);
+        const external = specifiers.filter(s => !s.startsWith('node:') && !builtins.has(s) && !optional.has(s));
+        assert.deepStrictEqual(external, [], `Bundle references unbundled modules: ${external.join(', ')}`);
+    });
+
+    // 7. Two-state actions are driven by the client status, not by Stream Deck auto-toggle
+    await t.test('multi-state actions disable automatic state toggling', () => {
+        for (const action of manifest.Actions) {
+            if ((action.States || []).length > 1) {
+                assert.strictEqual(action.DisableAutomaticStates, true, `Action ${action.UUID} must set DisableAutomaticStates`);
+            }
+        }
     });
 });

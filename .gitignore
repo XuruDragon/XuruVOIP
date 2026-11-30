@@ -15,3 +15,6 @@ XuruVoipClient.Package/obj/
 
 .agents
 node_modules/
+
+# Stream Deck plugin build output (built by CI)
+streamdeck/com.xurudragon.xuruvoip.sdPlugin/bin/

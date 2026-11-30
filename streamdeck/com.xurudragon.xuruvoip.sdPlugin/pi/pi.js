@@ -2,11 +2,12 @@ let websocket = null;
 let actionUUID = null; // context ID of this action
 let actionName = null;
 
-function connectElgatoStreamDeckSocket(inPort, inUUID, inRegisterEvent, inInfo) {
+function connectElgatoStreamDeckSocket(inPort, inUUID, inRegisterEvent, inInfo, inActionInfo) {
     actionUUID = inUUID;
     try {
-        const info = JSON.parse(inInfo);
-        actionName = info.actionInfo?.action || info.action;
+        // The action identifier is in the 5th argument (actionInfo), not in the application info
+        const actionInfo = JSON.parse(inActionInfo || "{}");
+        actionName = actionInfo.action || null;
     } catch (e) {}
 
     websocket = new WebSocket("ws://127.0.0.1:" + inPort);

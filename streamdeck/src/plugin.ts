@@ -631,7 +631,7 @@ export class VoiceChangerDialAction extends SingletonAction {
     const settings = await ev.action.getSettings<{ port?: number }>();
     const port = settings.port || 8891;
     const status = latestStatusByPort[port] || {};
-    const nextType = status.voiceChangerEnabled ? "None" : (status.voiceChangerType !== "None" ? status.voiceChangerType : "Cyborg");
+    const nextType = status.voiceChangerEnabled ? "None" : (status.voiceChangerType && status.voiceChangerType !== "None" ? status.voiceChangerType : "Cyborg");
     await postAction(port, "set_voice_changer", { type: nextType }, ev.action);
   }
 
@@ -639,7 +639,7 @@ export class VoiceChangerDialAction extends SingletonAction {
     const settings = await ev.action.getSettings<{ port?: number }>();
     const port = settings.port || 8891;
     const status = latestStatusByPort[port] || {};
-    const nextType = status.voiceChangerEnabled ? "None" : (status.voiceChangerType !== "None" ? status.voiceChangerType : "Cyborg");
+    const nextType = status.voiceChangerEnabled ? "None" : (status.voiceChangerType && status.voiceChangerType !== "None" ? status.voiceChangerType : "Cyborg");
     await postAction(port, "set_voice_changer", { type: nextType }, ev.action);
   }
 }
