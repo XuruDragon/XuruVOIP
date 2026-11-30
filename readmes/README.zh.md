@@ -171,7 +171,7 @@ graph TB
         POS_SEL -->|Coordinates & Zone| POS_WS["职位 WS 客户"]
         HELM_DET -->|Visor State| POS_WS
         GF_DET -->|G-Force / Exertion| GF_FIL
-        OPUS_ENC -->|Audio Packets| AUD_WS["音频 WS 客户端"]
+        OPUS_ENC -->|Audio Packets| AUD_WS["音频 UDP 客户端"]
     end
 
     subgraph SERVER ["XuruVOIP Go服务器"]
@@ -194,7 +194,7 @@ graph TB
     end
 
     POS_WS <-->|WS Port 8888| WS_HUB
-    AUD_WS <-->|WS Port 8889| WS_HUB
+    AUD_WS <-->|UDP Port 8889| WS_HUB
 ```
 ---
 
@@ -583,15 +583,17 @@ go run .
 对于永久的、生产就绪的无头安装，服务器应作为后台系统守护程序/服务运行，在启动时自动启动并在出现故障时重新启动。
 
 #### 1. 网络和防火墙配置
-确保“.env”文件中定义的传入 TCP 端口（位置/管理门户的默认值为“8888”，空间音频的默认值为“8889”）在主机防火墙上打开：
+确保“.env”文件中定义的传入端口在主机防火墙上已打开。默认值：位置与管理门户使用“8888” TCP，网络诊断使用“8888” UDP，空间音频使用“8889” UDP：
 * **Linux (UFW):**  ```bash
   sudo ufw allow 8888/tcp
-  sudo ufw allow 8889/tcp
+  sudo ufw allow 8888/udp
+  sudo ufw allow 8889/udp
   sudo ufw reload
   ```
 * **Linux（防火墙）：**  ```bash
   sudo firewall-cmd --zone=public --add-port=8888/tcp --permanent
-  sudo firewall-cmd --zone=public --add-port=8889/tcp --permanent
+  sudo firewall-cmd --zone=public --add-port=8888/udp --permanent
+  sudo firewall-cmd --zone=public --add-port=8889/udp --permanent
   sudo firewall-cmd --reload
   ```
 ---
