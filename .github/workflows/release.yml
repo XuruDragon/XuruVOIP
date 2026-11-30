@@ -103,14 +103,15 @@ jobs:
               Copy-Item "client/XuruVoipClient-win-x64.zip" -Destination release-binaries/XuruVoipClient-win-x64.zip
           }
           
-          # Update version in manifest.json to match release version
+          # Update the plugin version only (a text replace would also hit Nodejs.Version)
           $manifestPath = "streamdeck/com.xurudragon.xuruvoip.sdPlugin/manifest.json"
-          $content = Get-Content $manifestPath -Raw
-          $updatedContent = $content -replace '"Version":\s*"[^"]+"', '"Version": "${{ steps.get_version.outputs.VERSION }}"'
-          $updatedContent | Out-File $manifestPath -Encoding utf8 -Force
+          $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          $manifest.Version = "${{ steps.get_version.outputs.VERSION }}"
+          $manifest | ConvertTo-Json -Depth 32 | Out-File $manifestPath -Encoding utf8NoBOM -Force
 
           # Package Stream Deck Plugin using official CLI
           npx --yes @elgato/cli pack streamdeck/com.xurudragon.xuruvoip.sdPlugin --output release-binaries
+          if ($LASTEXITCODE -ne 0) { throw "Stream Deck plugin packaging failed (exit code $LASTEXITCODE)" }
 
           # Generate and package Stream Deck Profiles for all layouts and devices
           & pwsh streamdeck/generate_profiles.ps1
