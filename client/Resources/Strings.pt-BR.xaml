@@ -192,6 +192,17 @@
     <sys:String x:Key="ErrorDbError">Erro interno do banco de dados</sys:String>
     <sys:String x:Key="ErrorUnknown">Erro de conexão desconhecido</sys:String>
     <sys:String x:Key="ErrorNoTicket">O servidor não forneceu um ticket de áudio</sys:String>
+    <sys:String x:Key="ErrorUnsupportedVersion">Esta versão do XuruVoip não é mais suportada pelo servidor. O cliente precisa ser atualizado.</sys:String>
+    <sys:String x:Key="ErrorServerOutdated">O servidor usa uma versão mais antiga do XuruVoip. O servidor precisa ser atualizado pelo administrador.</sys:String>
+    <sys:String x:Key="ErrorInvalidName">Nome de usuário inválido: deve ter de 3 a 32 caracteres e conter apenas letras, números, '_' e '-' (não pode começar com '__').</sys:String>
+    <sys:String x:Key="ErrorCertificateNotTrusted">O certificado do servidor mudou e não foi considerado confiável</sys:String>
+    <sys:String x:Key="TitleUpdateRequired">Atualização necessária</sys:String>
+    <sys:String x:Key="UpdateRequiredQuestion">Deseja atualizar o XuruVoip agora?</sys:String>
+    <sys:String x:Key="TitleCertificateChanged">Certificado do servidor alterado</sys:String>
+    <sys:String x:Key="CertificateChangedMessage">O certificado de segurança do servidor {0} mudou desde a sua última conexão. Isso é esperado após uma reinstalação do servidor, mas também pode indicar uma tentativa de interceptação.</sys:String>
+    <sys:String x:Key="CertificateExpectedFingerprint">Impressão digital confiável (SHA-256):</sys:String>
+    <sys:String x:Key="CertificateActualFingerprint">Impressão digital recebida (SHA-256):</sys:String>
+    <sys:String x:Key="CertificateTrustQuestion">Só confie no novo certificado se o administrador do servidor tiver confirmado a alteração. Confiar no novo certificado e conectar?</sys:String>
     
     <!-- Settings Dialog Box -->
     <sys:String x:Key="MsgSettingsSaved">Configurações salvas com sucesso.</sys:String>

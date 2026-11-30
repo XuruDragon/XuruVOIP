@@ -192,6 +192,17 @@
     <sys:String x:Key="ErrorDbError">Erreur interne de la base de données</sys:String>
     <sys:String x:Key="ErrorUnknown">Erreur de connexion inconnue</sys:String>
     <sys:String x:Key="ErrorNoTicket">Le serveur n'a pas fourni de ticket audio</sys:String>
+    <sys:String x:Key="ErrorUnsupportedVersion">Cette version de XuruVoip n'est plus prise en charge par le serveur. Le client doit être mis à jour.</sys:String>
+    <sys:String x:Key="ErrorServerOutdated">Le serveur utilise une version plus ancienne de XuruVoip. Le serveur doit être mis à jour par son administrateur.</sys:String>
+    <sys:String x:Key="ErrorInvalidName">Nom d'utilisateur invalide : il doit contenir de 3 à 32 caractères, uniquement des lettres, des chiffres, '_' et '-' (il ne doit pas commencer par '__').</sys:String>
+    <sys:String x:Key="ErrorCertificateNotTrusted">Le certificat du serveur a changé et n'a pas été approuvé</sys:String>
+    <sys:String x:Key="TitleUpdateRequired">Mise à jour requise</sys:String>
+    <sys:String x:Key="UpdateRequiredQuestion">Voulez-vous mettre à jour XuruVoip maintenant ?</sys:String>
+    <sys:String x:Key="TitleCertificateChanged">Certificat du serveur modifié</sys:String>
+    <sys:String x:Key="CertificateChangedMessage">Le certificat de sécurité du serveur {0} a changé depuis votre dernière connexion. C'est normal après une réinstallation du serveur, mais cela peut aussi indiquer une tentative d'interception.</sys:String>
+    <sys:String x:Key="CertificateExpectedFingerprint">Empreinte approuvée (SHA-256) :</sys:String>
+    <sys:String x:Key="CertificateActualFingerprint">Empreinte reçue (SHA-256) :</sys:String>
+    <sys:String x:Key="CertificateTrustQuestion">N'approuvez le nouveau certificat que si l'administrateur du serveur a confirmé le changement. Approuver le nouveau certificat et se connecter ?</sys:String>
     
     <!-- Boîte de dialogue des paramètres -->
     <sys:String x:Key="MsgSettingsSaved">Paramètres sauvegardés avec succès.</sys:String>

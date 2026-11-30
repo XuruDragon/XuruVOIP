@@ -192,6 +192,17 @@
     <sys:String x:Key="ErrorDbError">Internal database error</sys:String>
     <sys:String x:Key="ErrorUnknown">Unknown connection error</sys:String>
     <sys:String x:Key="ErrorNoTicket">Server did not provide an audio ticket</sys:String>
+    <sys:String x:Key="ErrorUnsupportedVersion">This version of XuruVoip is no longer supported by the server. The client must be updated.</sys:String>
+    <sys:String x:Key="ErrorServerOutdated">The server runs an older version of XuruVoip. The server must be updated by its administrator.</sys:String>
+    <sys:String x:Key="ErrorInvalidName">Invalid username: it must be 3 to 32 characters long and contain only letters, digits, '_' and '-' (it must not start with '__').</sys:String>
+    <sys:String x:Key="ErrorCertificateNotTrusted">The server certificate has changed and was not trusted</sys:String>
+    <sys:String x:Key="TitleUpdateRequired">Update required</sys:String>
+    <sys:String x:Key="UpdateRequiredQuestion">Do you want to update XuruVoip now?</sys:String>
+    <sys:String x:Key="TitleCertificateChanged">Server certificate changed</sys:String>
+    <sys:String x:Key="CertificateChangedMessage">The security certificate of server {0} has changed since your last connection. This is expected after a server reinstall, but it can also indicate an interception attempt.</sys:String>
+    <sys:String x:Key="CertificateExpectedFingerprint">Trusted fingerprint (SHA-256):</sys:String>
+    <sys:String x:Key="CertificateActualFingerprint">Received fingerprint (SHA-256):</sys:String>
+    <sys:String x:Key="CertificateTrustQuestion">Only trust the new certificate if the server administrator confirmed the change. Trust the new certificate and connect?</sys:String>
     
     <!-- Settings Dialog Box -->
     <sys:String x:Key="MsgSettingsSaved">Settings saved successfully.</sys:String>
