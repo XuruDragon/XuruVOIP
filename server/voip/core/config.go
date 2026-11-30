@@ -6,8 +6,11 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 )
 
 var MaxPlayers = 64
@@ -48,17 +51,141 @@ func ParseEnvFloat(key string, defaultVal float64) float64 {
 	return val
 }
 
-// Config holds the server config values
+// Config holds the server config values that are not modified at runtime.
+// Channels, profiles and the server token live in an immutable snapshot (see Channels, Profiles, ServerToken).
 type Config struct {
 	DataDir          string
-	ServerToken      string
 	AdminServerToken string
-	ChannelsList     []string
-	ProfilesList     []string
 }
 
 // Global configuration instance
 var ServerConfig Config
+
+// configSnapshot holds the runtime-mutable configuration. A published snapshot is never modified.
+type configSnapshot struct {
+	channels    []string
+	profiles    []string
+	serverToken string
+}
+
+var (
+	configSnap atomic.Pointer[configSnapshot]
+	// configMu serializes persisted updates so that the database follows the published order.
+	configMu sync.Mutex
+)
+
+func loadConfigSnapshot() *configSnapshot {
+	if s := configSnap.Load(); s != nil {
+		return s
+	}
+	return &configSnapshot{}
+}
+
+// Channels returns the current channel list. The returned slice must not be modified.
+func Channels() []string {
+	return loadConfigSnapshot().channels
+}
+
+// Profiles returns the current profile list. The returned slice must not be modified.
+func Profiles() []string {
+	return loadConfigSnapshot().profiles
+}
+
+// ServerToken returns the current player server password.
+func ServerToken() string {
+	return loadConfigSnapshot().serverToken
+}
+
+// updateConfig applies edit to a copy of the current snapshot, runs persist on the result and publishes it.
+// The edit is retried on a fresh copy when another writer published in between, so edit must have no side effects.
+func updateConfig(edit func(next *configSnapshot) error, persist func(next *configSnapshot) error) (*configSnapshot, error) {
+	if persist != nil {
+		configMu.Lock()
+		defer configMu.Unlock()
+	}
+	for {
+		cur := configSnap.Load()
+		next := &configSnapshot{}
+		if cur != nil {
+			*next = *cur
+		}
+		next.channels = slices.Clone(next.channels)
+		next.profiles = slices.Clone(next.profiles)
+		if err := edit(next); err != nil {
+			return nil, err
+		}
+		// Clipping makes an append by a reader allocate instead of writing into the shared array.
+		next.channels = slices.Clip(next.channels)
+		next.profiles = slices.Clip(next.profiles)
+		if persist != nil {
+			if err := persist(next); err != nil {
+				return nil, err
+			}
+		}
+		if configSnap.CompareAndSwap(cur, next) {
+			return next, nil
+		}
+	}
+}
+
+// UpdateChannels applies edit to a private copy of the channel list, persists the result and publishes it.
+func UpdateChannels(edit func(channels []string) ([]string, error)) ([]string, error) {
+	snap, err := updateConfig(func(next *configSnapshot) error {
+		list, err := edit(next.channels)
+		next.channels = list
+		return err
+	}, func(next *configSnapshot) error {
+		return dbReplaceChannels(next.channels)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return snap.channels, nil
+}
+
+// UpdateProfiles applies edit to a private copy of the profile list, persists the result and publishes it.
+func UpdateProfiles(edit func(profiles []string) ([]string, error)) ([]string, error) {
+	snap, err := updateConfig(func(next *configSnapshot) error {
+		list, err := edit(next.profiles)
+		next.profiles = list
+		return err
+	}, func(next *configSnapshot) error {
+		return dbReplaceProfiles(next.profiles)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return snap.profiles, nil
+}
+
+// addTransientChannel publishes name in the channel list without persisting it and reports whether it was added.
+func addTransientChannel(name string) ([]string, bool) {
+	added := false
+	snap, _ := updateConfig(func(next *configSnapshot) error {
+		added = !slices.Contains(next.channels, name)
+		if added {
+			next.channels = append(next.channels, name)
+		}
+		return nil
+	}, nil)
+	return snap.channels, added
+}
+
+// removeTransientChannel removes name from the published channel list without persisting it.
+func removeTransientChannel(name string) []string {
+	snap, _ := updateConfig(func(next *configSnapshot) error {
+		next.channels = slices.DeleteFunc(next.channels, func(c string) bool { return c == name })
+		return nil
+	}, nil)
+	return snap.channels
+}
+
+func setServerTokenSnapshot(token string) {
+	_, _ = updateConfig(func(next *configSnapshot) error {
+		next.serverToken = token
+		return nil
+	}, nil)
+}
 
 var PublicServer bool
 var VerboseLogs int = 1
@@ -88,7 +215,6 @@ func GenerateRandomString(length int) string {
 	return string(result)
 }
 
-
 // LoadOrCreateConfig loads the server configurations from the SQLite database
 func LoadOrCreateConfig() error {
 	LoadEnv()
@@ -109,7 +235,7 @@ func LoadOrCreateConfig() error {
 		_ = os.Setenv("XURUVOIP_SERVER_PASSWORD", envServerPassword)
 		UpdateEnvFile("XURUVOIP_SERVER_PASSWORD", envServerPassword)
 	}
-	ServerConfig.ServerToken = envServerPassword
+	setServerTokenSnapshot(envServerPassword)
 
 	envAdminServerPassword := os.Getenv("XURUVOIP_ADMIN_SERVER_PASSWORD")
 	if envAdminServerPassword == "" {
@@ -216,14 +342,20 @@ func LoadOrCreateConfig() error {
 		chList = []string{"General"}
 		_ = DBSaveChannel("General")
 	}
-	ServerConfig.ChannelsList = chList
+	_, _ = updateConfig(func(next *configSnapshot) error {
+		next.channels = chList
+		return nil
+	}, nil)
 
 	// 4. Load Profiles
 	prList, err := DBGetProfiles()
 	if err != nil {
 		return err
 	}
-	ServerConfig.ProfilesList = prList
+	_, _ = updateConfig(func(next *configSnapshot) error {
+		next.profiles = prList
+		return nil
+	}, nil)
 
 	return nil
 }
@@ -231,10 +363,15 @@ func LoadOrCreateConfig() error {
 // SetServerPassword changes the server player password
 func SetServerPassword(pwd string) error {
 	pwd = strings.TrimSpace(pwd)
-	ServerConfig.ServerToken = pwd
-	_ = os.Setenv("XURUVOIP_SERVER_PASSWORD", pwd)
-	UpdateEnvFile("XURUVOIP_SERVER_PASSWORD", pwd)
-	return nil
+	_, err := updateConfig(func(next *configSnapshot) error {
+		next.serverToken = pwd
+		return nil
+	}, func(next *configSnapshot) error {
+		_ = os.Setenv("XURUVOIP_SERVER_PASSWORD", next.serverToken)
+		UpdateEnvFile("XURUVOIP_SERVER_PASSWORD", next.serverToken)
+		return nil
+	})
+	return err
 }
 
 // SetAdminToken changes the password of the default admin account (legacy endpoint adapter)
@@ -246,36 +383,46 @@ func SetAdminToken(pwd string) error {
 	return DBChangeAdminPassword("admin", pwd)
 }
 
-// SaveChannels persists the current channels list to the database
+// SaveChannels persists channels as the channel list and publishes it
 func SaveChannels(channels []string) error {
-	_, err := db.Exec("DELETE FROM channels")
-	if err != nil {
-		return err
-	}
-
-	for _, c := range channels {
-		if err := DBSaveChannel(c); err != nil {
-			return err
-		}
-	}
-	ServerConfig.ChannelsList = channels
-	return nil
+	_, err := UpdateChannels(func([]string) ([]string, error) {
+		return slices.Clone(channels), nil
+	})
+	return err
 }
 
-// SaveProfiles persists the current profiles list to the database
+// SaveProfiles persists profiles as the profile list and publishes it
 func SaveProfiles(profiles []string) error {
-	_, err := db.Exec("DELETE FROM profiles")
+	_, err := UpdateProfiles(func([]string) ([]string, error) {
+		return slices.Clone(profiles), nil
+	})
+	return err
+}
+
+func dbReplaceChannels(channels []string) error {
+	return dbReplaceNames("channels", channels)
+}
+
+func dbReplaceProfiles(profiles []string) error {
+	return dbReplaceNames("profiles", profiles)
+}
+
+// dbReplaceNames replaces the rows of a name table (channels or profiles) in one transaction.
+func dbReplaceNames(table string, names []string) error {
+	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
-
-	for _, p := range profiles {
-		if err := DBSaveProfile(p); err != nil {
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec("DELETE FROM " + table); err != nil {
+		return err
+	}
+	for _, name := range names {
+		if _, err := tx.Exec("INSERT OR IGNORE INTO "+table+" (name) VALUES (?)", name); err != nil {
 			return err
 		}
 	}
-	ServerConfig.ProfilesList = profiles
-	return nil
+	return tx.Commit()
 }
 
 // LoadEnv initializes env variables from .env file

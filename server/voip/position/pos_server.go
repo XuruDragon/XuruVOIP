@@ -6,6 +6,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -47,7 +48,9 @@ func StartPositionsServer(port int, certFile, keyFile string) {
 		}
 		defer conn.Close()
 		core.Log(fmt.Sprintf("Starting auxiliary UDP ping listener on positions port %d...", port), core.ColorBlue)
-		servePings(conn, core.NewPingLimiter())
+		limiter := core.NewPingLimiter()
+		limiter.StartEviction(core.LimiterSweepInterval, core.LimiterMaxIdle)
+		servePings(conn, limiter)
 	})
 
 	core.Log(fmt.Sprintf("Starting positions server on %s:%d (WSS)...", core.BindIP, port), core.ColorBlue)
@@ -203,8 +206,8 @@ func handleAdminAuth(conn *websocket.Conn, ip string, msg core.MsgAuthAdmin) {
 	// Send admin welcome state
 	welcome := core.MsgAdminWelcome{
 		Type:          "admin_welcome",
-		Channels:      core.ServerConfig.ChannelsList,
-		Profiles:      core.ServerConfig.ProfilesList,
+		Channels:      core.Channels(),
+		Profiles:      core.Profiles(),
 		Players:       core.ActiveHub.GetAllPlayerStates(),
 		AnonymousMode: core.ActiveHub.GetAnonymousMode(),
 	}
@@ -254,7 +257,7 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 		return
 	}
 
-	if !core.PublicServer && core.ServerConfig.ServerToken != "" && !core.ConstantTimeCompare(msg.Token, core.ServerConfig.ServerToken) {
+	if serverToken := core.ServerToken(); !core.PublicServer && serverToken != "" && !core.ConstantTimeCompare(msg.Token, serverToken) {
 		core.PosLockout.RecordFailure(ip)
 		core.Log(fmt.Sprintf("REJECT: Invalid token from %s (client: %s)", ip, msg.Name), core.ColorRed)
 		_ = conn.WriteJSON(core.MsgError{
@@ -297,13 +300,8 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 	validCh := "General"
 	if core.EnableIntercom && strings.HasPrefix(channel, "Intercom_") {
 		validCh = channel
-	} else {
-		for _, c := range core.ServerConfig.ChannelsList {
-			if c == channel {
-				validCh = channel
-				break
-			}
-		}
+	} else if slices.Contains(core.Channels(), channel) {
+		validCh = channel
 	}
 
 	if strings.TrimSpace(msg.Password) == "" {
@@ -388,8 +386,8 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 		Type:                  "welcome",
 		Players:               core.ActiveHub.GetPlayerStateList(name),
 		AnonymousMode:         core.ActiveHub.GetAnonymousMode(),
-		Channels:              core.ServerConfig.ChannelsList,
-		Profiles:              core.ServerConfig.ProfilesList,
+		Channels:              core.Channels(),
+		Profiles:              core.Profiles(),
 		MyActiveChannel:       myActiveChan,
 		MyListeningChs:        myListeningChs,
 		MyProfile:             myProfile,
@@ -401,20 +399,16 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 		MySID:                 sid,
 	}
 
-	if myPlayerExists {
-		if err := myPlayer.SafeWritePosJSON(welcome); err != nil {
-			return
-		}
-	} else {
-		if err := conn.WriteJSON(welcome); err != nil {
-			return
-		}
+	// The player can only be missing if it was already removed (kick, slow consumer): its connection is closed.
+	if !myPlayerExists {
+		return
+	}
+	if err := myPlayer.SafeWritePosJSON(welcome); err != nil {
+		core.ActiveHub.UnregisterPosConn(conn)
+		return
 	}
 
-	var isRepeater bool
-	if myPlayerExists {
-		isRepeater = myPlayer.GetIsRadioRepeater()
-	}
+	isRepeater := myPlayer.GetIsRadioRepeater()
 	joinMsg := core.MsgPlayerJoin{
 		Type:              "join",
 		Name:              name,
@@ -429,12 +423,20 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 	core.ActiveHub.BroadcastPosMessage(name, joinMsg)
 	core.ActiveHub.BroadcastToAdmins(joinMsg)
 
+	// Keepalive: the writer pings, and any message or pong extends the read deadline.
+	extendReadDeadline := func() error {
+		return conn.SetReadDeadline(time.Now().Add(core.PlayerReadTimeout))
+	}
+	_ = extendReadDeadline()
+	conn.SetPongHandler(func(string) error { return extendReadDeadline() })
+
 	// Message Loop for this player
 	for {
 		_, payload, err := conn.ReadMessage()
 		if err != nil {
 			break
 		}
+		_ = extendReadDeadline()
 
 		// Rate Limiting
 		if !core.PosLimit.Allow(conn) {
@@ -523,13 +525,8 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 			if ch != "" {
 				if core.EnableIntercom && strings.HasPrefix(ch, "Intercom_") {
 					valid = ch
-				} else {
-					for _, c := range core.ServerConfig.ChannelsList {
-						if c == ch {
-							valid = ch
-							break
-						}
-					}
+				} else if slices.Contains(core.Channels(), ch) {
+					valid = ch
 				}
 			}
 			if ok := core.ActiveHub.UpdateChannel(name, valid); ok {
@@ -547,17 +544,13 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 				continue
 			}
 			var valid []string
+			channels := core.Channels()
 			for _, ch := range m.Channels {
 				trimmed := strings.TrimSpace(ch)
 				if core.EnableIntercom && strings.HasPrefix(trimmed, "Intercom_") {
 					valid = append(valid, trimmed)
-				} else {
-					for _, c := range core.ServerConfig.ChannelsList {
-						if c == trimmed {
-							valid = append(valid, trimmed)
-							break
-						}
-					}
+				} else if slices.Contains(channels, trimmed) {
+					valid = append(valid, trimmed)
 				}
 			}
 			if ok := core.ActiveHub.UpdateListeningChannels(name, valid); ok {
@@ -622,16 +615,9 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 		}
 	}
 
-	// Disconnection cleanup
-	if leftName, fullyLeft := core.ActiveHub.UnregisterPosConn(conn); leftName != "" {
-		core.PosLimit.Forget(conn)
-		if fullyLeft {
-			core.Log(fmt.Sprintf("LEAVE: %s (disconnected)", leftName), core.ColorOrange)
-			core.ActiveHub.BroadcastPosMessageToAll(core.MsgPlayerLeave{
-				Type: "leave",
-				Name: leftName,
-			})
-		}
+	// Disconnection cleanup: the removal path broadcasts "leave" and releases the rate limiter.
+	if leftName, removed := core.ActiveHub.UnregisterPosConn(conn); removed {
+		core.Log(fmt.Sprintf("LEAVE: %s (disconnected)", leftName), core.ColorOrange)
 	}
 }
 

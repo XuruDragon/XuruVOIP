@@ -58,10 +58,12 @@ func main() {
 
 	// Initialize rate limiters and auth lockout policies from settings/env
 	core.InitSecurityManagers()
+	core.PosLimit.StartEviction(core.LimiterSweepInterval, core.LimiterMaxIdle)
+	core.AudioLimit.StartEviction(core.LimiterSweepInterval, core.LimiterMaxIdle)
 
 	dataDir := core.ResolveDataDir()
 	core.Log(fmt.Sprintf("Data directory: %s", dataDir), core.ColorMuted)
-	core.Log(fmt.Sprintf("PLAYER TOKEN : %s (visible in full in the .env file)", core.Masked(core.ServerConfig.ServerToken)), core.ColorBlue)
+	core.Log(fmt.Sprintf("PLAYER TOKEN : %s (visible in full in the .env file)", core.Masked(core.ServerToken())), core.ColorBlue)
 	core.Log("ADMIN TOKEN  : (stored encrypted in the SQLite database)", core.ColorPurple)
 
 	// 3. Ensure TLS certificates exist
@@ -104,13 +106,10 @@ func main() {
 	core.SafeGoLoop("player timeout cleanup", func() {
 		for {
 			time.Sleep(5 * time.Second)
+			// CleanupTimeouts broadcasts "leave" through the common removal path.
 			timedOutPlayers := core.ActiveHub.CleanupTimeouts(30 * time.Second)
 			for _, name := range timedOutPlayers {
 				core.Log(fmt.Sprintf("Timeout: %s (no activity for 30s)", name), core.ColorOrange)
-				core.ActiveHub.BroadcastPosMessageToAll(core.MsgPlayerLeave{
-					Type: "leave",
-					Name: name,
-				})
 			}
 		}
 	})
