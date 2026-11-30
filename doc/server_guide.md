@@ -43,6 +43,7 @@ You can customize how your server behaves by editing a simple settings file name
 
 * **`XURUVOIP_PORT`** (default: `8888`): The main port number players will enter in their clients to connect.
 * **`XURUVOIP_AUDIO_PORT`** (default: `8889`): The port used specifically for transmitting voice data.
+* **Public mode from the admin portal:** clearing the server password from the admin portal makes the server public and saves `XURUVOIP_PUBLIC_SERVER=1`, so it stays public after a restart. Setting a password again switches it back to private.
 * **`XURUVOIP_SERVER_PASSWORD`**: If you want to make your server private, write a password here. Anyone trying to connect will need to enter this password in their client app. /!\ You will also have to set the `XURUVOIP_PUBLIC_SERVER` variable to `0` to make the server private and the `XURUVOIP_SERVER_PASSWORD` variable usable.
 * **`XURUVOIP_ADMIN_SERVER_PASSWORD`**: A separate password used exclusively to log in to the administrator web dashboard.
 * **`XURUVOIP_SPATIAL_AUDIO`** (`1` = On, `0` = Off): Enables 3D audio. When on, voices are automatically panned left/right and sound quieter the further away players are from you in-game.
@@ -106,7 +107,7 @@ The server hosts a web-based **Admin Portal** that allows administrators to mana
 Once logged in, the dashboard gives you complete control over your voice server:
 
 * **Channel Management:**
-  * **Add Channel:** Create new radio frequency rooms (e.g. `SquadB`, `FlightLead`).
+  * **Add Channel:** Create new radio frequency rooms (e.g. `SquadB`, `FlightLead`). Names starting with `Intercom_` are reserved for the automatic ship intercoms, which are never saved.
   * **Rename / Remove Channels:** Edit channel labels or delete them. If a channel is deleted, players currently in that channel are automatically moved back to the default `General` channel.
 * **Voice Profiles:**
   * Define and manage specialized group audio settings.
@@ -121,6 +122,8 @@ Once logged in, the dashboard gives you complete control over your voice server:
   * **Toggle Anonymous Mode:** Turn on global anonymous mode to hide usernames and protect player identities during open matches.
 * **Admin Management:**
   * Create new administrator logins, remove existing ones, or update admin passwords.
+  * Deleting an administrator or changing an administrator's password signs that administrator out of every open session, including your own if you change your own password.
+  * If the admin portal runs behind a reverse proxy, the proxy must forward the original `Host` header; the live dashboard connection is refused when the browser origin does not match it.
 * **AAR Archives (Mission Recording & Timeline):**
   * **Recording Controls:** Toggle voice recording dynamically for Proximity Chat, specific Radio Channels, or Audio Profiles.
   * **Interactive Voice Timeline:** Visually trace speaking blocks for each player on a graphical time canvas.
@@ -129,8 +132,9 @@ Once logged in, the dashboard gives you complete control over your voice server:
 ## 📞 Ship-to-Ship Hailing & Calling Protocol
 
 The server handles hailing and private calling automatically at the protocol level, requiring no additional `.env` settings:
-* **Distance Tracking:** The server regularly tracks coordinates of calling peers. If the distance between two connected players exceeds 5,000 meters, the server automatically disconnects the call and sends a warning message (`out_of_range`) to both clients.
-* **Busy States:** If a player is already dialing or in an active call, the server automatically rejects any other incoming hailing requests, replying with a `busy` status to the caller.
+* **Range Rule:** A call can only start, and only stays connected, while both players are in the same zone and within 5,000 meters of each other. Otherwise the server ends the call and sends `out_of_range` to both clients.
+* **Busy States:** If the target is already dialing or in an active call, the server rejects the request with a `busy` status. A player who is already ringing or in a call cannot start another hail, and hailing yourself is refused.
+* **Ring Timeout:** An unanswered hail ends automatically after 30 seconds.
 * **Audio Routing:** The UDP audio server directly routes voice frames marked as `AudioTypeHail (0x04)` between calling peers, bypassing standard radio channels and proximity logic.
 
 ---
