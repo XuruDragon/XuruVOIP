@@ -193,13 +193,20 @@ public class CompanionAppService : IDisposable
                             using (var doc = JsonDocument.Parse(requestBody))
                             {
                                 var root = doc.RootElement;
-                                if (root.TryGetProperty("action", out var actionProp))
+                                string action = root.TryGetProperty("action", out var actionProp) && actionProp.ValueKind == JsonValueKind.String
+                                    ? actionProp.GetString() ?? ""
+                                    : "";
+                                if (await ExecuteActionAsync(action, root))
                                 {
-                                    string action = actionProp.GetString() ?? "";
-                                    await ExecuteActionAsync(action, root);
+                                    responseBodyBytes = Encoding.UTF8.GetBytes("{\"status\":\"ok\"}");
+                                }
+                                else
+                                {
+                                    LogService.Info($"Companion App: unknown action '{action}'");
+                                    responseStatus = "400 Bad Request";
+                                    responseBodyBytes = Encoding.UTF8.GetBytes("{\"error\":\"Unknown action\"}");
                                 }
                             }
-                            responseBodyBytes = Encoding.UTF8.GetBytes("{\"status\":\"ok\"}");
                         }
                         catch (Exception ex)
                         {
@@ -421,10 +428,24 @@ public class CompanionAppService : IDisposable
         return JsonSerializer.Serialize(status);
     }
 
-    private async Task ExecuteActionAsync(string action, JsonElement root)
+    /// <summary>Runs an async view-model operation on the UI thread when a dispatcher is available.</summary>
+    private Task RunOnUiAsync(Func<Task> operation)
+    {
+        if (Application.Current != null && !_viewModel.DisableDispatcherRouting && !Application.Current.Dispatcher.CheckAccess())
+        {
+            return Application.Current.Dispatcher.InvokeAsync(operation).Task.Unwrap();
+        }
+        return operation();
+    }
+
+    /// <summary>Executes a companion action. Returns false when the action is unknown.</summary>
+    private async Task<bool> ExecuteActionAsync(string action, JsonElement root)
     {
         switch (action)
         {
+            case "cycle_radio":
+                await RunOnUiAsync(() => _viewModel.CycleRadioChannelAsync());
+                break;
             case "set_volume":
                 if (root.TryGetProperty("channel", out var volChanProp) && root.TryGetProperty("volume", out var volProp))
                 {
@@ -666,7 +687,10 @@ public class CompanionAppService : IDisposable
             case "run_diagnostics":
                 await _viewModel.RunNetworkDiagnosticsAsync();
                 break;
+            default:
+                return false;
         }
+        return true;
     }
 
     public static string GetLocalIPAddress()
@@ -1576,7 +1600,12 @@ public class CompanionAppService : IDisposable
                     data.activeSpeakers.forEach(spk => {
                         const item = document.createElement('div');
                         item.className = 'speaker-item';
-                        item.innerHTML = `<span class="speaker-dot"></span><span>${spk}</span>`;
+                        // Player names come from other clients: never inject them as HTML
+                        const dot = document.createElement('span');
+                        dot.className = 'speaker-dot';
+                        const name = document.createElement('span');
+                        name.textContent = spk;
+                        item.append(dot, name);
                         list.appendChild(item);
                     });
                 } else {

@@ -408,14 +408,14 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public double GForce
     {
         get => _gforce;
-        set => Set(ref _gforce, Math.Clamp(value, 0.0, 1.0));
+        set => Set(ref _gforce, double.IsFinite(value) ? Math.Clamp(value, 0.0, 1.0) : 0.0);
     }
 
     private double _exertion = 0.0;
     public double Exertion
     {
         get => _exertion;
-        set => Set(ref _exertion, Math.Clamp(value, 0.0, 1.0));
+        set => Set(ref _exertion, double.IsFinite(value) ? Math.Clamp(value, 0.0, 1.0) : 0.0);
     }
 
     private IntercomDegradationState _intercomState = IntercomDegradationState.Normal;
@@ -1466,6 +1466,18 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     }
 
     public async void CycleRadioChannel()
+    {
+        try
+        {
+            await CycleRadioChannelAsync();
+        }
+        catch (Exception ex)
+        {
+            LogService.Error("Failed to cycle radio channel", ex);
+        }
+    }
+
+    public async Task CycleRadioChannelAsync()
     {
         if (_availableChannels.Count == 0) return;
         int idx = _availableChannels.IndexOf(_activeChannel);
@@ -2640,18 +2652,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     {
         if (IsDiagnosticsRunning) return;
 
-        if (AudioConnected && PosConnected)
-        {
-            var rand = new Random();
-            int latVal = rand.Next(25, 46);
-            int jitVal = rand.Next(1, 4);
-            double lossVal = rand.NextDouble() < 0.95 ? 0.0 : (rand.NextDouble() < 0.8 ? 0.1 : 0.2);
-
-            Latency = $"{latVal} ms";
-            Jitter = $"{jitVal} ms";
-            PacketLoss = $"{lossVal:F1}%";
-        }
-        else
+        // Only measured values are shown (set by RunNetworkDiagnosticsAsync).
+        // While connected, keep the last measurement; once disconnected, reset to placeholders.
+        if (!AudioConnected || !PosConnected)
         {
             Latency = "--";
             Jitter = "--";

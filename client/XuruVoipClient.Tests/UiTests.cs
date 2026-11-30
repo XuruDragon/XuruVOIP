@@ -78,15 +78,26 @@ public class UiTests
         Assert.Equal("--", vm.Jitter);
         Assert.Equal("--", vm.PacketLoss);
 
-        // WHEN (Connected)
+        // WHEN (Connected, no measurement yet)
         vm.PosConnected = true;
         vm.AudioConnected = true;
         vm.UpdateDiagnostics();
 
-        // THEN (Should have simulated metrics)
-        Assert.NotEqual("--", vm.Latency);
-        Assert.NotEqual("--", vm.Jitter);
-        Assert.NotEqual("--", vm.PacketLoss);
+        // THEN (No invented metrics before a real measurement)
+        Assert.Equal("--", vm.Latency);
+        Assert.Equal("--", vm.Jitter);
+        Assert.Equal("--", vm.PacketLoss);
+
+        // WHEN (A measurement exists while connected)
+        vm.Latency = "31.0 ms";
+        vm.Jitter = "1.5 ms";
+        vm.PacketLoss = "0.0%";
+        vm.UpdateDiagnostics();
+
+        // THEN (The measurement is kept)
+        Assert.Equal("31.0 ms", vm.Latency);
+        Assert.Equal("1.5 ms", vm.Jitter);
+        Assert.Equal("0.0%", vm.PacketLoss);
 
         // WHEN (Disconnected again)
         vm.PosConnected = false;
