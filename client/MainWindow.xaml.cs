@@ -42,6 +42,13 @@ public partial class MainWindow : Window
         // Start background update check
         _ = CheckUpdatesAsync();
 
+        // Server requires a newer protocol: reuse the regular update path
+        _vm.ClientUpdateRequested += async () =>
+        {
+            await CheckUpdatesAsync();
+            PerformUpdate();
+        };
+
         // Watch connection state changes
         _vm.PropertyChanged += (_, e) =>
         {
@@ -150,6 +157,11 @@ public partial class MainWindow : Window
     }
 
     private void DownloadUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        PerformUpdate();
+    }
+
+    private void PerformUpdate()
     {
         try
         {

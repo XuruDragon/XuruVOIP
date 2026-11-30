@@ -192,6 +192,17 @@
     <sys:String x:Key="ErrorDbError">Interner Datenbankfehler</sys:String>
     <sys:String x:Key="ErrorUnknown">Unbekannter Verbindungsfehler</sys:String>
     <sys:String x:Key="ErrorNoTicket">Server hat kein Audio-Ticket gesendet</sys:String>
+    <sys:String x:Key="ErrorUnsupportedVersion">Diese Version von XuruVoip wird vom Server nicht mehr unterstützt. Der Client muss aktualisiert werden.</sys:String>
+    <sys:String x:Key="ErrorServerOutdated">Der Server verwendet eine ältere Version von XuruVoip. Der Server muss von seinem Administrator aktualisiert werden.</sys:String>
+    <sys:String x:Key="ErrorInvalidName">Ungültiger Benutzername: Er muss 3 bis 32 Zeichen lang sein und darf nur Buchstaben, Ziffern, '_' und '-' enthalten (er darf nicht mit '__' beginnen).</sys:String>
+    <sys:String x:Key="ErrorCertificateNotTrusted">Das Serverzertifikat hat sich geändert und wurde nicht als vertrauenswürdig eingestuft</sys:String>
+    <sys:String x:Key="TitleUpdateRequired">Aktualisierung erforderlich</sys:String>
+    <sys:String x:Key="UpdateRequiredQuestion">Möchten Sie XuruVoip jetzt aktualisieren?</sys:String>
+    <sys:String x:Key="TitleCertificateChanged">Serverzertifikat geändert</sys:String>
+    <sys:String x:Key="CertificateChangedMessage">Das Sicherheitszertifikat des Servers {0} hat sich seit Ihrer letzten Verbindung geändert. Das ist nach einer Neuinstallation des Servers normal, kann aber auch auf einen Abfangversuch hinweisen.</sys:String>
+    <sys:String x:Key="CertificateExpectedFingerprint">Vertrauenswürdiger Fingerabdruck (SHA-256):</sys:String>
+    <sys:String x:Key="CertificateActualFingerprint">Empfangener Fingerabdruck (SHA-256):</sys:String>
+    <sys:String x:Key="CertificateTrustQuestion">Vertrauen Sie dem neuen Zertifikat nur, wenn der Serveradministrator die Änderung bestätigt hat. Dem neuen Zertifikat vertrauen und verbinden?</sys:String>
     
     <!-- Einstellungsdialog -->
     <sys:String x:Key="MsgSettingsSaved">Einstellungen erfolgreich gespeichert.</sys:String>

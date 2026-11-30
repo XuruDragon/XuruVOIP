@@ -29,7 +29,8 @@ public class ConfigService
             {
                 var json = File.ReadAllText(ConfigPath);
                 Config = JsonSerializer.Deserialize<AppConfig>(json, JsonOpts) ?? new AppConfig();
-                
+                Config.PinnedCertificates ??= new();
+
                 // Clean up ServerAddress if it contains scheme/port or is localhost
                 if (!string.IsNullOrEmpty(Config.ServerAddress))
                 {

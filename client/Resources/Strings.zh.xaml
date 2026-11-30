@@ -192,6 +192,17 @@
     <sys:String x:Key="ErrorDbError">内部数据库错误</sys:String>
     <sys:String x:Key="ErrorUnknown">未知连接错误</sys:String>
     <sys:String x:Key="ErrorNoTicket">服务器未提供音频凭证</sys:String>
+    <sys:String x:Key="ErrorUnsupportedVersion">服务器已不再支持此版本的 XuruVoip。必须更新客户端。</sys:String>
+    <sys:String x:Key="ErrorServerOutdated">服务器运行的是较旧版本的 XuruVoip。必须由服务器管理员更新服务器。</sys:String>
+    <sys:String x:Key="ErrorInvalidName">用户名无效：长度必须为 3 到 32 个字符，且只能包含字母、数字、'_' 和 '-'（不能以 '__' 开头）。</sys:String>
+    <sys:String x:Key="ErrorCertificateNotTrusted">服务器证书已更改且未被信任</sys:String>
+    <sys:String x:Key="TitleUpdateRequired">需要更新</sys:String>
+    <sys:String x:Key="UpdateRequiredQuestion">是否立即更新 XuruVoip？</sys:String>
+    <sys:String x:Key="TitleCertificateChanged">服务器证书已更改</sys:String>
+    <sys:String x:Key="CertificateChangedMessage">服务器 {0} 的安全证书自您上次连接以来已更改。如果服务器刚重新安装，这是正常的，但也可能表示存在拦截企图。</sys:String>
+    <sys:String x:Key="CertificateExpectedFingerprint">已信任的指纹 (SHA-256)：</sys:String>
+    <sys:String x:Key="CertificateActualFingerprint">收到的指纹 (SHA-256)：</sys:String>
+    <sys:String x:Key="CertificateTrustQuestion">仅在服务器管理员确认此更改后才信任新证书。是否信任新证书并连接？</sys:String>
     
     <!-- Settings Dialog Box -->
     <sys:String x:Key="MsgSettingsSaved">设置保存成功。</sys:String>

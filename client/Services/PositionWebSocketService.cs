@@ -14,6 +14,8 @@ namespace XuruVoipClient.Services;
 
 file record MsgJoin(
     [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("protocol")] int Protocol,
+    [property: JsonPropertyName("client_version")] string ClientVersion,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("token")] string Token,
     [property: JsonPropertyName("password")] string Password,
@@ -53,6 +55,21 @@ public class PositionWebSocketService : IAsyncDisposable
     public string? WelcomeErrorReason { get; private set; }
     public bool IsSpatialAudioSupportedByServer { get; private set; }
 
+    /// <summary>Session ID assigned by the server in the last welcome (my_sid). 0 when not connected.</summary>
+    public ushort MySid { get; private set; }
+
+    /// <summary>Canonical player name returned by the server in the last welcome (my_name).</summary>
+    public string? MyName { get; private set; }
+
+    /// <summary>Set when the last connection was rejected because the server certificate differs from the pinned one.</summary>
+    public CertificateMismatch? CertificateMismatch { get; private set; }
+
+    /// <summary>Session ID to player name map shared with the UDP audio channel.</summary>
+    public PlayerSessionMap Sessions { get; } = new();
+
+    /// <summary>Raised when a certificate was pinned on first use and the configuration should be saved.</summary>
+    public event Action? CertificatePinned;
+
     public event Action<string>? ServerMessage;  // raw JSON from server
     public event Action? Connected;
     public event Action<string>? Disconnected;
@@ -64,11 +81,11 @@ public class PositionWebSocketService : IAsyncDisposable
         Disconnect();
         WelcomeError = null;
         WelcomeErrorReason = null;
+        CertificateMismatch = null;
+        MySid = 0;
+        MyName = null;
         _cts = new CancellationTokenSource();
         _ws = new ClientWebSocket();
-
-        // Bypass certificate validation for self-signed certificates
-        _ws.Options.RemoteCertificateValidationCallback = (sender, cert, chain, errors) => true;
 
         try
         {
@@ -81,12 +98,19 @@ public class PositionWebSocketService : IAsyncDisposable
             var baseUri = new Uri(serverAddr);
             var posUri = new UriBuilder(baseUri) { Port = config.PositionPort }.Uri;
 
+            // The server certificate is self-signed: trust on first use, keyed by host:port
+            string pinKey = CertificatePinning.GetKey(posUri.Host, posUri.Port);
+            config.PinnedCertificates ??= new();
+            var pins = config.PinnedCertificates;
+            _ws.Options.RemoteCertificateValidationCallback = (sender, cert, chain, errors) =>
+                ValidateServerCertificate(pins, pinKey, cert);
+
             LogService.Info($"Connecting to Position Server endpoint: {posUri}");
             await _ws.ConnectAsync(posUri, _cts.Token);
             LogService.Info("WebSocket connected to Position Server. Sending join authentication frame...");
 
             // Send join message
-            var join = new MsgJoin("join", config.Username, config.ServerPassword, config.UserPassword, config.Hwid, config.Language);
+            var join = new MsgJoin("join", Protocol.Version, Protocol.ClientVersion, config.Username, config.ServerPassword, config.UserPassword, config.Hwid, config.Language);
             await SendJsonAsync(join);
 
             // Wait for welcome (with audio_ticket) — timeout 5s
@@ -94,11 +118,11 @@ public class PositionWebSocketService : IAsyncDisposable
             using var timeout = new CancellationTokenSource(5000);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, timeout.Token);
 
-            AudioTicket = await ReceiveTicketAsync(linked.Token);
+            AudioTicket = await ReceiveTicketAsync(config, linked.Token);
 
             if (AudioTicket == null)
             {
-                WelcomeError = "Server did not provide an audio ticket.";
+                WelcomeError ??= ConnectionErrorMapper.NoTicketMessage;
                 LogService.Error("Authentication failed: Server did not return an audio ticket.");
                 return false;
             }
@@ -114,6 +138,31 @@ public class PositionWebSocketService : IAsyncDisposable
             WelcomeError = ex.Message;
             LogService.Error("Failed to connect or authenticate with Position Server", ex);
             return false;
+        }
+    }
+
+    private bool ValidateServerCertificate(IDictionary<string, string> pins, string pinKey, System.Security.Cryptography.X509Certificates.X509Certificate? cert)
+    {
+        if (cert == null)
+        {
+            LogService.Error($"No TLS certificate presented by {pinKey}. Rejecting connection.");
+            return false;
+        }
+
+        string fingerprint = CertificatePinning.ComputeFingerprint(cert.GetRawCertData());
+        var result = CertificatePinning.Check(pins, pinKey, fingerprint, out string? expected);
+        switch (result)
+        {
+            case PinCheckResult.FirstUse:
+                LogService.Info($"Pinned TLS certificate for {pinKey} on first use: {fingerprint}");
+                CertificatePinned?.Invoke();
+                return true;
+            case PinCheckResult.Match:
+                return true;
+            default:
+                CertificateMismatch = new CertificateMismatch(pinKey, expected ?? "", fingerprint);
+                LogService.Error($"TLS certificate for {pinKey} does not match the pinned fingerprint. Expected {expected}, received {fingerprint}. Rejecting connection.");
+                return false;
         }
     }
 
@@ -192,6 +241,7 @@ public class PositionWebSocketService : IAsyncDisposable
         _ws?.Dispose();
         _ws = null;
         AudioTicket = null;
+        Sessions.Clear();
     }
 
     /// <summary>Maximum size of a single message accepted from the Position Server.</summary>
@@ -226,7 +276,7 @@ public class PositionWebSocketService : IAsyncDisposable
         }
     }
 
-    private async Task<string?> ReceiveTicketAsync(CancellationToken ct)
+    private async Task<string?> ReceiveTicketAsync(AppConfig config, CancellationToken ct)
     {
         var buf = new byte[8192];
         while (!ct.IsCancellationRequested)
@@ -264,6 +314,23 @@ public class PositionWebSocketService : IAsyncDisposable
                 }
                 IsSpatialAudioSupportedByServer = spatialSupported;
 
+                // Session IDs must be known before the UDP channel starts receiving relayed audio
+                var (mySid, myName) = Sessions.ApplyWelcome(doc.RootElement);
+                if (mySid == 0)
+                {
+                    // A v1 server ignores the protocol field and sends no session ID: the UDP channel cannot register
+                    WelcomeErrorReason = ConnectionErrorMapper.ReasonServerOutdated;
+                    WelcomeError = "Server did not provide a session ID (protocol v1 server).";
+                    LogService.Error($"Welcome error: {WelcomeError}");
+                    return null;
+                }
+                MySid = mySid;
+                MyName = string.IsNullOrWhiteSpace(myName) ? config.Username : myName;
+                if (!string.Equals(MyName, config.Username, StringComparison.Ordinal))
+                {
+                    LogService.Info($"Server canonical name '{MyName}' differs from configured username '{config.Username}'.");
+                }
+
                 WelcomeReceived?.Invoke(channelsList, activeChan);
                 ServerMessage?.Invoke(json);
 
@@ -298,6 +365,7 @@ public class PositionWebSocketService : IAsyncDisposable
                     Disconnected?.Invoke("Server closed connection");
                     return;
                 }
+                UpdateSessions(json);
                 ServerMessage?.Invoke(json);
             }
         }
@@ -306,6 +374,19 @@ public class PositionWebSocketService : IAsyncDisposable
         {
             LogService.Error("Exception in Position Server ReceiveLoop", ex);
             Disconnected?.Invoke(ex.Message);
+        }
+    }
+
+    private void UpdateSessions(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            Sessions.ApplyServerMessage(doc.RootElement, MySid);
+        }
+        catch (JsonException ex)
+        {
+            LogService.Error("Invalid JSON received from Position Server", ex);
         }
     }
 
