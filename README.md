@@ -819,8 +819,4 @@ For each action you drag onto a key, click on it and configure the settings in t
 
 ## 👥 Credits
 
-Developed by **[@XuruDragon](https://github.com/XuruDragon)** in collaboration with **Antigravity IDE**.
-
-
-
-
+Developed by **[@XuruDragon](https://github.com/XuruDragon)**.
