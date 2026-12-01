@@ -16,14 +16,24 @@ public class DiscordRpcService : IDisposable
 {
     private const string ClientId = "1380922880024227911";
     private const string PipeName = "discord-ipc-0";
-    
+
+    /// <summary>Discord IPC opcodes.</summary>
+    private const int OpHandshake = 0;
+    private const int OpFrame = 1;
+    private const int OpClose = 2;
+
+    private const int MaxFrameLength = 65536;
+
     private NamedPipeClientStream? _pipeStream;
     private readonly CancellationTokenSource _cts = new();
     private readonly object _lock = new();
-    private bool _isConnected;
+    /// <summary>Guards <see cref="_pipeStream"/>: every write and every disposal of the pipe happens under this lock.</summary>
+    private readonly object _pipeLock = new();
+    private volatile bool _isConnected;
     private long _startTimestamp;
     private bool _enabled = true;
-    
+    private bool _disposed;
+
     private string? _currentState;
     private string? _currentDetails;
 
@@ -39,12 +49,10 @@ public class DiscordRpcService : IDisposable
             {
                 if (_enabled == value) return;
                 _enabled = value;
-                if (!_enabled)
-                {
-                    _isConnected = false;
-                    _pipeStream?.Dispose();
-                    _pipeStream = null;
-                }
+            }
+            if (!value)
+            {
+                ClosePipe(null);
             }
         }
     }
@@ -52,7 +60,8 @@ public class DiscordRpcService : IDisposable
     public void Start()
     {
         _startTimestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        Task.Run(ConnectionLoop);
+        var token = _cts.Token;
+        Task.Run(() => ConnectionLoop(token));
     }
 
     public void UpdatePresence(string? details, string? state)
@@ -63,16 +72,24 @@ public class DiscordRpcService : IDisposable
             _currentState = state;
             if (!_enabled) return;
         }
-        
+
         if (_isConnected)
         {
             SendPresence();
         }
     }
 
-    private async Task ConnectionLoop()
+    private bool IsPipeConnected()
     {
-        while (!_cts.Token.IsCancellationRequested)
+        lock (_pipeLock)
+        {
+            return _isConnected && _pipeStream != null && _pipeStream.IsConnected;
+        }
+    }
+
+    private async Task ConnectionLoop(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
         {
             try
             {
@@ -84,62 +101,30 @@ public class DiscordRpcService : IDisposable
 
                 if (isEnabled)
                 {
-                    if (_pipeStream == null || !_pipeStream.IsConnected)
+                    if (!IsPipeConnected())
                     {
-                        _isConnected = false;
-                        _pipeStream?.Dispose();
-                        _pipeStream = null;
-
-                        // Try to connect to any active Discord IPC pipe index (0 to 9)
-                        for (int i = 0; i < 10; i++)
-                        {
-                            try
-                            {
-                                var stream = new NamedPipeClientStream(".", $"discord-ipc-{i}", PipeDirection.InOut, PipeOptions.Asynchronous);
-                                await stream.ConnectAsync(500, _cts.Token); // 500ms timeout per pipe attempt
-                                _pipeStream = stream;
-
-                                if (SendHandshake())
-                                {
-                                    byte[] response = await ReadFrameAsync(_cts.Token);
-                                    if (response.Length > 0)
-                                    {
-                                        _isConnected = true;
-                                        SendPresence();
-                                        break; // Successfully connected and authenticated
-                                    }
-                                }
-                            }
-                            catch
-                            {
-                                // Clean up and try the next pipe index
-                                _pipeStream?.Dispose();
-                                _pipeStream = null;
-                            }
-                        }
+                        await TryConnectAsync(token);
                     }
                 }
                 else
                 {
-                    if (_pipeStream != null)
-                    {
-                        _isConnected = false;
-                        _pipeStream.Dispose();
-                        _pipeStream = null;
-                    }
+                    ClosePipe(null);
                 }
 
-                await Task.Delay(5000, _cts.Token);
+                await Task.Delay(5000, token);
             }
-            catch (Exception)
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                _isConnected = false;
-                _pipeStream?.Dispose();
-                _pipeStream = null;
-                
+                break;
+            }
+            catch (Exception ex)
+            {
+                LogService.Error("Discord RPC connection loop error", ex);
+                ClosePipe(null);
+
                 try
                 {
-                    await Task.Delay(5000, _cts.Token);
+                    await Task.Delay(5000, token);
                 }
                 catch
                 {
@@ -149,17 +134,112 @@ public class DiscordRpcService : IDisposable
         }
     }
 
+    private async Task TryConnectAsync(CancellationToken token)
+    {
+        ClosePipe(null);
+
+        // Try to connect to any active Discord IPC pipe index (0 to 9)
+        for (int i = 0; i < 10; i++)
+        {
+            var stream = new NamedPipeClientStream(".", $"discord-ipc-{i}", PipeDirection.InOut, PipeOptions.Asynchronous);
+            try
+            {
+                await stream.ConnectAsync(500, token); // 500ms timeout per pipe attempt
+                lock (_pipeLock)
+                {
+                    _pipeStream = stream;
+                }
+
+                if (!SendHandshake())
+                {
+                    ClosePipe(stream);
+                    continue;
+                }
+
+                using var handshakeCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                handshakeCts.CancelAfter(TimeSpan.FromSeconds(5));
+                var (opcode, response) = await ReadFrameAsync(stream, handshakeCts.Token);
+                if (response != null && response.Length > 0 && opcode != OpClose)
+                {
+                    _isConnected = true;
+                    LogService.Info($"Discord RPC connected on pipe discord-ipc-{i}.");
+                    _ = Task.Run(() => ReadLoopAsync(stream, token));
+                    SendPresence();
+                    return; // Successfully connected and authenticated
+                }
+
+                if (response != null && opcode == OpClose)
+                {
+                    LogService.Error($"Discord RPC handshake rejected: {Truncate(Encoding.UTF8.GetString(response))}");
+                }
+                ClosePipe(stream);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                ClosePipe(stream);
+                stream.Dispose();
+                throw;
+            }
+            catch
+            {
+                // Discord is usually just not running on this pipe index: clean up and try the next one.
+                ClosePipe(stream);
+                stream.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Continuously reads (and discards) Discord replies so the pipe buffer never fills up,
+    /// logging error events and closing the connection when the pipe breaks.
+    /// </summary>
+    private async Task ReadLoopAsync(NamedPipeClientStream stream, CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                var (opcode, payload) = await ReadFrameAsync(stream, token);
+                if (payload == null)
+                {
+                    break;
+                }
+
+                string json = Encoding.UTF8.GetString(payload);
+                if (opcode == OpClose)
+                {
+                    LogService.Info($"Discord RPC closed the connection: {Truncate(json)}");
+                    break;
+                }
+
+                if (json.Contains("\"evt\":\"ERROR\"", StringComparison.Ordinal))
+                {
+                    LogService.Error($"Discord RPC returned an error: {Truncate(json)}");
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            LogService.Info($"Discord RPC pipe read stopped: {ex.Message}");
+        }
+        finally
+        {
+            ClosePipe(stream);
+        }
+    }
+
     private bool SendHandshake()
     {
-        if (_pipeStream == null || !_pipeStream.IsConnected) return false;
-        
         var payload = JsonSerializer.Serialize(new
         {
             v = 1,
             client_id = ClientId
         });
 
-        return WriteFrame(0, payload);
+        return WriteFrame(OpHandshake, payload);
     }
 
     private void SendPresence()
@@ -197,75 +277,87 @@ public class DiscordRpcService : IDisposable
         };
 
         var payload = JsonSerializer.Serialize(activityPayload);
-        WriteFrame(1, payload);
+        WriteFrame(OpFrame, payload);
     }
 
     private bool WriteFrame(int opcode, string json)
     {
-        try
+        byte[] jsonBytes = Encoding.UTF8.GetBytes(json);
+        byte[] frame = new byte[8 + jsonBytes.Length];
+        BitConverter.TryWriteBytes(frame.AsSpan(0, 4), opcode);
+        BitConverter.TryWriteBytes(frame.AsSpan(4, 4), jsonBytes.Length);
+        jsonBytes.CopyTo(frame, 8);
+
+        lock (_pipeLock)
         {
-            if (_pipeStream == null || !_pipeStream.IsConnected) return false;
-            
-            byte[] jsonBytes = Encoding.UTF8.GetBytes(json);
-            byte[] header = new byte[8];
-            
-            header[0] = (byte)(opcode & 0xFF);
-            header[1] = (byte)((opcode >> 8) & 0xFF);
-            header[2] = (byte)((opcode >> 16) & 0xFF);
-            header[3] = (byte)((opcode >> 24) & 0xFF);
-            
-            int len = jsonBytes.Length;
-            header[4] = (byte)(len & 0xFF);
-            header[5] = (byte)((len >> 8) & 0xFF);
-            header[6] = (byte)((len >> 16) & 0xFF);
-            header[7] = (byte)((len >> 24) & 0xFF);
-            
-            _pipeStream.Write(header, 0, header.Length);
-            _pipeStream.Write(jsonBytes, 0, jsonBytes.Length);
-            _pipeStream.Flush();
-            return true;
-        }
-        catch
-        {
-            _isConnected = false;
-            return false;
+            try
+            {
+                if (_pipeStream == null || !_pipeStream.IsConnected) return false;
+
+                _pipeStream.Write(frame, 0, frame.Length);
+                _pipeStream.Flush();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LogService.Info($"Discord RPC write failed: {ex.Message}");
+                _isConnected = false;
+                _pipeStream?.Dispose();
+                _pipeStream = null;
+                return false;
+            }
         }
     }
 
-    private async Task<byte[]> ReadFrameAsync(CancellationToken token)
+    /// <summary>Reads one IPC frame. Returns a null payload when the pipe was closed or the frame is invalid.</summary>
+    private static async Task<(int Opcode, byte[]? Payload)> ReadFrameAsync(Stream stream, CancellationToken token)
     {
+        byte[] header = new byte[8];
         try
         {
-            if (_pipeStream == null || !_pipeStream.IsConnected) return Array.Empty<byte>();
-            
-            byte[] header = new byte[8];
-            int read = await _pipeStream.ReadAsync(header, 0, header.Length, token);
-            if (read < header.Length) return Array.Empty<byte>();
-            
-            int len = BitConverter.ToInt32(header, 4);
-            if (len <= 0 || len > 65536) return Array.Empty<byte>();
-            
-            byte[] payload = new byte[len];
-            int totalRead = 0;
-            while (totalRead < len)
-            {
-                int currentRead = await _pipeStream.ReadAsync(payload, totalRead, len - totalRead, token);
-                if (currentRead <= 0) break;
-                totalRead += currentRead;
-            }
-            return payload;
+            await stream.ReadExactlyAsync(header, token);
         }
-        catch
+        catch (EndOfStreamException)
         {
-            return Array.Empty<byte>();
+            return (0, null);
+        }
+
+        int opcode = BitConverter.ToInt32(header, 0);
+        int len = BitConverter.ToInt32(header, 4);
+        if (len < 0 || len > MaxFrameLength) return (opcode, null);
+
+        byte[] payload = new byte[len];
+        try
+        {
+            await stream.ReadExactlyAsync(payload, token);
+        }
+        catch (EndOfStreamException)
+        {
+            return (opcode, null);
+        }
+        return (opcode, payload);
+    }
+
+    /// <summary>Closes the current pipe. When <paramref name="expected"/> is set, only closes it if it is still the active pipe.</summary>
+    private void ClosePipe(NamedPipeClientStream? expected)
+    {
+        lock (_pipeLock)
+        {
+            if (expected != null && !ReferenceEquals(_pipeStream, expected)) return;
+            _isConnected = false;
+            _pipeStream?.Dispose();
+            _pipeStream = null;
         }
     }
+
+    private static string Truncate(string text) => text.Length <= 300 ? text : text.Substring(0, 300) + "...";
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _cts.Cancel();
-        _cts.Dispose();
-        _pipeStream?.Dispose();
+        ClosePipe(null);
         GC.SuppressFinalize(this);
     }
 }

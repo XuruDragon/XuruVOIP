@@ -19,25 +19,88 @@ public class OcrService : IDisposable
         @"Zone:\s+(.+?)\s+Pos:\s+([-\d.]+)([a-zA-Z]*)\s+([-\d.]+)([a-zA-Z]*)\s+([-\d.]+)([a-zA-Z]*)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    private const string Language = "eng";
+
+    /// <summary>
+    /// Serializes engine use: a capture holds it while running, and the engine is only created or disposed
+    /// while holding it, so it is never disposed during a capture.
+    /// </summary>
+    private readonly SemaphoreSlim _engineGate = new(1, 1);
     private TesseractEngine? _engine;
+    private string? _engineDataDir;
     private bool _disposed;
 
     public string LastRawText { get; private set; } = "";
     public PlayerPosition LastPosition { get; private set; } = new();
 
+    public bool IsInitialized => Volatile.Read(ref _engine) != null;
+
+    /// <summary>
+    /// Creates the Tesseract engine. Does nothing when an engine for the same data directory already exists,
+    /// so re-applying settings does not recreate it. Waits for a running capture before replacing the engine.
+    /// </summary>
     public void Initialize(string tessDataDir)
     {
-        _engine?.Dispose();
-        Environment.SetEnvironmentVariable("TESSDATA_PREFIX", null);
-        _engine = new TesseractEngine(tessDataDir, "eng", EngineMode.Default);
-        _engine.SetVariable("tessedit_char_whitelist",
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.: ");
+        _engineGate.Wait();
+        try
+        {
+            if (_engine != null && string.Equals(_engineDataDir, tessDataDir, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            _engine?.Dispose();
+            _engine = null;
+            _engineDataDir = null;
+
+            Environment.SetEnvironmentVariable("TESSDATA_PREFIX", null);
+            var engine = new TesseractEngine(tessDataDir, Language, EngineMode.Default);
+            engine.SetVariable("tessedit_char_whitelist",
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.: ");
+            _engine = engine;
+            _engineDataDir = tessDataDir;
+            _disposed = false;
+        }
+        finally
+        {
+            _engineGate.Release();
+        }
+    }
+
+    /// <summary>Releases the engine (OCR disabled). Waits for a running capture to finish first.</summary>
+    public void ReleaseEngine()
+    {
+        _engineGate.Wait();
+        try
+        {
+            _engine?.Dispose();
+            _engine = null;
+            _engineDataDir = null;
+        }
+        finally
+        {
+            _engineGate.Release();
+        }
     }
 
     /// <summary>
     /// Captures the given region on the given monitor (or game window client rect) and returns the parsed position.
+    /// Returns null immediately when another capture is still running (the tick is skipped).
     /// </summary>
     public PlayerPosition? Capture(int monitorIndex, System.Windows.Rect region, GameDetectionService.RECT? gameRect = null)
+    {
+        if (!_engineGate.Wait(0)) return null;
+        try
+        {
+            return CaptureLocked(monitorIndex, region, gameRect);
+        }
+        finally
+        {
+            _engineGate.Release();
+        }
+    }
+
+    private PlayerPosition? CaptureLocked(int monitorIndex, System.Windows.Rect region, GameDetectionService.RECT? gameRect)
     {
         if (_engine == null) return null;
 
@@ -274,6 +337,22 @@ public class OcrService : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        _engine?.Dispose();
+
+        // Never dispose the native engine while a capture is using it.
+        if (!_engineGate.Wait(TimeSpan.FromSeconds(2)))
+        {
+            LogService.Error("OCR capture still running after 2 s; skipping Tesseract engine disposal.");
+            return;
+        }
+        try
+        {
+            _engine?.Dispose();
+            _engine = null;
+            _engineDataDir = null;
+        }
+        finally
+        {
+            _engineGate.Release();
+        }
     }
 }

@@ -37,7 +37,7 @@ public class OverlayTests
 
         // Add a remote player "Bob" at 10m north, and 15m elevation (above)
         var remotePositionsField = typeof(MainViewModel).GetField("_remotePositions", BindingFlags.NonPublic | BindingFlags.Instance);
-        var remotePositions = (Dictionary<string, PlayerPosition>)remotePositionsField!.GetValue(vm)!;
+        var remotePositions = (IDictionary<string, PlayerPosition>)remotePositionsField!.GetValue(vm)!;
         remotePositions["Bob"] = new PlayerPosition { X = 0, Y = 10, Z = 15, Zone = "Stanton" };
 
         // Force a UI tick update by invoking UpdateRadar

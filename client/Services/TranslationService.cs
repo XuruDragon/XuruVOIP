@@ -96,7 +96,7 @@ public static class TranslationService
         ["了解"] = "roger that",
         ["肯定"] = "affirmative",
         ["メーデー メーデー"] = "mayday mayday",
-        ["敌対接触"] = "hostile contact",
+        ["敵対接触"] = "hostile contact",
         ["支援が必要"] = "need backup",
         ["目標撃破"] = "target down",
         ["位置を維持"] = "hold position",
@@ -153,7 +153,7 @@ public static class TranslationService
             ["es"] = "Contacto hostil",
             ["pt"] = "Contato hostil",
             ["zh"] = "敌方接触",
-            ["ja"] = "敌対接触"
+            ["ja"] = "敵対接触"
         },
         ["need backup"] = new(StringComparer.OrdinalIgnoreCase) {
             ["en"] = "Need backup",
@@ -277,13 +277,18 @@ public static class TranslationService
         return code;
     }
 
-    private static string CleanPhrase(string text)
+    internal static string CleanPhrase(string text)
     {
-        // Remove common punctuation: . , ! ? " '
+        // Remove punctuation such as . , ! ? " but keep apostrophes, which are part of words
+        // like "d'accord". Typographic apostrophes are normalized to the ASCII one.
         var sb = new System.Text.StringBuilder();
         foreach (char c in text)
         {
-            if (!char.IsPunctuation(c))
+            if (c == '\'' || c == '’' || c == '‘')
+            {
+                sb.Append('\'');
+            }
+            else if (!char.IsPunctuation(c))
             {
                 sb.Append(c);
             }

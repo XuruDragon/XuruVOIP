@@ -83,6 +83,27 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         return pressedKey == mainKey;
     }
 
+    /// <summary>Tells whether the Star Citizen window is in the foreground. Replaceable for tests.</summary>
+    internal Func<bool> GameForegroundProbe { get; set; }
+
+    /// <summary>
+    /// Toggle and action hotkeys (everything except push-to-talk) only fire while the game is focused
+    /// when <see cref="AppConfig.HotkeysOnlyWhenGameFocused"/> is enabled.
+    /// </summary>
+    private bool AreActionHotkeysAllowed(AppConfig cfg)
+    {
+        if (!cfg.HotkeysOnlyWhenGameFocused) return true;
+        try
+        {
+            return GameForegroundProbe();
+        }
+        catch (Exception ex)
+        {
+            LogService.Error("Game focus check failed", ex);
+            return false;
+        }
+    }
+
     // ─── Services ────────────────────────────────────────────────────────────
     public ConfigService Config { get; } = new();
     private readonly OcrService _ocr = new();
@@ -166,7 +187,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     }
 
     public PlayerPosition LastSentPos => _lastSentPos;
-    public Dictionary<string, PlayerPosition> RemotePositions => _remotePositions;
+    public System.Collections.Concurrent.ConcurrentDictionary<string, PlayerPosition> RemotePositions => _remotePositions;
 
     private bool _isManualDisconnect = true;
     private bool _isReconnecting = false;
@@ -190,21 +211,22 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public bool ShowVoiceCommandPanel { get => _showVoiceCommandPanel; set => Set(ref _showVoiceCommandPanel, value); }
 
     private bool _isVoiceCommandListening = false;
-    private System.Timers.Timer? _voiceCommandResetTimer;
+    /// <summary>Single reusable UI-thread timer hiding the voice command panel (ticks on the dispatcher).</summary>
+    private readonly DispatcherTimer _voiceCommandResetTimer = new();
 
     // ─── Observable state ────────────────────────────────────────────────────
-    private readonly Dictionary<string, bool> _remoteHelmets = [];
-    private readonly Dictionary<string, PlayerPosition> _remotePositions = [];
-    private readonly Dictionary<string, string> _remoteLanguages = [];
-    public Dictionary<string, string> RemoteLanguages => _remoteLanguages;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _remoteHelmets = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PlayerPosition> _remotePositions = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _remoteLanguages = new();
+    public System.Collections.Concurrent.ConcurrentDictionary<string, string> RemoteLanguages => _remoteLanguages;
 
     private HailState _hailState = HailState.Idle;
     public HailState CurrentHailState { get => _hailState; set => Set(ref _hailState, value); }
 
     private string _hailPeerName = "";
     public string HailPeerName { get => _hailPeerName; set => Set(ref _hailPeerName, value); }
-    private readonly Dictionary<string, string> _remoteChannels = [];
-    private readonly Dictionary<string, bool> _remoteRepeaters = [];
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _remoteChannels = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _remoteRepeaters = new();
     private bool _wasRadioTransmitting = false;
     private readonly List<string> _availableChannels = [];
     public IReadOnlyList<string> AvailableChannels => _availableChannels;
@@ -566,6 +588,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     public MainViewModel()
     {
+        GameForegroundProbe = _gameDetector.IsGameWindowForeground;
+        _voiceCommandResetTimer.Tick += OnVoiceCommandResetTimerTick;
         Config.Load();
         _tts = new TtsService(Config);
         _whisperModeActive = Config.Config.WhisperModeActive;
@@ -592,6 +616,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         ApplyTrackingSource();
 
         // Hotkeys configuration
+        _keyHook.IgnoreInjectedKeys = !Config.Config.AllowInjectedHotkeys;
         _keyHook.KeyEvent += (key, isDown) =>
         {
             var cfg = Config.Config;
@@ -600,7 +625,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             {
                 if (isDown && IsHotkeyTriggered(cfg.VoiceCommandHotkey, key))
                 {
-                    if (_stt.IsModelReady)
+                    if (_stt.IsModelReady && AreActionHotkeysAllowed(cfg))
                     {
                         HandleVoiceCommandHotkey(true);
                     }
@@ -637,6 +662,10 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 {
                     _isPttPaDown = cfg.EnablePttLatch ? !_isPttPaDown : true;
                     UpdatePttState();
+                }
+                else if (!AreActionHotkeysAllowed(cfg))
+                {
+                    // Toggle and action hotkeys are ignored while another application is in the foreground.
                 }
                 else if (IsHotkeyTriggered(cfg.InitiateHailKey, key))
                 {
@@ -728,12 +757,12 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         };
         _keyHook.Install();
 
-        // Game watcher
-        _gameDetector.HelmetStateChanged += helmetOn => Application.Current.Dispatcher.Invoke(() =>
+        // Game watcher (events are raised on a background thread)
+        _gameDetector.HelmetStateChanged += helmetOn => RunOnUi(() =>
         {
             SetHelmetOn(helmetOn);
-        });
-        _gameDetector.GameFocusChanged += async focused =>
+        }, "helmet state");
+        _gameDetector.GameFocusChanged += focused => RunOnUiAsync(async () =>
         {
             if (_posWs.IsConnected)
             {
@@ -747,26 +776,26 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                     await _posWs.SetScOnlineAsync(false);
                 }
             }
-        };
+        }, "game focus change");
         _gameDetector.PositionReceived += OnGrtprPositionReceived;
-        _gameDetector.GForceReceived += gforce => Application.Current?.Dispatcher.Invoke(() =>
+        _gameDetector.GForceReceived += gforce => RunOnUi(() =>
         {
             if (Config.Config.EnableExertionDistortion)
             {
                 GForce = gforce;
             }
-        });
-        _gameDetector.ExertionReceived += exertion => Application.Current?.Dispatcher.Invoke(() =>
+        }, "g-force update");
+        _gameDetector.ExertionReceived += exertion => RunOnUi(() =>
         {
             if (Config.Config.EnableExertionDistortion)
             {
                 Exertion = exertion;
             }
-        });
-        _gameDetector.IntercomStateChanged += state => Application.Current?.Dispatcher.Invoke(() =>
+        }, "exertion update");
+        _gameDetector.IntercomStateChanged += state => RunOnUi(() =>
         {
             IntercomState = state;
-        });
+        }, "intercom state");
         _gameDetector.CustomGameLogPath = Config.Config.CustomGameLogPath;
         _gameDetector.Start();
 
@@ -809,7 +838,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         // Wire position server messages & state
         _audioWs.Sessions = _posWs.Sessions;
         _posWs.CertificatePinned += () => Application.Current.Dispatcher.BeginInvoke(() => Config.Save());
-        _posWs.Connected +=() => Application.Current.Dispatcher.Invoke(async () =>
+        // Network events are raised on receive threads: they are queued to the UI thread without blocking
+        // the receive loop, and failures are logged instead of being lost.
+        _posWs.Connected += () => RunOnUiAsync(async () =>
         {
             PosConnected = true;
             StatusMessage = Application.Current.TryFindResource("StatusConnecting") as string ?? "Connecting...";
@@ -818,8 +849,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             await _posWs.SetHelmetAsync(IsHelmetOn);
             await _posWs.SendToggleRepeaterAsync(Config.Config.IsRadioRepeater);
             await _posWs.SendProxShortAsync(Config.Config.WhisperModeActive);
-        });
-        _posWs.Disconnected += msg => Application.Current.Dispatcher.Invoke(() =>
+        }, "position server connected");
+        _posWs.Disconnected += msg => RunOnUi(() =>
         {
             PosConnected = false;
             AudioConnected = false;
@@ -827,8 +858,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             string format = Application.Current.TryFindResource("StatusConnectionFailed") as string ?? "Connection failed: {0}";
             StatusMessage = string.Format(format, msg);
             HandleUnexpectedDisconnect("Position Server");
-        });
-        _posWs.WelcomeReceived += (channels, activeChan) => Application.Current.Dispatcher.Invoke(() =>
+        }, "position server disconnected");
+        _posWs.WelcomeReceived += (channels, activeChan) => RunOnUi(() =>
         {
             _availableChannels.Clear();
             _availableChannels.AddRange(channels);
@@ -843,10 +874,10 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 Config.Config.EnableSpatialAudio = false;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Config)));
             }
-        });
+        }, "welcome");
 
         // Listen to extra metadata (like other players' helmets or leaves)
-        _posWs.ServerMessage += json => Application.Current.Dispatcher.Invoke(() =>
+        _posWs.ServerMessage += json => RunOnUi(() =>
         {
             try
             {
@@ -986,11 +1017,11 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                     if (doc.RootElement.TryGetProperty("name", out var nameEl))
                     {
                         string remoteName = nameEl.GetString() ?? "";
-                        _remoteHelmets.Remove(remoteName);
-                        _remotePositions.Remove(remoteName);
-                        _remoteChannels.Remove(remoteName);
-                        _remoteRepeaters.Remove(remoteName);
-                        _remoteLanguages.Remove(remoteName);
+                        _remoteHelmets.TryRemove(remoteName, out _);
+                        _remotePositions.TryRemove(remoteName, out _);
+                        _remoteChannels.TryRemove(remoteName, out _);
+                        _remoteRepeaters.TryRemove(remoteName, out _);
+                        _remoteLanguages.TryRemove(remoteName, out _);
                         _playback.RemovePlayer(remoteName);
                     }
                 }
@@ -1104,26 +1135,29 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                     }
                 }
             }
-            catch { }
-        });
+            catch (Exception ex)
+            {
+                LogService.Error("Failed to handle a position server message", ex);
+            }
+        }, "server message");
 
         // Wire audio events
-        _audioWs.Connected += () => Application.Current.Dispatcher.Invoke(() =>
+        _audioWs.Connected += () => RunOnUi(() =>
         {
             AudioConnected = true;
             StatusMessage = Application.Current.TryFindResource("StatusConnected") as string ?? "Connected";
             StartAudio();
             UpdateDiscordPresence();
-        });
-        _audioWs.Disconnected += msg => Application.Current.Dispatcher.Invoke(() =>
+        }, "audio server connected");
+        _audioWs.Disconnected += msg => RunOnUi(() =>
         {
             AudioConnected = false;
             string format = Application.Current.TryFindResource("StatusConnectionFailed") as string ?? "Connection failed: {0}";
             StatusMessage = string.Format(format, msg);
             UpdateDiscordPresence();
             HandleUnexpectedDisconnect("Audio Server");
-        });
-        _audioWs.RegisterRejected += reject => Application.Current.Dispatcher.Invoke(() => HandleRegisterReject(reject));
+        }, "audio server disconnected");
+        _audioWs.RegisterRejected += reject => RunOnUi(() => HandleRegisterReject(reject), "register rejected");
 
         _audioWs.AudioPacketReceived += (name, type, opus, metadata, seq) =>
         {
@@ -1702,25 +1736,96 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private void OnGrtprPositionReceived(PlayerPosition pos)
     {
         if (!Config.Config.UseGrtpr) return;
-        Application.Current.Dispatcher.Invoke(async () =>
-        {
-            await ProcessNewPositionAsync(pos);
-        });
+        RunOnUiAsync(() => ProcessNewPositionAsync(pos), "Game.log position");
     }
+
+    /// <summary>True while an OCR capture runs on the thread pool; further timer ticks are skipped meanwhile.</summary>
+    private bool _ocrCaptureInProgress;
 
     private async void OnOcrTick(object? sender, EventArgs e)
     {
         if (Config.Config.UseGrtpr) return;
+        if (_ocrCaptureInProgress) return;
         if (!_gameDetector.CheckIfGameFocused()) return;
 
-        var cfg = Config.Config;
-        var gameRect = _gameDetector.GetGameClientRectInScreenCoords();
-        var pos = await Task.Run(() =>
-            _ocr.Capture(cfg.OcrMonitorIndex, cfg.OcrRegion, gameRect));
+        _ocrCaptureInProgress = true;
+        try
+        {
+            var cfg = Config.Config;
+            var gameRect = _gameDetector.GetGameClientRectInScreenCoords();
+            var pos = await Task.Run(() =>
+                _ocr.Capture(cfg.OcrMonitorIndex, cfg.OcrRegion, gameRect));
 
-        if (pos == null) return;
+            if (pos == null) return;
 
-        await ProcessNewPositionAsync(pos);
+            await ProcessNewPositionAsync(pos);
+        }
+        catch (Exception ex)
+        {
+            LogService.Error("OCR capture failed", ex);
+        }
+        finally
+        {
+            _ocrCaptureInProgress = false;
+        }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> on the UI thread. Called from the UI thread it runs inline; from any other
+    /// thread it is queued without blocking the caller (unlike Dispatcher.Invoke) and exceptions are logged.
+    /// </summary>
+    private void RunOnUi(Action action, string context)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.CheckAccess())
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"UI handler failed ({context})", ex);
+            }
+            return;
+        }
+
+        if (dispatcher.HasShutdownStarted) return;
+        var operation = dispatcher.InvokeAsync(action);
+        operation.Task.ContinueWith(
+            t => LogService.Error($"UI handler failed ({context})", t.Exception?.GetBaseException()),
+            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// Asynchronous variant of <see cref="RunOnUi"/>: the returned task is always observed so exceptions thrown
+    /// after an await are logged instead of being lost (as they were with Dispatcher.Invoke(async () => ...)).
+    /// </summary>
+    private void RunOnUiAsync(Func<Task> action, string context)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        Task task;
+        try
+        {
+            if (dispatcher == null || dispatcher.CheckAccess())
+            {
+                task = action();
+            }
+            else
+            {
+                if (dispatcher.HasShutdownStarted) return;
+                task = dispatcher.InvokeAsync(action).Task.Unwrap();
+            }
+        }
+        catch (Exception ex)
+        {
+            LogService.Error($"UI handler failed ({context})", ex);
+            return;
+        }
+
+        task.ContinueWith(
+            t => LogService.Error($"UI handler failed ({context})", t.Exception?.GetBaseException()),
+            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     }
 
     private async Task ProcessNewPositionAsync(PlayerPosition pos)
@@ -1938,7 +2043,10 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         {
             LogService.Info("Position Tracking: Using Game.log Reader (GRTPR). Disabling OCR Engine.");
             _ocrTimer.Stop();
-            _ocr.Dispose();
+            if (_ocr.IsInitialized)
+            {
+                _ocr.ReleaseEngine();
+            }
         }
         else
         {
@@ -1946,6 +2054,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             try
             {
                 var tessDir = ConfigService.EnsureTessdata();
+                // No-op when the engine already exists for this data folder (settings re-applied).
                 _ocr.Initialize(tessDir);
             }
             catch (Exception ex)
@@ -1967,6 +2076,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         LogService.Info("ApplySettings: Applying settings update...");
         // Update general logging switch instantly
         LogService.EnableGeneralLogs = Config.Config.EnableGeneralLogs;
+        _keyHook.IgnoreInjectedKeys = !Config.Config.AllowInjectedHotkeys;
 
         if (Application.Current != null)
         {
@@ -2182,8 +2292,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _diagnosticsTimer.Stop();
-        _voiceCommandResetTimer?.Stop();
-        _voiceCommandResetTimer?.Dispose();
+        _voiceCommandResetTimer.Stop();
+        _voiceCommandResetTimer.Tick -= OnVoiceCommandResetTimerTick;
         _ocrTimer.Stop();
         _keyHook.Dispose();
         _gameDetector.Dispose();
@@ -2354,7 +2464,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             _isVoiceCommandListening = true;
 
             // Clear visual reset timer if running
-            _voiceCommandResetTimer?.Stop();
+            _voiceCommandResetTimer.Stop();
 
             // Set HUD listening state
             ShowVoiceCommandPanel = true;
@@ -2512,15 +2622,24 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             ShowVoiceCommandPanel = true;
 
             // Show for 2 seconds, then reset panel visibility
-            _voiceCommandResetTimer?.Stop();
-            _voiceCommandResetTimer = new System.Timers.Timer(2000);
-            _voiceCommandResetTimer.Elapsed += (s, e) =>
-            {
-                _voiceCommandResetTimer.Stop();
-                ShowVoiceCommandPanel = false;
-            };
-            _voiceCommandResetTimer.Start();
+            RestartVoiceCommandResetTimer(TimeSpan.FromSeconds(2));
         });
+    }
+
+    /// <summary>
+    /// (Re)starts the single UI-thread timer that hides the voice command panel. Must be called on the UI thread.
+    /// </summary>
+    private void RestartVoiceCommandResetTimer(TimeSpan delay)
+    {
+        _voiceCommandResetTimer.Stop();
+        _voiceCommandResetTimer.Interval = delay;
+        _voiceCommandResetTimer.Start();
+    }
+
+    private void OnVoiceCommandResetTimerTick(object? sender, EventArgs e)
+    {
+        _voiceCommandResetTimer.Stop();
+        ShowVoiceCommandPanel = false;
     }
 
     private void OnCaptionDecoded(string playerName, string text, byte channelType)
@@ -2578,18 +2697,15 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
             else
             {
-                ShowVoiceCommandPanel = true;
-                VoiceCommandStatusText = Application.Current?.TryFindResource("TxtVoiceListening") as string ?? "🎙️ AEGIS LISTENING...";
-                VoiceCommandStatusColor = "Cyan";
-                
-                _voiceCommandResetTimer?.Stop();
-                _voiceCommandResetTimer = new System.Timers.Timer(3000);
-                _voiceCommandResetTimer.Elapsed += (s, e) =>
+                // Captions arrive on an STT worker thread: UI state and the timer belong to the UI thread.
+                RunOnUi(() =>
                 {
-                    _voiceCommandResetTimer.Stop();
-                    ShowVoiceCommandPanel = false;
-                };
-                _voiceCommandResetTimer.Start();
+                    ShowVoiceCommandPanel = true;
+                    VoiceCommandStatusText = Application.Current?.TryFindResource("TxtVoiceListening") as string ?? "🎙️ AEGIS LISTENING...";
+                    VoiceCommandStatusColor = "Cyan";
+
+                    RestartVoiceCommandResetTimer(TimeSpan.FromSeconds(3));
+                }, "wake word");
             }
         }
     }

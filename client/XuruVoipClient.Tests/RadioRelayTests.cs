@@ -32,11 +32,11 @@ public class RadioRelayTests
 
         // Even with a repeater halfway (at 2500,0,0), it should return direct distance (5000) because repeaters are disabled
         var remotePositionsField = typeof(MainViewModel).GetField("_remotePositions", BindingFlags.NonPublic | BindingFlags.Instance);
-        var remotePositions = (Dictionary<string, PlayerPosition>)remotePositionsField!.GetValue(vm)!;
+        var remotePositions = (IDictionary<string, PlayerPosition>)remotePositionsField!.GetValue(vm)!;
         remotePositions["Repeater"] = new PlayerPosition { X = 2500, Y = 0, Z = 0, Zone = "Stanton" };
 
         var remoteRepeatersField = typeof(MainViewModel).GetField("_remoteRepeaters", BindingFlags.NonPublic | BindingFlags.Instance);
-        var remoteRepeaters = (Dictionary<string, bool>)remoteRepeatersField!.GetValue(vm)!;
+        var remoteRepeaters = (IDictionary<string, bool>)remoteRepeatersField!.GetValue(vm)!;
         remoteRepeaters["Repeater"] = true;
 
         double distance = vm.CalculateEffectiveRadioDistance("Sender", senderPos);
@@ -77,12 +77,12 @@ public class RadioRelayTests
         // Sender (10000,0,0) -> RepA (6000,0,0) [hop: 4000m] -> RepB (3000,0,0) [hop: 3000m] -> Local (0,0,0) [hop: 3000m]
         // Max hop along path is 4000m.
         var remotePositionsField = typeof(MainViewModel).GetField("_remotePositions", BindingFlags.NonPublic | BindingFlags.Instance);
-        var remotePositions = (Dictionary<string, PlayerPosition>)remotePositionsField!.GetValue(vm)!;
+        var remotePositions = (IDictionary<string, PlayerPosition>)remotePositionsField!.GetValue(vm)!;
         remotePositions["RepA"] = new PlayerPosition { X = 6000, Y = 0, Z = 0, Zone = "Stanton" };
         remotePositions["RepB"] = new PlayerPosition { X = 3000, Y = 0, Z = 0, Zone = "Stanton" };
 
         var remoteRepeatersField = typeof(MainViewModel).GetField("_remoteRepeaters", BindingFlags.NonPublic | BindingFlags.Instance);
-        var remoteRepeaters = (Dictionary<string, bool>)remoteRepeatersField!.GetValue(vm)!;
+        var remoteRepeaters = (IDictionary<string, bool>)remoteRepeatersField!.GetValue(vm)!;
         remoteRepeaters["RepA"] = true;
         remoteRepeaters["RepB"] = true;
 
@@ -102,10 +102,10 @@ public class RadioRelayTests
         localPosField!.SetValue(vm, new PlayerPosition { X = 0, Y = 0, Z = 0, Zone = "Stanton" });
 
         var remotePositionsField = typeof(MainViewModel).GetField("_remotePositions", BindingFlags.NonPublic | BindingFlags.Instance);
-        var remotePositions = (Dictionary<string, PlayerPosition>)remotePositionsField!.GetValue(vm)!;
+        var remotePositions = (IDictionary<string, PlayerPosition>)remotePositionsField!.GetValue(vm)!;
 
         var remoteRepeatersField = typeof(MainViewModel).GetField("_remoteRepeaters", BindingFlags.NonPublic | BindingFlags.Instance);
-        var remoteRepeaters = (Dictionary<string, bool>)remoteRepeatersField!.GetValue(vm)!;
+        var remoteRepeaters = (IDictionary<string, bool>)remoteRepeatersField!.GetValue(vm)!;
 
         // Case A: 1 Hop (Direct)
         // Sender at 4000, 0, 0. Direct distance is 4000m.
@@ -157,11 +157,11 @@ public class RadioRelayTests
         // Sender (12000,0,0) -> RepA (3000,0,0) is 9000m (beyond 8000m hop limit)
         // So no valid path exists, it should fallback to direct distance (12000m)
         var remotePositionsField = typeof(MainViewModel).GetField("_remotePositions", BindingFlags.NonPublic | BindingFlags.Instance);
-        var remotePositions = (Dictionary<string, PlayerPosition>)remotePositionsField!.GetValue(vm)!;
+        var remotePositions = (IDictionary<string, PlayerPosition>)remotePositionsField!.GetValue(vm)!;
         remotePositions["RepA"] = new PlayerPosition { X = 3000, Y = 0, Z = 0, Zone = "Stanton" };
 
         var remoteRepeatersField = typeof(MainViewModel).GetField("_remoteRepeaters", BindingFlags.NonPublic | BindingFlags.Instance);
-        var remoteRepeaters = (Dictionary<string, bool>)remoteRepeatersField!.GetValue(vm)!;
+        var remoteRepeaters = (IDictionary<string, bool>)remoteRepeatersField!.GetValue(vm)!;
         remoteRepeaters["RepA"] = true;
 
         double distance = vm.CalculateEffectiveRadioDistance("Sender", senderPos);
