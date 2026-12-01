@@ -230,7 +230,11 @@ public class CompanionSecurityTests
 
             using (var doc = JsonDocument.Parse(File.ReadAllText(tempFile)))
             {
-                Assert.Equal(token, doc.RootElement.GetProperty("CompanionToken").GetString());
+                // The token is persisted encrypted with DPAPI, never in clear text.
+                string stored = doc.RootElement.GetProperty("CompanionToken").GetString() ?? "";
+                Assert.StartsWith(ConfigService.ProtectedPrefix, stored);
+                Assert.True(ConfigService.TryUnprotectSecret(stored, out string decrypted));
+                Assert.Equal(token, decrypted);
             }
 
             var second = new ConfigService();
