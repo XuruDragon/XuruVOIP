@@ -9,7 +9,10 @@ const (
 	AudioTypeHail      byte = 0x04
 )
 
-// Position represents a player's 3D coordinates and zone
+// Position represents a player's 3D coordinates and zone.
+// X, Y and Z are relative to Zone. The optional parent frame (ParentZone, ParentX/Y/Z) is the position of the
+// same player in the enclosing frame (planet or object container, else solar system), used to compare players
+// whose local zones differ. Shard is the game server instance read from Game.log, empty when unknown.
 type Position struct {
 	X             float64 `json:"x"`
 	Y             float64 `json:"y"`
@@ -18,6 +21,11 @@ type Position struct {
 	Altitude      float64 `json:"altitude"`
 	ContainerID   string  `json:"container_id,omitempty"`
 	ContainerName string  `json:"container_name,omitempty"`
+	ParentZone    string  `json:"parent_zone,omitempty"`
+	ParentX       float64 `json:"parent_x,omitempty"`
+	ParentY       float64 `json:"parent_y,omitempty"`
+	ParentZ       float64 `json:"parent_z,omitempty"`
+	Shard         string  `json:"shard,omitempty"`
 }
 
 // MessageBase is the minimal structure to decode a message type
@@ -158,6 +166,13 @@ type MsgPlayerPos struct {
 	Name      string   `json:"name"`
 	Pos       Position `json:"pos"`
 	TsCapture float64  `json:"ts_capture"`
+}
+
+// MsgPositionClear is sent by a client whose position is no longer valid (left the game world), and
+// broadcast by the server with Name set so other clients drop that player's position.
+type MsgPositionClear struct {
+	Type string `json:"type"`
+	Name string `json:"name,omitempty"`
 }
 
 // MsgPlayerLeave notifies of a player's disconnection or timeout

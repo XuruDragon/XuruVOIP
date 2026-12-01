@@ -135,6 +135,7 @@ var translations = map[string]map[string]string{
 		"Container":                 "Container",
 		"Global":                    "Global",
 		"NoPosition":                "No position",
+		"Shard":                     "Shard",
 		"SearchNickname":            "Search a nickname...",
 		"HeaderNickname":            "Nickname",
 		"HeaderLastIP":              "Last IP",
@@ -273,6 +274,7 @@ var translations = map[string]map[string]string{
 		"Container":                 "Conteneur",
 		"Global":                    "Global",
 		"NoPosition":                "Aucune position",
+		"Shard":                     "Shard",
 		"SearchNickname":            "Rechercher un pseudo...",
 		"HeaderNickname":            "Pseudo",
 		"HeaderLastIP":              "Dernière IP",
@@ -411,6 +413,7 @@ var translations = map[string]map[string]string{
 		"Container":                 "Container",
 		"Global":                    "Global",
 		"NoPosition":                "Keine Position",
+		"Shard":                     "Shard",
 		"SearchNickname":            "Spitznamen suchen...",
 		"HeaderNickname":            "Spitzname",
 		"HeaderLastIP":              "Letzte IP",
@@ -549,6 +552,7 @@ var translations = map[string]map[string]string{
 		"Container":                 "Contenedor",
 		"Global":                    "Global",
 		"NoPosition":                "Sin posición",
+		"Shard":                     "Shard",
 		"SearchNickname":            "Buscar apodo...",
 		"HeaderNickname":            "Apodo",
 		"HeaderLastIP":              "Última IP",
@@ -687,6 +691,7 @@ var translations = map[string]map[string]string{
 		"Container":                 "Contêiner",
 		"Global":                    "Global",
 		"NoPosition":                "Sem posição",
+		"Shard":                     "Shard",
 		"SearchNickname":            "Buscar apelido...",
 		"HeaderNickname":            "Apelido",
 		"HeaderLastIP":              "Último IP",
@@ -825,6 +830,7 @@ var translations = map[string]map[string]string{
 		"Container":                 "Contentor",
 		"Global":                    "Global",
 		"NoPosition":                "Sem posição",
+		"Shard":                     "Shard",
 		"SearchNickname":            "Procurar alcunha...",
 		"HeaderNickname":            "Alcunha",
 		"HeaderLastIP":              "Último IP",
@@ -963,6 +969,7 @@ var translations = map[string]map[string]string{
 		"Container":                 "容器",
 		"Global":                    "全局",
 		"NoPosition":                "无位置",
+		"Shard":                     "分片",
 		"SearchNickname":            "搜索昵称...",
 		"HeaderNickname":            "昵称",
 		"HeaderLastIP":              "最后 IP",
@@ -1101,6 +1108,7 @@ var translations = map[string]map[string]string{
 		"Container":                 "コンテナ",
 		"Global":                    "グローバル",
 		"NoPosition":                "位置情報なし",
+		"Shard":                     "シャード",
 		"SearchNickname":            "ニックネームを検索...",
 		"HeaderNickname":            "ニックネーム",
 		"HeaderLastIP":              "最終IP",
@@ -1962,6 +1970,14 @@ const dashboardHTML = `<!DOCTYPE html>
                     }
                     break;
 
+                case 'position_clear':
+                    if (players[msg.name]) {
+                        players[msg.name].pos = null;
+                        updatePlayerRowState(msg.name);
+                        updateRadarZonesDropdown();
+                    }
+                    break;
+
                 case 'talking':
                     if (players[msg.name]) {
                         players[msg.name].is_talking = msg.is_talking;
@@ -2195,14 +2211,12 @@ const dashboardHTML = `<!DOCTYPE html>
                     ? '<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-[10px] text-emerald-400 font-bold">' + (T.GAME || 'GAME') + '</span></span>'
                     : '<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-600"></span><span class="text-[10px] text-slate-500">' + (T.OFFLINE || 'OFFLINE') + '</span></span>';
 
-                const containerName = p.pos ? (p.pos.container_name || p.pos.container_id || (T.Global || 'Global')) : (T.NoPosition || 'No position');
-
-                tr.innerHTML = 
+                tr.innerHTML =
                     '<td class="py-3.5 px-4 font-semibold text-white">' +
                         '<div>' +
                             '<span>' + p.name + '</span>' +
                             '<div class="text-[10px] text-slate-500 font-normal mt-0.5" id="player-subinfo-' + p.name + '">' +
-                                (T.Container || 'Container') + ': ' + containerName +
+                                escapeHTML(playerLocationText(p)) +
                             '</div>' +
                         '</div>' +
                     '</td>' +
@@ -2268,9 +2282,19 @@ const dashboardHTML = `<!DOCTYPE html>
                     scHtml;
             }
 
-            if (subInfo && p.pos) {
-                subInfo.innerText = (T.Container || 'Container') + ': ' + (p.pos.container_name || p.pos.container_id || (T.Global || 'Global'));
+            if (subInfo) {
+                subInfo.innerText = playerLocationText(p);
             }
+        }
+
+        // Container line of the player list, followed by the game shard when the client reports it
+        function playerLocationText(p) {
+            const containerName = p.pos ? (p.pos.container_name || p.pos.container_id || (T.Global || 'Global')) : (T.NoPosition || 'No position');
+            let text = (T.Container || 'Container') + ': ' + containerName;
+            if (p.pos && p.pos.shard) {
+                text += ' | ' + (T.Shard || 'Shard') + ': ' + p.pos.shard;
+            }
+            return text;
         }
 
         function updatePlayerRowSelectors(name) {
