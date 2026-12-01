@@ -103,7 +103,7 @@ $miniInfantry = @{
     "1" = @{ UUID = "com.xurudragon.xuruvoip.action.radio-mute"; Settings = @{ port = $port } }
     "2" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-helmet"; Settings = @{ port = $port } }
     "3" = @{ UUID = "com.xurudragon.xuruvoip.action.cycle-radio"; Settings = @{ port = $port } }
-    "4" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "status report" } }
+    "4" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "wipe visor" } }
     "5" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-whisper"; Settings = @{ port = $port } }
 }
 $miniCaptain = @{
@@ -142,7 +142,7 @@ $classicInfantry = @{
     "1" = @{ UUID = "com.xurudragon.xuruvoip.action.radio-mute"; Settings = @{ port = $port } }
     "2" = @{ UUID = "com.xurudragon.xuruvoip.action.toggle-helmet"; Settings = @{ port = $port } }
     "3" = @{ UUID = "com.xurudragon.xuruvoip.action.cycle-radio"; Settings = @{ port = $port } }
-    "4" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "status report" } }
+    "4" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "wipe visor" } }
     "5" = @{ UUID = "com.xurudragon.xuruvoip.action.audio-proximity-mute"; Settings = @{ port = $port } }
     "6" = @{ UUID = "com.xurudragon.xuruvoip.action.audio-radio-mute"; Settings = @{ port = $port } }
     "7" = @{ UUID = "com.xurudragon.xuruvoip.action.beacon-repeater"; Settings = @{ port = $port } }
@@ -151,8 +151,8 @@ $classicInfantry = @{
     "10" = @{ UUID = "com.xurudragon.xuruvoip.action.location-telemetry"; Settings = @{ port = $port } }
     "11" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "set channel to alpha" } }
     "12" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "set channel to beta" } }
-    "13" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "toggle voice changer" } }
-    "14" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "change voice to cyborg" } }
+    "13" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "voice changer off" } }
+    "14" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "voice changer cyborg" } }
 }
 $classicCaptain = @{
     "0" = @{ UUID = "com.xurudragon.xuruvoip.action.proximity-mute"; Settings = @{ port = $port } }
@@ -167,9 +167,9 @@ $classicCaptain = @{
     "9" = @{ UUID = "com.xurudragon.xuruvoip.action.hail-accept"; Settings = @{ port = $port } }
     "10" = @{ UUID = "com.xurudragon.xuruvoip.action.capture-screenshot"; Settings = @{ port = $port } }
     "11" = @{ UUID = "com.xurudragon.xuruvoip.action.cycle-radio"; Settings = @{ port = $port } }
-    "12" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "simulate shield hit" } }
-    "13" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "simulate power loss" } }
-    "14" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "simulate quantum spool" } }
+    "12" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "balance shields" } }
+    "13" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "balance power" } }
+    "14" = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "quantum spool" } }
 }
 
 Write-ProfileManifest "classic" "pilot" "XuruVOIP Pilot - Classic" 0 $classicPilot
@@ -222,27 +222,27 @@ function Get-XLBase($rolePilot, $roleInfantry) {
 $xlPilot = Get-XLBase
 $xlPilot["18"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "open hangar" } }
 $xlPilot["19"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "request landing" } }
-$xlPilot["20"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "status report" } }
-$xlPilot["21"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "close visor" } }
-$xlPilot["27"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "power up shields" } }
+$xlPilot["20"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "prepare for landing" } }
+$xlPilot["21"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "toggle visor" } }
+$xlPilot["27"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "power to shields" } }
 
 # Infantry XL
 $xlInfantry = Get-XLBase
-$xlInfantry["18"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "status report" } }
+$xlInfantry["18"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "wipe visor" } }
 $xlInfantry["19"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "mute proximity" } }
 $xlInfantry["20"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "unmute proximity" } }
 $xlInfantry["27"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "set channel to alpha" } }
 $xlInfantry["28"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "set channel to beta" } }
-$xlInfantry["29"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "toggle voice changer" } }
-$xlInfantry["30"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "change voice to cyborg" } }
+$xlInfantry["29"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "voice changer off" } }
+$xlInfantry["30"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "voice changer cyborg" } }
 
 # Captain XL
 $xlCaptain = Get-XLBase
-$xlCaptain["18"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "power up shields" } }
-$xlCaptain["19"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "status check" } }
-$xlCaptain["27"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "simulate shield hit" } }
-$xlCaptain["28"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "simulate power loss" } }
-$xlCaptain["29"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "simulate quantum spool" } }
+$xlCaptain["18"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "power to shields" } }
+$xlCaptain["19"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "prepare for combat" } }
+$xlCaptain["27"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "balance shields" } }
+$xlCaptain["28"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "balance power" } }
+$xlCaptain["29"] = @{ UUID = "com.xurudragon.xuruvoip.action.voice-command"; Settings = @{ port = $port; command = "quantum spool" } }
 
 Write-ProfileManifest "xl" "pilot" "XuruVOIP Pilot - XL" 2 $xlPilot
 Write-ProfileManifest "xl" "infantry" "XuruVOIP Infantry - XL" 2 $xlInfantry

@@ -21,7 +21,7 @@
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
             "port": 8891,
-            "command": "power up shields"
+            "command": "power to shields"
           }
         },
         "7,1": {
@@ -70,7 +70,7 @@
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
             "port": 8891,
-            "command": "status report"
+            "command": "prepare for landing"
           }
         },
         "8,2": {
@@ -199,7 +199,7 @@
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
             "port": 8891,
-            "command": "close visor"
+            "command": "toggle visor"
           }
         }
       }

@@ -40,7 +40,7 @@
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
             "port": 8891,
-            "command": "change voice to cyborg"
+            "command": "voice changer cyborg"
           }
         },
         "3,1": {
@@ -53,7 +53,7 @@
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
             "port": 8891,
-            "command": "status report"
+            "command": "wipe visor"
           }
         },
         "0,0": {
@@ -84,7 +84,7 @@
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
             "port": 8891,
-            "command": "toggle voice changer"
+            "command": "voice changer off"
           }
         },
         "0,1": {

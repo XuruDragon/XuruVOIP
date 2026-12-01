@@ -21,7 +21,7 @@
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
             "port": 8891,
-            "command": "simulate shield hit"
+            "command": "balance shields"
           }
         },
         "2,0": {
@@ -40,7 +40,7 @@
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
             "port": 8891,
-            "command": "simulate quantum spool"
+            "command": "quantum spool"
           }
         },
         "3,1": {
@@ -83,7 +83,7 @@
           "Action": "com.xurudragon.xuruvoip.action.voice-command",
           "Settings": {
             "port": 8891,
-            "command": "simulate power loss"
+            "command": "balance power"
           }
         },
         "0,1": {
