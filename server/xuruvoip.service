@@ -1,16 +1,55 @@
 [Unit]
 Description=XuruVoip Star Citizen Spatial VOIP Server
-After=network.target
+Documentation=https://github.com/XuruDragon/XuruVOIP/blob/main/doc/server_guide.md
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=simple
-User=root
-WorkingDirectory=/opt/xuruvoip/server
-ExecStart=/opt/xuruvoip/server/server
+# Dedicated unprivileged account, created with:
+#   useradd --system --no-create-home --home-dir /var/lib/xuruvoip --shell /usr/sbin/nologin xuruvoip
+User=xuruvoip
+Group=xuruvoip
+
+# Binary from the GitHub release asset "xuruvoip-server-linux-x64", owned by root and not writable by the service.
+ExecStart=/opt/xuruvoip/xuruvoip-server-linux-x64
+
+# All runtime data (.env, xuruvoip.db, cert.pem/key.pem, logs, recordings/) lives in XURUVOIP_DATA_DIR.
+# StateDirectory creates /var/lib/xuruvoip owned by the service user and keeps it writable under ProtectSystem=strict.
+StateDirectory=xuruvoip
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/xuruvoip
+Environment=XURUVOIP_DATA_DIR=/var/lib/xuruvoip
+UMask=0077
+
 Restart=always
 RestartSec=5
 StandardOutput=journal
 StandardError=journal
+
+# Hardening. The default ports (8888, 8889) are above 1024, so no capability is needed.
+# Binding a port below 1024 would require AmbientCapabilities=CAP_NET_BIND_SERVICE and the same
+# capability in CapabilityBoundingSet.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target
