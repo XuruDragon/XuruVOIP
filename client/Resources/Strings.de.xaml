@@ -143,6 +143,7 @@
     <sys:String x:Key="LblCompanionAppPort">Begleit-Server Port</sys:String>
     <sys:String x:Key="LblEnableCompanionMap">Taktische Co-Pilot-Karte (MFD) aktivieren</sys:String>
     <sys:String x:Key="LblEnableExertionDistortion">G-Force- &amp; Belastungs-Stimmverzerrung aktivieren</sys:String>
+    <sys:String x:Key="LblExertionDistortionUnavailable">Seit Star Citizen 4.10 nicht verfügbar (nicht mehr in Game.log).</sys:String>
     <sys:String x:Key="LblEnableRadioRepeaters">Funk-Repeater aktivieren (Multi-Hop-Routing)</sys:String>
     <sys:String x:Key="LblIsRadioRepeater">Als Funk-Repeater-Bake fungieren</sys:String>
     <sys:String x:Key="LblEnableShipPa">Schiffs-PA-System aktivieren</sys:String>
@@ -322,6 +323,7 @@
     <sys:String x:Key="MsgWhisperModeDeactivated">Flüstermodus: DEAKTIVIERT</sys:String>
 
     <sys:String x:Key="LblEnableTts">Text-To-Speech (TTS) Barrierefreiheits-Relais aktivieren</sys:String>
+    <sys:String x:Key="LblEnableTtsDesc">Liest Anrufansagen und die Sprachuntertitel anderer Spieler vor. Der Spielchat ist seit Star Citizen 4.10 nicht mehr verfügbar (Chatnachrichten werden nicht in Game.log geschrieben).</sys:String>
     <sys:String x:Key="LblEnablePttLatch">Push-To-Talk-Latch-Modus aktivieren</sys:String>
     <sys:String x:Key="LblHotkeysOnlyWhenGameFocused">Hotkeys nur, wenn Star Citizen im Vordergrund ist</sys:String>
     <sys:String x:Key="TipHotkeysOnlyWhenGameFocused">Umschalt- und Aktions-Hotkeys (Helm, Stummschaltungen, Funk, Rufe, Sprachbefehle) werden ignoriert, solange ein anderes Fenster aktiv ist. Push-To-Talk-Tasten funktionieren immer.</sys:String>

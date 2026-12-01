@@ -143,6 +143,7 @@
     <sys:String x:Key="LblCompanionAppPort">Porta do servidor Companion</sys:String>
     <sys:String x:Key="LblEnableCompanionMap">Ativar mapa tático do copiloto (MFD)</sys:String>
     <sys:String x:Key="LblEnableExertionDistortion">Ativar distorção de voz de Força-G e esforço</sys:String>
+    <sys:String x:Key="LblExertionDistortionUnavailable">Indisponível desde o Star Citizen 4.10 (já não aparece no Game.log).</sys:String>
     <sys:String x:Key="LblEnableRadioRepeaters">Ativar repetidores de rádio (encaminhamento multi-salto)</sys:String>
     <sys:String x:Key="LblIsRadioRepeater">Agir como farol repetidor de rádio</sys:String>
     <sys:String x:Key="LblEnableShipPa">Ativar sistema de som (PA) da nave</sys:String>
@@ -322,6 +323,7 @@
     <sys:String x:Key="MsgWhisperModeDeactivated">Modo Sussurro: DESATIVADO</sys:String>
 
     <sys:String x:Key="LblEnableTts">Ativar retransmissão de acessibilidade Text-To-Speech (TTS)</sys:String>
+    <sys:String x:Key="LblEnableTtsDesc">Lê em voz alta os avisos de chamada e as legendas de voz dos outros jogadores. O chat do jogo já não está disponível desde o Star Citizen 4.10 (as mensagens não são escritas no Game.log).</sys:String>
     <sys:String x:Key="LblEnablePttLatch">Ativar modo de travamento Push-To-Talk</sys:String>
     <sys:String x:Key="LblHotkeysOnlyWhenGameFocused">Atalhos apenas quando o Star Citizen estiver em foco</sys:String>
     <sys:String x:Key="TipHotkeysOnlyWhenGameFocused">Os atalhos de alternância e de ação (capacete, silenciamentos, rádio, chamadas, comandos de voz) são ignorados enquanto outra janela estiver ativa. As teclas Push-To-Talk funcionam sempre.</sys:String>

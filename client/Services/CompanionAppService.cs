@@ -1131,6 +1131,7 @@ public class CompanionAppService : IDisposable
                         <span class="icon">🎚️</span>
                         <span>Enable Exertion & G-Force</span>
                     </button>
+                    <div style="font-size:11px; color:rgba(255,255,255,0.5); margin:-6px 0 12px 0;">Star Citizen 4.10 no longer writes G-force or stamina to Game.log: only the manual values below drive this effect.</div>
                     <div style="display:flex; flex-direction:column; gap:12px;">
                         <div>
                             <label style="font-size:12px; color:rgba(255,255,255,0.6); display:flex; justify-content:space-between; margin-bottom:4px;">

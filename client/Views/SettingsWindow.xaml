@@ -707,12 +707,16 @@
                                       Foreground="{StaticResource TextPrimary}"
                                       VerticalContentAlignment="Center" FontSize="12" Margin="0,4,0,8"/>
 
-                            <!-- TTS Chat Relay -->
+                            <!-- TTS Accessibility Relay (game chat is no longer in Game.log since Star Citizen 4.10) -->
                             <CheckBox x:Name="CbEnableTts"
-                                      Content="Enable Text-To-Speech (TTS) Accessibility Relay"
+                                      Content="{DynamicResource LblEnableTts}"
                                       IsChecked="{Binding Config.EnableTts, UpdateSourceTrigger=PropertyChanged}"
                                       Foreground="{StaticResource TextPrimary}"
-                                      VerticalContentAlignment="Center" FontSize="12" Margin="0,4,0,8"/>
+                                      VerticalContentAlignment="Center" FontSize="12" Margin="0,4,0,2"/>
+                            <TextBlock x:Name="TxtEnableTtsDesc"
+                                       Text="{DynamicResource LblEnableTtsDesc}"
+                                       Foreground="{StaticResource TextSecondary}"
+                                       FontSize="11" TextWrapping="Wrap" Margin="22,0,0,8"/>
 
                             <StackPanel Margin="16,0,0,8" IsEnabled="{Binding ElementName=CbEnableTts, Path=IsChecked}">
                                 <TextBlock Text="Hailing Ringtone Profile" Style="{StaticResource LabelStyle}" Margin="0,0,0,2"/>
@@ -1144,10 +1148,17 @@
                             </StackPanel>
 
                             <!-- Immersive Features -->
-                            <CheckBox Content="{DynamicResource LblEnableExertionDistortion}"
+                            <!-- G-force and stamina are no longer written to Game.log since Star Citizen 4.10 -->
+                            <CheckBox x:Name="CbEnableExertionDistortion"
+                                      Content="{DynamicResource LblEnableExertionDistortion}"
                                       IsChecked="{Binding Config.EnableExertionDistortion, UpdateSourceTrigger=PropertyChanged}"
+                                      IsEnabled="False"
                                       Foreground="{StaticResource TextPrimary}"
-                                      VerticalContentAlignment="Center" FontSize="12" Margin="0,8,0,8"/>
+                                      VerticalContentAlignment="Center" FontSize="12" Margin="0,8,0,2"/>
+                            <TextBlock x:Name="TxtExertionDistortionUnavailable"
+                                       Text="{DynamicResource LblExertionDistortionUnavailable}"
+                                       Foreground="{StaticResource TextSecondary}"
+                                       FontSize="11" TextWrapping="Wrap" Margin="22,0,0,8"/>
 
                             <CheckBox Content="{DynamicResource LblEnableRadioRepeaters}"
                                       IsChecked="{Binding Config.EnableRadioRepeaters, UpdateSourceTrigger=PropertyChanged}"
