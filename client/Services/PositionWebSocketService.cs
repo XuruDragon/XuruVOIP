@@ -33,7 +33,13 @@ file record PosPayload(
     [property: JsonPropertyName("z")] double Z,
     [property: JsonPropertyName("zone")] string Zone,
     [property: JsonPropertyName("container_id")] string ContainerID,
-    [property: JsonPropertyName("container_name")] string ContainerName);
+    [property: JsonPropertyName("container_name")] string ContainerName,
+    // Optional fields: omitted when unknown, ignored by servers that do not know them
+    [property: JsonPropertyName("parent_zone"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ParentZone,
+    [property: JsonPropertyName("parent_x"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ParentX,
+    [property: JsonPropertyName("parent_y"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ParentY,
+    [property: JsonPropertyName("parent_z"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? ParentZ,
+    [property: JsonPropertyName("shard"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Shard);
 
 file record MsgBase([property: JsonPropertyName("type")] string Type);
 
@@ -186,10 +192,36 @@ public class PositionWebSocketService : IAsyncDisposable
     public async Task SendPositionAsync(PlayerPosition pos)
     {
         if (!IsConnected) return;
+        await SendRawJsonAsync(SerializePosition(pos));
+    }
+
+    /// <summary>
+    /// JSON of the "pos" message. parent_zone/parent_x/parent_y/parent_z are only written when the parent frame
+    /// is known, and shard only when it is known.
+    /// </summary>
+    internal static string SerializePosition(PlayerPosition pos)
+    {
+        bool hasParent = pos.HasParent;
         var msg = new MsgPos("pos",
-            new PosPayload(pos.X, pos.Y, pos.Z, pos.Zone, pos.ContainerID, pos.ContainerName),
+            new PosPayload(pos.X, pos.Y, pos.Z, pos.Zone, pos.ContainerID, pos.ContainerName,
+                hasParent ? pos.ParentZone : null,
+                hasParent ? pos.ParentX : null,
+                hasParent ? pos.ParentY : null,
+                hasParent ? pos.ParentZ : null,
+                string.IsNullOrEmpty(pos.Shard) ? null : pos.Shard),
             pos.TsCapture);
-        await SendJsonAsync(msg);
+        return JsonSerializer.Serialize(msg);
+    }
+
+    /// <summary>
+    /// Tells the server that the local position is no longer valid (the player left the game world).
+    /// Servers that do not know this message ignore it.
+    /// </summary>
+    public async Task SendPositionClearAsync()
+    {
+        if (!IsConnected) return;
+        LogService.Info("Sending position_clear (position no longer valid)");
+        await SendJsonAsync(new MsgBase("position_clear"));
     }
 
     public async Task SetChannelAsync(string channel)
@@ -422,7 +454,9 @@ public class PositionWebSocketService : IAsyncDisposable
         }
     }
 
-    private async Task SendJsonAsync<T>(T msg)
+    private Task SendJsonAsync<T>(T msg) => SendRawJsonAsync(JsonSerializer.Serialize(msg));
+
+    private async Task SendRawJsonAsync(string json)
     {
         var ws = _ws;
         var connectionCts = _cts;
@@ -458,7 +492,6 @@ public class PositionWebSocketService : IAsyncDisposable
 
         try
         {
-            var json = JsonSerializer.Serialize(msg);
             var bytes = Encoding.UTF8.GetBytes(json);
             await ws.SendAsync(bytes, WebSocketMessageType.Text, true, timeoutCts.Token);
         }

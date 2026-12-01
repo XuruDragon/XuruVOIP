@@ -81,6 +81,9 @@
     <sys:String x:Key="OcrNoData">(暂无数据)</sys:String>
     <sys:String x:Key="OcrWaiting">正在等待星际公民...</sys:String>
     <sys:String x:Key="GameLogNoPosition">Game.log 中没有位置信息（星际公民 4.10+）：请选择 OCR 扫描器</sys:String>
+    <sys:String x:Key="LblUseGameLogConfirmation">使用 Game.log 确认位置（分片、退出游戏）</sys:String>
+    <sys:String x:Key="TipUseGameLogConfirmation">当 Game.log 可用时，服务器分片会随位置一起发送，不同分片的玩家不会在近距离语音中听到彼此；离开游戏世界或加入其他服务器后 10 秒内若未读取到新位置，位置将被清除。近距离语音无需 Game.log 也能工作。</sys:String>
+    <sys:String x:Key="LblShard">分片：{0}</sys:String>
     <sys:String x:Key="PanelLocationGameLog">位置 (Game.log)</sys:String>
 
     <!-- Settings: Audio -->

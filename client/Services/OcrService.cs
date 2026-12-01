@@ -311,40 +311,73 @@ public class OcrService : IDisposable
 
     private PlayerPosition? TryParse(string text)
     {
-        var parsedPositions = ParseOverlayLines(text);
+        var bestPos = SelectPosition(ParseOverlayLines(text));
+        if (bestPos == null) return null;
 
-        if (parsedPositions.Count == 0) return null;
+        LastPosition = bestPos;
+        return LastPosition;
+    }
 
-        // Choose the best position
-        PlayerPosition? bestPos = null;
-        foreach (var pos in parsedPositions)
+    /// <summary>
+    /// Chooses the local position among the overlay lines (innermost first) and fills its parent frame.
+    /// Returns null when there is no line.
+    /// </summary>
+    internal static PlayerPosition? SelectPosition(IReadOnlyList<PlayerPosition> lines)
+    {
+        if (lines.Count == 0) return null;
+
+        int best = -1;
+        for (int i = 0; i < lines.Count; i++)
         {
-            if (!IsTooSpecific(pos.Zone) && !IsTooLarge(pos.Zone))
+            if (!IsTooSpecific(lines[i].Zone) && !IsTooLarge(lines[i].Zone))
             {
-                bestPos = pos;
+                best = i;
                 break;
             }
         }
 
-        if (bestPos == null)
+        if (best < 0)
         {
-            foreach (var pos in parsedPositions)
+            for (int i = 0; i < lines.Count; i++)
             {
-                if (!IsTooLarge(pos.Zone))
+                if (!IsTooLarge(lines[i].Zone))
                 {
-                    bestPos = pos;
+                    best = i;
                     break;
                 }
             }
         }
 
-        if (bestPos == null)
-        {
-            bestPos = parsedPositions[0];
-        }
+        if (best < 0) best = 0;
 
-        LastPosition = bestPos;
-        return LastPosition;
+        var pos = lines[best];
+        int parent = FindParentLine(lines, best);
+        if (parent >= 0)
+        {
+            pos.ParentZone = lines[parent].Zone;
+            pos.ParentX = lines[parent].X;
+            pos.ParentY = lines[parent].Y;
+            pos.ParentZ = lines[parent].Z;
+        }
+        return pos;
+    }
+
+    /// <summary>
+    /// Index of the parent frame of line <paramref name="chosen"/>: the first following line that is a planet or
+    /// object container frame (normalized zone starting with "ooc_"), else the first following solar system line.
+    /// Returns -1 when there is none.
+    /// </summary>
+    internal static int FindParentLine(IReadOnlyList<PlayerPosition> lines, int chosen)
+    {
+        for (int i = chosen + 1; i < lines.Count; i++)
+        {
+            if (lines[i].Zone.StartsWith("ooc_", StringComparison.Ordinal)) return i;
+        }
+        for (int i = chosen + 1; i < lines.Count; i++)
+        {
+            if (lines[i].Zone.StartsWith("solarsystem", StringComparison.Ordinal)) return i;
+        }
+        return -1;
     }
 
     public bool? ScanHelmetCompass(int monitorIndex, GameDetectionService.RECT? gameRect = null)

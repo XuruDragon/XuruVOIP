@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -105,6 +106,30 @@ public class GameDetectionService : IDisposable
     public event Action<double>? ExertionReceived;
     public event Action<IntercomDegradationState>? IntercomStateChanged;
     public event Action<string, string>? ChatReceived;
+
+    /// <summary>
+    /// Raised (on the watcher thread) when the Game.log session state changes: join, shard update, leave,
+    /// state recovered from existing log content when the log is opened, or session forgotten on game exit.
+    /// </summary>
+    public event Action<GameLogSessionSnapshot>? GameLogSessionChanged;
+
+    /// <summary>Maximum amount of existing Game.log content scanned when the log is opened.</summary>
+    internal const long SessionBacklogBytes = 16L * 1024 * 1024;
+
+    private readonly GameLogSessionTracker _session = new();
+    private readonly object _sessionLock = new();
+
+    /// <summary>Current Game.log session state (kind None). Safe to call from any thread.</summary>
+    public GameLogSessionSnapshot GameLogSession
+    {
+        get
+        {
+            lock (_sessionLock)
+            {
+                return _session.Snapshot(GameLogSessionEvent.None);
+            }
+        }
+    }
 
     private static readonly Regex HelmetRegex = new(
         @"<AttachmentReceived>\s+Player\[(?<player>[^\]]+)\]\s+Attachment\[(?<att>[^\]]+)\]\s+Status\[(?<status>[^\]]+)\]\s+Port\[(?<port>[^\]]+)\]",
@@ -271,6 +296,7 @@ public class GameDetectionService : IDisposable
                     if (!currentlyRunning)
                     {
                         CloseLogFile();
+                        ResetSession();
                         lastLogPath = null;
                         _isPowerOffline = false;
                         _isQuantumActive = false;
@@ -352,6 +378,11 @@ public class GameDetectionService : IDisposable
             // Delete sharing lets the game rotate or recreate Game.log while it is open here.
             _logStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             _logReader = new StreamReader(_logStream, System.Text.Encoding.UTF8);
+
+            // Live events are only read from the end, but the session state (shard, left the world) is recovered
+            // from the existing content so a client started after joining still knows its shard.
+            RecoverSession(_logStream);
+
             _logStream.Seek(0, SeekOrigin.End); // Start from the end of the log to capture only live entries
             _logReader.DiscardBufferedData();
             _lineAssembler.Reset();
@@ -361,6 +392,80 @@ public class GameDetectionService : IDisposable
         {
             LogService.Info($"Could not open Game.log '{path}': {ex.Message}");
             CloseLogFile();
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds the session state from the last <see cref="SessionBacklogBytes"/> of the log without raising
+    /// helmet or other live events, then reports it with <see cref="GameLogSessionEvent.Recovered"/>.
+    /// </summary>
+    private void RecoverSession(Stream stream)
+    {
+        GameLogSessionSnapshot snapshot;
+        try
+        {
+            var lines = ReadBacklogLines(stream, SessionBacklogBytes);
+            lock (_sessionLock)
+            {
+                _session.Recover(lines);
+                snapshot = _session.Snapshot(GameLogSessionEvent.Recovered);
+            }
+        }
+        catch (Exception ex)
+        {
+            LogService.Info($"Game.log session scan failed: {ex.Message}");
+            lock (_sessionLock)
+            {
+                _session.Reset();
+                snapshot = _session.Snapshot(GameLogSessionEvent.Recovered);
+            }
+        }
+        LogService.Info($"Game.log session recovered: shard='{snapshot.Shard}', inWorld={snapshot.InWorld}, ended={snapshot.SessionEnded}");
+        GameLogSessionChanged?.Invoke(snapshot);
+    }
+
+    /// <summary>
+    /// Reads the complete lines of the last <paramref name="maxBytes"/> of <paramref name="stream"/>. When the scan
+    /// starts in the middle of the file, the first (partial) line is dropped. The stream position is left at the
+    /// end of what was read. Lines are produced lazily so the backlog is never held in memory at once.
+    /// </summary>
+    internal static IEnumerable<string> ReadBacklogLines(Stream stream, long maxBytes)
+    {
+        long length = stream.Length;
+        long start = Math.Max(0, length - maxBytes);
+        stream.Seek(start, SeekOrigin.Begin);
+
+        using var reader = new StreamReader(stream, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 65536, leaveOpen: true);
+        bool skipFirst = start > 0;
+        string? line;
+        while ((line = reader.ReadLine()) != null)
+        {
+            if (skipFirst)
+            {
+                skipFirst = false;
+                continue;
+            }
+            yield return line;
+        }
+    }
+
+    /// <summary>Forgets the session when the game exits; reports LeftWorld when the player was in the world.</summary>
+    private void ResetSession()
+    {
+        GameLogSessionSnapshot? snapshot = null;
+        lock (_sessionLock)
+        {
+            bool wasInWorld = _session.InWorld;
+            bool hadState = wasInWorld || _session.Shard.Length > 0 || _session.SessionEnded;
+            _session.Reset();
+            if (hadState)
+            {
+                snapshot = _session.Snapshot(wasInWorld ? GameLogSessionEvent.LeftWorld : GameLogSessionEvent.ShardChanged);
+            }
+        }
+        if (snapshot != null)
+        {
+            GameLogSessionChanged?.Invoke(snapshot);
         }
     }
 
@@ -408,6 +513,23 @@ public class GameDetectionService : IDisposable
 
     private void ProcessLogLine(string line)
     {
+        // 0. Session state (shard, join, leave)
+        GameLogSessionSnapshot? session = null;
+        lock (_sessionLock)
+        {
+            var kind = _session.ProcessLine(line);
+            if (kind != GameLogSessionEvent.None)
+            {
+                session = _session.Snapshot(kind);
+            }
+        }
+        if (session != null)
+        {
+            LogService.Info($"Game.log session event {session.Kind}: shard='{session.Shard}'");
+            GameLogSessionChanged?.Invoke(session);
+            return;
+        }
+
         // 1. Check for position log line (GRTPR)
         // Star Citizen 4.9 and earlier only: 4.10 no longer writes player coordinates to Game.log.
         // Parsed with the OCR parser so zone names are normalized the same way for both sources.

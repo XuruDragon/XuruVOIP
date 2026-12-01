@@ -81,6 +81,9 @@
     <sys:String x:Key="OcrNoData">(sem dados ainda)</sys:String>
     <sys:String x:Key="OcrWaiting">Aguardando SC...</sys:String>
     <sys:String x:Key="GameLogNoPosition">Sem posição no Game.log (Star Citizen 4.10+): selecione o leitor OCR</sys:String>
+    <sys:String x:Key="LblUseGameLogConfirmation">Confirmar a posição com o Game.log (shard, saída do jogo)</sys:String>
+    <sys:String x:Key="TipUseGameLogConfirmation">Quando o Game.log está disponível, o shard do servidor é enviado com a posição para que jogadores em shards diferentes não se ouçam por proximidade, e a posição é apagada se nenhuma nova posição for lida em até 10 segundos após sair do mundo do jogo ou entrar em outro servidor. O áudio de proximidade funciona sem o Game.log.</sys:String>
+    <sys:String x:Key="LblShard">Shard: {0}</sys:String>
     <sys:String x:Key="PanelLocationGameLog">Localização (Game.log)</sys:String>
 
     <!-- Settings: Audio -->
