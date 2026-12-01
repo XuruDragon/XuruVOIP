@@ -252,9 +252,19 @@
                     <Border Background="{DynamicResource BgElevated}" CornerRadius="12"
                             Padding="14,10" Margin="0,0,0,14">
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource PanelLocation}"
-                                       Foreground="{StaticResource TextSecondary}"
-                                       FontSize="11" Margin="0,0,0,4"/>
+                            <TextBlock Foreground="{StaticResource TextSecondary}"
+                                       FontSize="11" Margin="0,0,0,4">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="{DynamicResource PanelLocation}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding UsesGameLogPosition}" Value="True">
+                                                <Setter Property="Text" Value="{DynamicResource PanelLocationGameLog}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                             <TextBlock x:Name="ZoneText" Text="{Binding CurrentZone}"
                                        Foreground="{DynamicResource Accent}"
                                        FontSize="13" FontWeight="SemiBold"

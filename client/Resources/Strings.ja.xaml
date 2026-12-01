@@ -9,7 +9,7 @@
     <!-- Main Window Panels -->
     <sys:String x:Key="PanelStatus">ステータス</sys:String>
     <sys:String x:Key="PanelMicrophone">マイク</sys:String>
-    <sys:String x:Key="PanelLocation">位置 (Star Citizen OCR)</sys:String>
+    <sys:String x:Key="PanelLocation">位置 (OCR)</sys:String>
     <sys:String x:Key="PanelRadioChannel">アクティブな無線チャンネル</sys:String>
     <sys:String x:Key="PanelHelmet">ヘルメットの状態</sys:String>
     <sys:String x:Key="FooterText">XuruVoip クライアント · Star Citizen VOIP</sys:String>
@@ -70,9 +70,9 @@
     <!-- Settings: OCR -->
     <sys:String x:Key="LblPosSource">位置追跡ソース</sys:String>
     <sys:String x:Key="OptOcr">OCR 画面スキャナー</sys:String>
-    <sys:String x:Key="OptGrtpr">Game.log リーダー (GRTPR)</sys:String>
+    <sys:String x:Key="OptGrtpr">Game.log リーダー (GRTPR、Star Citizen 4.9 以前)</sys:String>
     <sys:String x:Key="LblGrtprActive">Game.log リーダー (GRTPR) 有効</sys:String>
-    <sys:String x:Key="LblGrtprDesc">位置座標はStar CitizenのGame.logファイルから直接読み取られます。これには、「全般 (General)」設定タブでGame.logのパスを入力し、ゲーム内デバッグ機能「r_DisplayInfo 1」（または 3）もしくは「r_DisplaySessionInfo = 3」（または 1）を（user.cfgまたはゲーム内コンソールで）有効にする必要があります。システムリソースを節約するため、Tesseract OCRは完全に無効化されます。</sys:String>
+    <sys:String x:Key="LblGrtprDesc">Star Citizen の Game.log ファイル（「全般」設定タブでパスを指定）から位置座標を読み取ります。Star Citizen 4.10 以降はプレイヤー座標を Game.log に書き込まなくなったため、このソースは以前のバージョンでのみ動作します。現在のバージョンでは OCR 画面スキャナーを使用してください。このソースの選択中は Tesseract OCR が無効になります。</sys:String>
     <sys:String x:Key="LblMonitor">モニター</sys:String>
     <sys:String x:Key="LblOcrInterval">OCR 間隔 (ms)</sys:String>
     <sys:String x:Key="BtnDefineRegion">📐  スキャン範囲を定義</sys:String>
@@ -80,6 +80,8 @@
     <sys:String x:Key="LblCurrentRegion">現在の範囲:</sys:String>
     <sys:String x:Key="OcrNoData">(データなし)</sys:String>
     <sys:String x:Key="OcrWaiting">SCの起動を待機中...</sys:String>
+    <sys:String x:Key="GameLogNoPosition">Game.log に位置情報がありません (Star Citizen 4.10+)：OCR スキャナーを選択してください</sys:String>
+    <sys:String x:Key="PanelLocationGameLog">位置 (Game.log)</sys:String>
 
     <!-- Settings: Audio -->
     <sys:String x:Key="LblEnableSpatialAudio">3D空間オーディオを有効にする</sys:String>

@@ -123,6 +123,12 @@ public class ConfigService
                     needsSave = true;
                 }
 
+                if (MigratePositionSource(Config))
+                {
+                    LogService.Info("Position Tracking: switched from Game.log Reader to OCR (Star Citizen 4.10+ no longer logs player coordinates).");
+                    needsSave = true;
+                }
+
                 if (EnsureCompanionToken(Config))
                 {
                     needsSave = true;
@@ -144,7 +150,7 @@ public class ConfigService
         }
         catch (Exception ex)
         {
-            Config = new AppConfig { Hwid = GetOrCreateHwid() };
+            Config = new AppConfig { Hwid = GetOrCreateHwid(), PositionSourceMigrated410 = true };
             EnsureCompanionToken(Config);
             LogService.Error("Failed to load configuration", ex);
         }
@@ -172,7 +178,7 @@ public class ConfigService
     private static AppConfig CreateDefaultConfig()
     {
         // Auto-generate HWID on first launch
-        var config = new AppConfig { Hwid = GetOrCreateHwid() };
+        var config = new AppConfig { Hwid = GetOrCreateHwid(), PositionSourceMigrated410 = true };
         EnsureCompanionToken(config);
         return config;
     }
@@ -296,6 +302,19 @@ public class ConfigService
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// One-time switch from the Game.log reader to OCR. The Game.log reader used to be the default, but
+    /// Star Citizen 4.10 stopped writing player coordinates to Game.log, so it no longer yields a position.
+    /// Returns true when the config was changed.
+    /// </summary>
+    internal static bool MigratePositionSource(AppConfig config)
+    {
+        if (config.PositionSourceMigrated410) return false;
+        config.PositionSourceMigrated410 = true;
+        config.UseGrtpr = false;
+        return true;
     }
 
     /// <summary>Generates the companion installation token when it is missing. Returns true when it was generated.</summary>

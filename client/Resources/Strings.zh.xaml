@@ -9,7 +9,7 @@
     <!-- Main Window Panels -->
     <sys:String x:Key="PanelStatus">状态</sys:String>
     <sys:String x:Key="PanelMicrophone">麦克风</sys:String>
-    <sys:String x:Key="PanelLocation">位置 (星际公民 OCR)</sys:String>
+    <sys:String x:Key="PanelLocation">位置 (OCR)</sys:String>
     <sys:String x:Key="PanelRadioChannel">当前电台频道</sys:String>
     <sys:String x:Key="PanelHelmet">头盔状态</sys:String>
     <sys:String x:Key="FooterText">XuruVoip 客户端 · 星际公民语音系统</sys:String>
@@ -70,9 +70,9 @@
     <!-- Settings: OCR -->
     <sys:String x:Key="LblPosSource">位置追踪源</sys:String>
     <sys:String x:Key="OptOcr">OCR 屏幕扫描器</sys:String>
-    <sys:String x:Key="OptGrtpr">Game.log 日志读取器 (GRTPR)</sys:String>
+    <sys:String x:Key="OptGrtpr">Game.log 日志读取器 (GRTPR，星际公民 4.9 及更早版本)</sys:String>
     <sys:String x:Key="LblGrtprActive">Game.log 读取器 (GRTPR) 已激活</sys:String>
-    <sys:String x:Key="LblGrtprDesc">位置坐标将直接从星际公民 (Star Citizen) 的 Game.log 文件中读取。这需要您在“常规 (General)”设置选项卡中填入 Game.log 路径，并在游戏内启用调试功能 "r_DisplayInfo 1" (或 3) 或 "r_DisplaySessionInfo = 3" (或 1)（可在 user.cfg 或游戏控制台中设置）。此时 Tesseract OCR 引擎已被完全禁用以节省系统资源。</sys:String>
+    <sys:String x:Key="LblGrtprDesc">从星际公民的 Game.log 文件（路径在“常规”设置选项卡中填写）读取位置坐标。自 4.10 版本起，星际公民不再将玩家坐标写入 Game.log，因此此来源仅适用于更早的游戏版本。当前版本请使用 OCR 屏幕扫描器。选择此来源时 Tesseract OCR 将被禁用。</sys:String>
     <sys:String x:Key="LblMonitor">显示器</sys:String>
     <sys:String x:Key="LblOcrInterval">OCR 扫描间隔 (毫秒)</sys:String>
     <sys:String x:Key="BtnDefineRegion">📐  定义扫描区域</sys:String>
@@ -80,6 +80,8 @@
     <sys:String x:Key="LblCurrentRegion">当前区域:</sys:String>
     <sys:String x:Key="OcrNoData">(暂无数据)</sys:String>
     <sys:String x:Key="OcrWaiting">正在等待星际公民...</sys:String>
+    <sys:String x:Key="GameLogNoPosition">Game.log 中没有位置信息（星际公民 4.10+）：请选择 OCR 扫描器</sys:String>
+    <sys:String x:Key="PanelLocationGameLog">位置 (Game.log)</sys:String>
 
     <!-- Settings: Audio -->
     <sys:String x:Key="LblEnableSpatialAudio">启用3D空间音频</sys:String>

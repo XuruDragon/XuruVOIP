@@ -9,7 +9,7 @@
     <!-- Fenêtre principale -->
     <sys:String x:Key="PanelStatus">Statut</sys:String>
     <sys:String x:Key="PanelMicrophone">Microphone</sys:String>
-    <sys:String x:Key="PanelLocation">Position (Star Citizen OCR)</sys:String>
+    <sys:String x:Key="PanelLocation">Position (OCR)</sys:String>
     <sys:String x:Key="PanelRadioChannel">Canal Radio Actif</sys:String>
     <sys:String x:Key="PanelHelmet">Statut du Casque</sys:String>
     <sys:String x:Key="FooterText">Client XuruVoip · VOIP Star Citizen</sys:String>
@@ -70,9 +70,9 @@
     <!-- Paramètres : OCR -->
     <sys:String x:Key="LblPosSource">Source de Suivi de Position</sys:String>
     <sys:String x:Key="OptOcr">Scanner d'Écran OCR</sys:String>
-    <sys:String x:Key="OptGrtpr">Lecteur Game.log (GRTPR)</sys:String>
+    <sys:String x:Key="OptGrtpr">Lecteur Game.log (GRTPR, Star Citizen 4.9 et antérieur)</sys:String>
     <sys:String x:Key="LblGrtprActive">Lecteur Game.log (GRTPR) Actif</sys:String>
-    <sys:String x:Key="LblGrtprDesc">Les coordonnées de position seront lues directement depuis le fichier Game.log de Star Citizen. Cela nécessite que le chemin du Game.log soit renseigné dans l'onglet Général des paramètres, et que la fonction de débogage en jeu "r_DisplayInfo 1" (ou 3) ou "r_DisplaySessionInfo = 3" (ou 1) soit activée (dans user.cfg ou la console du jeu). L'OCR Tesseract est complètement désactivé pour économiser les ressources système.</sys:String>
+    <sys:String x:Key="LblGrtprDesc">Lit les coordonnées de position dans le fichier Game.log de Star Citizen (chemin renseigné dans l'onglet Général des paramètres). Depuis la version 4.10, Star Citizen n'écrit plus les coordonnées du joueur dans Game.log : cette source ne fonctionne qu'avec les versions antérieures. Utilisez le scanner d'écran OCR avec les versions actuelles. L'OCR Tesseract est désactivé tant que cette source est sélectionnée.</sys:String>
     <sys:String x:Key="LblMonitor">Écran</sys:String>
     <sys:String x:Key="LblOcrInterval">Intervalle OCR (ms)</sys:String>
     <sys:String x:Key="BtnDefineRegion">📐  Définir la zone de scan</sys:String>
@@ -80,6 +80,8 @@
     <sys:String x:Key="LblCurrentRegion">Zone actuelle :</sys:String>
     <sys:String x:Key="OcrNoData">(aucune donnée)</sys:String>
     <sys:String x:Key="OcrWaiting">En attente de SC...</sys:String>
+    <sys:String x:Key="GameLogNoPosition">Aucune position dans Game.log (Star Citizen 4.10+) : choisissez le scanner OCR</sys:String>
+    <sys:String x:Key="PanelLocationGameLog">Position (Game.log)</sys:String>
 
     <!-- Paramètres : Audio -->
     <sys:String x:Key="LblEnableSpatialAudio">Activer l'audio spatial 3D</sys:String>
