@@ -359,6 +359,7 @@ For players with custom cockpit simulator setups (sim-pits) or external displays
 ### Players in neighbouring zones
 * The 4.10 overlay shows several zone lines (local zone, planet or object container, solar system, root). The client sends the local position and, in addition, the position in the enclosing frame (the planet or object container line, else the solar system line).
 * Players in the same zone are compared with their local coordinates. Players in different zones of the same planet or container are compared with their positions in that enclosing frame, so they can hear each other across a zone boundary. In that case the distance is exact but the direction of the voice is approximate. Players without a shared frame are not in proximity.
+* The HUD radar, the companion tactical map and the nearest-player search for calls apply the same rule, so they show exactly the players you can hear in proximity (same shard, same zone or same enclosing frame).
 
 ### My hotkeys do nothing
 * Hotkeys other than push-to-talk only work while Star Citizen is the active window. Uncheck **Hotkeys only when Star Citizen is focused** in Settings -> **Hotkeys** to use them everywhere.
