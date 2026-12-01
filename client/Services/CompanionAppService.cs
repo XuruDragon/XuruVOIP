@@ -190,13 +190,23 @@ public class CompanionAppService : IDisposable
         if (mapEnabled)
         {
             remotePositions = new Dictionary<string, object>();
+            var local = _viewModel.LastSentPos;
             foreach (var kvp in _viewModel.RemotePositions)
             {
+                // Offsets follow the server proximity rule; players without a shared frame are left out
+                if (local == null || local.IsEmpty ||
+                    !ProximityFrame.TryGetOffset(kvp.Value, local, out double dx, out double dy, out double dz))
+                {
+                    continue;
+                }
                 remotePositions[kvp.Key] = new
                 {
                     x = kvp.Value.X,
                     y = kvp.Value.Y,
                     z = kvp.Value.Z,
+                    dx,
+                    dy,
+                    dz,
                     zone = kvp.Value.Zone,
                     containerId = kvp.Value.ContainerID,
                     containerName = kvp.Value.ContainerName
@@ -1870,10 +1880,9 @@ public class CompanionAppService : IDisposable
                     const scale = radius / currentRange;
                     Object.keys(remotePositions).forEach(name => {
                         const rp = remotePositions[name];
-                        if (rp.zone !== localPos.zone) return;
-                        
-                        const dx = rp.x - localPos.x;
-                        const dy = rp.y - localPos.y;
+                        // dx/dy are computed by the client with the server proximity rule
+                        const dx = rp.dx;
+                        const dy = rp.dy;
                         const dist = Math.sqrt(dx*dx + dy*dy);
                         if (dist > currentRange) return; // out of range
 

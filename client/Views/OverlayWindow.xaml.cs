@@ -425,11 +425,8 @@ public partial class OverlayWindow : Window
             string remoteName = kvp.Key;
             var remotePos = kvp.Value;
 
-            // Only show players in the same zone/compartment layout
-            if (remotePos.Zone != localPos.Zone) continue;
-
-            double dx = remotePos.X - localPos.X;
-            double dy = remotePos.Y - localPos.Y;
+            // Only show players the server considers comparable (same shard, shared zone or parent frame)
+            if (!ProximityFrame.TryGetOffset(remotePos, localPos, out double dx, out double dy, out _)) continue;
             double dist = Math.Sqrt(dx * dx + dy * dy);
 
             if (dist > range) continue; // Out of radar range

@@ -936,29 +936,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
                             if (player.TryGetProperty("pos", out var posEl) && posEl.ValueKind == JsonValueKind.Object)
                             {
-                                double x = posEl.GetProperty("x").GetDouble();
-                                double y = posEl.GetProperty("y").GetDouble();
-                                double z = posEl.GetProperty("z").GetDouble();
-                                string zone = posEl.GetProperty("zone").GetString() ?? "";
-                                string containerId = "";
-                                if (posEl.TryGetProperty("container_id", out var cIdEl))
-                                {
-                                    containerId = cIdEl.GetString() ?? "";
-                                }
-                                string containerName = "";
-                                if (posEl.TryGetProperty("container_name", out var cNameEl))
-                                {
-                                    containerName = cNameEl.GetString() ?? "";
-                                }
-                                _remotePositions[name] = new PlayerPosition 
-                                { 
-                                    X = x, 
-                                    Y = y, 
-                                    Z = z, 
-                                    Zone = zone,
-                                    ContainerID = containerId,
-                                    ContainerName = containerName
-                                };
+                                _remotePositions[name] = ProximityFrame.ParseServerPosition(posEl);
                             }
 
                             if (player.TryGetProperty("helmet_on", out var helmEl))
@@ -1027,29 +1005,10 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                         doc.RootElement.TryGetProperty("pos", out var posEl))
                     {
                         string remoteName = nameEl.GetString() ?? "";
-                        double x = posEl.GetProperty("x").GetDouble();
-                        double y = posEl.GetProperty("y").GetDouble();
-                        double z = posEl.GetProperty("z").GetDouble();
-                        string zone = posEl.GetProperty("zone").GetString() ?? "";
-                        string containerId = "";
-                        if (posEl.TryGetProperty("container_id", out var cIdEl))
+                        if (posEl.ValueKind == JsonValueKind.Object)
                         {
-                            containerId = cIdEl.GetString() ?? "";
+                            _remotePositions[remoteName] = ProximityFrame.ParseServerPosition(posEl);
                         }
-                        string containerName = "";
-                        if (posEl.TryGetProperty("container_name", out var cNameEl))
-                        {
-                            containerName = cNameEl.GetString() ?? "";
-                        }
-                        _remotePositions[remoteName] = new PlayerPosition 
-                        { 
-                            X = x, 
-                            Y = y, 
-                            Z = z, 
-                            Zone = zone,
-                            ContainerID = containerId,
-                            ContainerName = containerName
-                        };
                     }
                 }
                 else if (type == "position_clear")
@@ -2960,12 +2919,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
         foreach (var kvp in _remotePositions)
         {
-            var remotePos = kvp.Value;
-            if (remotePos.Zone != localPos.Zone) continue;
-
-            double dx = remotePos.X - localPos.X;
-            double dy = remotePos.Y - localPos.Y;
-            double dz = remotePos.Z - localPos.Z;
+            if (!ProximityFrame.TryGetOffset(kvp.Value, localPos, out double dx, out double dy, out double dz)) continue;
             double dist = Math.Sqrt(dx * dx + dy * dy + dz * dz);
 
             if (dist <= 5000.0 && dist < minDistance)
