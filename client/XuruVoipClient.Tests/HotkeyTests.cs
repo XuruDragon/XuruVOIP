@@ -18,6 +18,7 @@ public class HotkeyTests
     {
         // GIVEN
         await using var vm = new MainViewModel();
+        vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.PttProximityKey = "CapsLock";
         vm.Config.Config.PttRadioKey = "NumPad1";
         vm.Config.Config.PttProfileKey = "NumPad2";
@@ -46,6 +47,7 @@ public class HotkeyTests
     {
         // GIVEN
         await using var vm = new MainViewModel();
+        vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.MuteProximityKey = "M";
         
         // WHEN (Default MuteProximityKey is "M")
@@ -68,6 +70,7 @@ public class HotkeyTests
     {
         // GIVEN
         await using var vm = new MainViewModel();
+        vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.MuteAudioProximityKey = "K";
         Assert.False(vm.AudioProximityMuted);
         
@@ -91,6 +94,7 @@ public class HotkeyTests
     {
         // GIVEN
         await using var vm = new MainViewModel();
+        vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.MuteAudioRadioKey = "L";
         Assert.False(vm.AudioRadioMuted);
         
@@ -114,6 +118,7 @@ public class HotkeyTests
     {
         // GIVEN
         await using var vm = new MainViewModel();
+        vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.MuteAudioProfileKey = "U";
         Assert.False(vm.AudioProfileMuted);
         
@@ -137,6 +142,7 @@ public class HotkeyTests
     {
         // GIVEN
         await using var vm = new MainViewModel();
+        vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.AudioMode = AudioMode.PTT;
         vm.Config.Config.PttProximityKey = "Capital";
         vm.Config.Config.PttRadioKey = "NumPad1";
@@ -180,6 +186,7 @@ public class HotkeyTests
     {
         // GIVEN
         await using var vm = new MainViewModel();
+        vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.InitiateHailKey = "I";
         vm.Config.Config.AcceptHailKey = "O";
         vm.Config.Config.DeclineHailKey = "X";
@@ -211,6 +218,7 @@ public class HotkeyTests
     {
         // GIVEN
         await using var vm = new MainViewModel();
+        vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.HelmetToggleKey = "Ctrl + Alt + H";
         var initialState = vm.IsHelmetOn;
 

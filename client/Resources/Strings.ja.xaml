@@ -318,6 +318,8 @@
 
     <sys:String x:Key="LblEnableTts">テキスト読み上げ（TTS）アクセシビリティリレーを有効にする</sys:String>
     <sys:String x:Key="LblEnablePttLatch">プッシュ・トゥ・トークのラッチモードを有効にする</sys:String>
+    <sys:String x:Key="LblHotkeysOnlyWhenGameFocused">Star Citizen がフォーカスされているときのみホットキーを有効にする</sys:String>
+    <sys:String x:Key="TipHotkeysOnlyWhenGameFocused">別のウィンドウがアクティブな間は、切り替え・アクション用ホットキー（ヘルメット、ミュート、無線、通話、音声コマンド）を無視します。プッシュ・トゥ・トークのキーは常に動作します。</sys:String>
     <sys:String x:Key="LblEnableNoiseGate">マイクのノイズゲートを有効にする</sys:String>
     <sys:String x:Key="LblHailRingtoneProfile">呼び出し音プロファイル</sys:String>
     <sys:String x:Key="LblNoiseGateThreshold">ノイズゲートのしきい値: </sys:String>

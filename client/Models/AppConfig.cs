@@ -53,6 +53,18 @@ public class AppConfig
     public bool WhisperModeActive { get; set; } = false;
     public string WhisperModeHotkey { get; set; } = "Alt + W";
 
+    /// <summary>
+    /// When true, toggle and action hotkeys (helmet, mutes, radio cycle, hails, whisper mode, voice commands)
+    /// only fire while the Star Citizen window is in the foreground. Push-to-talk keys always work.
+    /// </summary>
+    public bool HotkeysOnlyWhenGameFocused { get; set; } = true;
+
+    /// <summary>
+    /// When true, synthetic key events sent by other software (macro or joystick tools) can trigger hotkeys.
+    /// On by default because such tools commonly send push-to-talk. Keys sent by this app never trigger hotkeys.
+    /// </summary>
+    public bool AllowInjectedHotkeys { get; set; } = true;
+
     // --- Audio Devices & Gain ---
     public int InputDeviceIndex { get; set; } = 0;
     public double InputGainDb { get; set; } = 0.0;   // -20 to +20 dB
