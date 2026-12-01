@@ -2611,47 +2611,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 CalibrationConfidence = result.Similarity;
                 if (result.Action != VoiceCommandAction.None)
                 {
-                    string actionLabel = result.Action switch
-                    {
-                        VoiceCommandAction.VisorToggle => Application.Current?.TryFindResource("LblHelmetToggle") as string ?? "Visor Toggle",
-                        VoiceCommandAction.MicMuteProximity => "Mute Proximity",
-                        VoiceCommandAction.MicUnmuteProximity => "Unmute Proximity",
-                        VoiceCommandAction.MicMuteRadio => "Mute Radio",
-                        VoiceCommandAction.MicUnmuteRadio => "Unmute Radio",
-                        VoiceCommandAction.MicMuteProfile => "Mute Profile",
-                        VoiceCommandAction.MicUnmuteProfile => "Unmute Profile",
-                        VoiceCommandAction.MicMuteAll => "Mute All",
-                        VoiceCommandAction.MicUnmuteAll => "Unmute All",
-                        VoiceCommandAction.RadioChannelSwitch => $"Channel: {result.TargetChannel}",
-                        VoiceCommandAction.VoiceChangerProfile => $"Voice Changer: {result.TargetProfile}",
-                        VoiceCommandAction.ShipPowerToggle => "Toggle Ship Power",
-                        VoiceCommandAction.ShipDoorsToggle => "Toggle Ship Doors",
-                        VoiceCommandAction.ShipShieldsFront => "Shields Forward",
-                        VoiceCommandAction.ShipLandingGearToggle => "Toggle Landing Gear",
-                        VoiceCommandAction.ShipEnginesToggle => "Toggle Engines",
-                        VoiceCommandAction.ShipWeaponsToggle => "Toggle Weapons",
-                        VoiceCommandAction.ShipShieldsToggle => "Toggle Shields",
-                        VoiceCommandAction.ShipShieldsReset => "Equalize Shields",
-                        VoiceCommandAction.ShipVtolToggle => "Toggle VTOL",
-                        VoiceCommandAction.ShipQuantumSpool => "Spool Quantum Drive",
-                        VoiceCommandAction.ShipCruiseControl => "Toggle Cruise Control",
-                        VoiceCommandAction.ShipLandingRequest => "Request Landing",
-                        VoiceCommandAction.ShipFlyMode => "Flight Mode",
-                        VoiceCommandAction.ShipScanMode => "Scanning Mode",
-                        VoiceCommandAction.ShipMiningMode => "Mining Mode",
-                        VoiceCommandAction.ShipSalvageMode => "Salvage Mode",
-                        VoiceCommandAction.ShipPowerWeapons => "Power Weapons",
-                        VoiceCommandAction.ShipPowerShields => "Power Shields",
-                        VoiceCommandAction.ShipPowerEngines => "Power Engines",
-                        VoiceCommandAction.ShipPowerReset => "Balance Power",
-                        VoiceCommandAction.ShipDecoy => "Launch Decoy",
-                        VoiceCommandAction.ShipNoise => "Launch Noise",
-                        VoiceCommandAction.ShipLights => "Toggle Lights",
-                        VoiceCommandAction.ShipPrepareForLanding => "Prepare for Landing",
-                        VoiceCommandAction.ShipPrepareForCombat => "Prepare for Combat",
-                        VoiceCommandAction.CustomMacro => result.MatchedMacro != null ? result.MatchedMacro.Name : "Custom Macro",
-                        _ => result.Action.ToString()
-                    };
+                    string actionLabel = GetVoiceCommandActionLabel(result, result.Action.ToString());
                     CalibrationMatchedAction = actionLabel;
                 }
                 else
@@ -2666,47 +2626,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         {
             if (result.Action != VoiceCommandAction.None)
             {
-                string actionLabel = result.Action switch
-                {
-                    VoiceCommandAction.VisorToggle => Application.Current?.TryFindResource("LblHelmetToggle") as string ?? "Visor Toggle",
-                    VoiceCommandAction.MicMuteProximity => "Mute Proximity",
-                    VoiceCommandAction.MicUnmuteProximity => "Unmute Proximity",
-                    VoiceCommandAction.MicMuteRadio => "Mute Radio",
-                    VoiceCommandAction.MicUnmuteRadio => "Unmute Radio",
-                    VoiceCommandAction.MicMuteProfile => "Mute Profile",
-                    VoiceCommandAction.MicUnmuteProfile => "Unmute Profile",
-                    VoiceCommandAction.MicMuteAll => "Mute All",
-                    VoiceCommandAction.MicUnmuteAll => "Unmute All",
-                    VoiceCommandAction.RadioChannelSwitch => $"Channel: {result.TargetChannel}",
-                    VoiceCommandAction.VoiceChangerProfile => $"Voice Changer: {result.TargetProfile}",
-                    VoiceCommandAction.ShipPowerToggle => "Toggle Ship Power",
-                    VoiceCommandAction.ShipDoorsToggle => "Toggle Ship Doors",
-                    VoiceCommandAction.ShipShieldsFront => "Shields Forward",
-                    VoiceCommandAction.ShipLandingGearToggle => "Toggle Landing Gear",
-                    VoiceCommandAction.ShipEnginesToggle => "Toggle Engines",
-                    VoiceCommandAction.ShipWeaponsToggle => "Toggle Weapons",
-                    VoiceCommandAction.ShipShieldsToggle => "Toggle Shields",
-                    VoiceCommandAction.ShipShieldsReset => "Equalize Shields",
-                    VoiceCommandAction.ShipVtolToggle => "Toggle VTOL",
-                    VoiceCommandAction.ShipQuantumSpool => "Spool Quantum Drive",
-                    VoiceCommandAction.ShipCruiseControl => "Toggle Cruise Control",
-                    VoiceCommandAction.ShipLandingRequest => "Request Landing",
-                    VoiceCommandAction.ShipFlyMode => "Flight Mode",
-                    VoiceCommandAction.ShipScanMode => "Scanning Mode",
-                    VoiceCommandAction.ShipMiningMode => "Mining Mode",
-                    VoiceCommandAction.ShipSalvageMode => "Salvage Mode",
-                    VoiceCommandAction.ShipPowerWeapons => "Power Weapons",
-                    VoiceCommandAction.ShipPowerShields => "Power Shields",
-                    VoiceCommandAction.ShipPowerEngines => "Power Engines",
-                    VoiceCommandAction.ShipPowerReset => "Balance Power",
-                    VoiceCommandAction.ShipDecoy => "Launch Decoy",
-                    VoiceCommandAction.ShipNoise => "Launch Noise",
-                    VoiceCommandAction.ShipLights => "Toggle Lights",
-                    VoiceCommandAction.ShipPrepareForLanding => "Prepare for Landing",
-                    VoiceCommandAction.ShipPrepareForCombat => "Prepare for Combat",
-                    VoiceCommandAction.CustomMacro => result.MatchedMacro != null ? result.MatchedMacro.Name : "Custom Macro",
-                    _ => "Command"
-                };
+                string actionLabel = GetVoiceCommandActionLabel(result, "Command");
 
                 string successFormat = Application.Current?.TryFindResource("TxtVoiceSuccess") as string ?? "✔️ CMD: {0}";
                 VoiceCommandStatusText = string.Format(successFormat, actionLabel);
@@ -2725,6 +2645,72 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             // Show for 2 seconds, then reset panel visibility
             RestartVoiceCommandResetTimer(TimeSpan.FromSeconds(2));
         });
+    }
+
+    /// <summary>
+    /// Fixed display labels for voice command actions. Actions whose label depends on the
+    /// command result or on a UI resource are handled in <see cref="GetVoiceCommandActionLabel"/>.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<VoiceCommandAction, string> VoiceCommandActionLabels =
+        new Dictionary<VoiceCommandAction, string>
+        {
+            [VoiceCommandAction.MicMuteProximity] = "Mute Proximity",
+            [VoiceCommandAction.MicUnmuteProximity] = "Unmute Proximity",
+            [VoiceCommandAction.MicMuteRadio] = "Mute Radio",
+            [VoiceCommandAction.MicUnmuteRadio] = "Unmute Radio",
+            [VoiceCommandAction.MicMuteProfile] = "Mute Profile",
+            [VoiceCommandAction.MicUnmuteProfile] = "Unmute Profile",
+            [VoiceCommandAction.MicMuteAll] = "Mute All",
+            [VoiceCommandAction.MicUnmuteAll] = "Unmute All",
+            [VoiceCommandAction.ShipPowerToggle] = "Toggle Ship Power",
+            [VoiceCommandAction.ShipDoorsToggle] = "Toggle Ship Doors",
+            [VoiceCommandAction.ShipShieldsFront] = "Shields Forward",
+            [VoiceCommandAction.ShipLandingGearToggle] = "Toggle Landing Gear",
+            [VoiceCommandAction.ShipEnginesToggle] = "Toggle Engines",
+            [VoiceCommandAction.ShipWeaponsToggle] = "Toggle Weapons",
+            [VoiceCommandAction.ShipShieldsToggle] = "Toggle Shields",
+            [VoiceCommandAction.ShipShieldsReset] = "Equalize Shields",
+            [VoiceCommandAction.ShipVtolToggle] = "Toggle VTOL",
+            [VoiceCommandAction.ShipQuantumSpool] = "Spool Quantum Drive",
+            [VoiceCommandAction.ShipCruiseControl] = "Toggle Cruise Control",
+            [VoiceCommandAction.ShipLandingRequest] = "Request Landing",
+            [VoiceCommandAction.ShipFlyMode] = "Flight Mode",
+            [VoiceCommandAction.ShipScanMode] = "Scanning Mode",
+            [VoiceCommandAction.ShipMiningMode] = "Mining Mode",
+            [VoiceCommandAction.ShipSalvageMode] = "Salvage Mode",
+            [VoiceCommandAction.ShipPowerWeapons] = "Power Weapons",
+            [VoiceCommandAction.ShipPowerShields] = "Power Shields",
+            [VoiceCommandAction.ShipPowerEngines] = "Power Engines",
+            [VoiceCommandAction.ShipPowerReset] = "Balance Power",
+            [VoiceCommandAction.ShipDecoy] = "Launch Decoy",
+            [VoiceCommandAction.ShipNoise] = "Launch Noise",
+            [VoiceCommandAction.ShipLights] = "Toggle Lights",
+            [VoiceCommandAction.ShipPrepareForLanding] = "Prepare for Landing",
+            [VoiceCommandAction.ShipPrepareForCombat] = "Prepare for Combat",
+        };
+
+    /// <summary>
+    /// Returns the display label for a recognized voice command.
+    /// </summary>
+    /// <param name="result">The parsed voice command.</param>
+    /// <param name="fallback">Label used for actions without a dedicated label.</param>
+    /// <param name="findResource">Resolves a UI string resource by key; defaults to the application resources.</param>
+    internal static string GetVoiceCommandActionLabel(
+        VoiceCommandResult result, string fallback, Func<string, string?>? findResource = null)
+    {
+        findResource ??= key => Application.Current?.TryFindResource(key) as string;
+        switch (result.Action)
+        {
+            case VoiceCommandAction.VisorToggle:
+                return findResource("LblHelmetToggle") ?? "Visor Toggle";
+            case VoiceCommandAction.RadioChannelSwitch:
+                return $"Channel: {result.TargetChannel}";
+            case VoiceCommandAction.VoiceChangerProfile:
+                return $"Voice Changer: {result.TargetProfile}";
+            case VoiceCommandAction.CustomMacro:
+                return result.MatchedMacro != null ? result.MatchedMacro.Name : "Custom Macro";
+        }
+        return VoiceCommandActionLabels.TryGetValue(result.Action, out var label) ? label : fallback;
     }
 
     /// <summary>
