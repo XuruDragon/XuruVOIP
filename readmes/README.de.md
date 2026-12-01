@@ -354,7 +354,7 @@ Der [Ausführliche Funktionsleitfaden](../doc/functionnalities.md) beschreibt je
 ### 28. Sprachgesteuerte Screenshots im Spiel
 * **Freihändiger Screenshot-Befehl:** Erkennt lokalisierte Screenshot-Befehle (z. B. englisch `"take screenshot"`, französisch `"capturer ecran"`).
 * **Aufnahme des aktiven Fensters:** Nimmt das Star-Citizen-Fenster mit GDI+ `CopyFromScreen` auf.
-* **Speichern und HUD-Blitz:** Speichert PNG-Dateien im Ordner `Screenshots` neben der ausführbaren Datei des Clients und lässt einen grünen Rahmen im HUD-Overlay aufblitzen.
+* **Speichern und HUD-Blitz:** Speichert PNG-Dateien (`sc_screenshot_*.png`) unter `Bilder\XuruVOIP` (Ausweichordner `%LOCALAPPDATA%\XuruVoip\Screenshots`) und lässt einen grünen Rahmen im HUD-Overlay aufblitzen.
 
 ### 29. Anzeige für Mikrofonübersteuerung im Visier-HUD
 * **Übersteuerungsprüfung in Echtzeit:** Untersucht die aufgenommenen Samples vor dem Begrenzen.
@@ -390,7 +390,7 @@ Der [Ausführliche Funktionsleitfaden](../doc/functionnalities.md) beschreibt je
 * **Klangwelten der Hersteller:** Synthetisierte Ruf-Klingeltöne im Stil von Aegis, Anvil, Drake, Origin und RSI.
 
 ### 38. Interaktiver Audio-Kalibrierungsassistent
-* **In der aktuellen Client-Oberfläche nicht verfügbar:** Die Funktionen für 5-Sekunden-Aufnahme und -Wiedergabe existieren in der Audio-Engine, aber das Einstellungsfenster hat keine Schaltfläche, um sie zu starten.
+* **5-Sekunden-Mikrofontest:** In **Geräte & Pegel** nimmt **Mikrofon testen (5 s)** Ihr Mikrofon auf (Verstärkung und Noise Gate angewendet, nichts wird übertragen) und spielt die Aufnahme lokal über Ihren Stimmverzerrer ab. Erfordert eine Serververbindung.
 
 ### 39. Netzwerkdiagramm der Companion App
 * **Netzwerkdiagnose:** Stellt Latenz, Jitter, Paketverlust und eine geschätzte Signalstärke aus dem letzten Diagnoselauf dar, mit einer Schaltfläche zum Starten eines neuen Laufs.

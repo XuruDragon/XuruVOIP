@@ -66,7 +66,7 @@ The **Settings** window has ten tabs:
 | **General** | Client language, HUD & app theme, optional `Game.log` path (**Browse**, **Auto-Detect**), client logging, Discord Rich Presence |
 | **Connection** | Server address, position and audio ports, username, user password, server password, hardware ID, network diagnostics |
 | **OCR** | Position tracking source, **Confirm the position with Game.log**, monitor, OCR interval, scan region, last OCR output |
-| **Devices & Levels** | Input and output devices, input gain, output volume, proximity/radio/profile volumes, proximity transmission mode (PTT or VAD), VAD sensitivity |
+| **Devices & Levels** | Input and output devices, input gain, output volume, proximity/radio/profile volumes, proximity transmission mode (PTT or VAD), VAD sensitivity, 5-second microphone test |
 | **Comms & Acoustics** | 3D spatial audio, HRTF, environmental acoustics, planetary atmosphere, radio degradation and delay, radio chimes (profile, custom files, chime designer), noise gate, PTT latch, **Hotkeys only when Star Citizen is focused**, text-to-speech relay and hailing ringtone, wake-word engine |
 | **Voice Modulation** | Whisper Mode and its hotkey, microphone loopback, helmet modulator, voice changer, custom vocal modulator |
 | **Overlay** | HUD overlay, mini-radar and its range, screen corner, speech-to-text captions, translation subtitles, spectrogram |
@@ -280,7 +280,7 @@ XuruVOIP includes special features that make voice communication match your game
 * **What it does:** Captures the Star Citizen window when you speak a screenshot command (e.g. `"take screenshot"`, `"capturer ecran"`) and flashes a green border on the HUD overlay.
 * **How to configure it:**
   * Enable voice commands (feature 6), hold the **Voice Command Key (PTT)**, speak the command, and release it.
-  * Captures are saved as `sc_screenshot_<date>_<time>.png` in the `Screenshots` folder next to the client executable.
+  * Captures are saved as `sc_screenshot_<date>_<time>.png` in `Pictures\XuruVOIP` (your Windows Pictures folder). If that folder is unavailable or not writable, they go to `%LOCALAPPDATA%\XuruVoip\Screenshots`.
 
 ### 🎙️ 22. Visor HUD Microphone Clipping Indicator
 * **What it does:** Shows a red border on the HUD overlay while your microphone clips (held for 800 ms after the last clipped sample).
@@ -323,10 +323,14 @@ XuruVOIP includes special features that make voice communication match your game
 
 ### 📞 29. Manufacturer-Specific Hailing Ringtone Profiles
 * **What it does:** Plays a ringtone in the style of a ship manufacturer (Aegis, Anvil, Drake, Origin, RSI) for incoming calls.
-* **How to configure it:** Select it in **Hailing Ringtone Profile** in **Comms & Acoustics** (default Aegis). In the current client this list sits under the TTS option and can only be changed while TTS is enabled; the Companion App also offers the selection.
+* **How to configure it:** Select it in **Hailing Ringtone Profile** in **Comms & Acoustics** (default Aegis). The list works whether or not the TTS relay is enabled; the Companion App also offers the selection.
 
 ### 🎙️ 30. Interactive Audio Calibration Wizard
-* **Status:** the recording and playback functions exist in the audio engine, but the current settings window has no button to start them. This feature is not usable from the client UI at the moment.
+* **What it does:** Records 5 seconds of your microphone (input gain, Whisper Mode boost and noise gate applied) and plays it back locally through your current voice changer. Nothing is transmitted while the test records.
+* **How to configure it:**
+  1. Connect to a server (the microphone is only open while connected).
+  2. In **Devices & Levels**, click **Test microphone (5 s)** under **Microphone Test** and speak until the playback starts.
+  3. Adjust **Input Gain**, the noise gate or the voice changer, click **Save** (gain changes apply to the microphone on save), and test again.
 
 ### 📊 31. Companion App Network Graph
 * **What it does:** Plots latency, jitter, packet loss and an estimated signal strength on the **Network** tab of the Companion App.
