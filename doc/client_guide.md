@@ -337,6 +337,12 @@ For players with custom cockpit simulator setups (sim-pits) or external displays
 ### The space suit helmet mode does not toggle automatically.
 * Verify that your game directory path is set correctly in settings. You can click **Auto-Detect** to find it automatically. The app needs access to Star Citizen's `Game.log` file to detect helmet actions automatically.
 
+### Location stays on "Waiting for SC..." / no proximity audio
+* Since Star Citizen 4.10, the game no longer writes player coordinates to `Game.log`. Select **OCR Screen Scanner** as the **Position Tracking Source** (Settings -> **Position**). Existing installations are switched to OCR automatically once.
+* The OCR reads the `Zone: ... Pos: ...` lines of the in-game debug overlay (`r_DisplayInfo`), so the overlay must be visible on screen.
+* By default the capture region is the top-right corner of the game window, where the overlay is drawn. If your overlay is elsewhere (other resolution or UI scale), pick the region again with the region picker in the **Position** tab.
+* The location panel title shows the active source: **Location (OCR)** or **Location (Game.log)**.
+
 ### My hotkeys do nothing
 * Hotkeys other than push-to-talk only work while Star Citizen is the active window. Uncheck **Hotkeys only when Star Citizen is focused** in Settings -> **Hotkeys** to use them everywhere.
 
