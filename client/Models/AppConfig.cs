@@ -34,6 +34,13 @@ public class AppConfig
     /// </summary>
     public bool UseGrtpr { get; set; } = false;
 
+    /// <summary>
+    /// Use Game.log, when available, to confirm the position: the shard is sent with the position (players on
+    /// different shards are not in proximity) and the position is cleared 10 s after leaving the game world or
+    /// joining another server unless a new position is captured. Positional audio never requires Game.log.
+    /// </summary>
+    public bool UseGameLogConfirmation { get; set; } = true;
+
     /// <summary>Set once the 4.10 switch from the Game.log reader to OCR has been applied.</summary>
     public bool PositionSourceMigrated410 { get; set; }
     public int OcrMonitorIndex { get; set; } = 0;

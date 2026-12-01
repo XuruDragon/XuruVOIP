@@ -81,6 +81,9 @@
     <sys:String x:Key="OcrNoData">(データなし)</sys:String>
     <sys:String x:Key="OcrWaiting">SCの起動を待機中...</sys:String>
     <sys:String x:Key="GameLogNoPosition">Game.log に位置情報がありません (Star Citizen 4.10+)：OCR スキャナーを選択してください</sys:String>
+    <sys:String x:Key="LblUseGameLogConfirmation">Game.log で位置を確認する（シャード、ゲーム終了）</sys:String>
+    <sys:String x:Key="TipUseGameLogConfirmation">Game.log が利用可能な場合、サーバーのシャードが位置と一緒に送信され、異なるシャードのプレイヤー同士は近接ボイスで聞こえなくなります。ゲームワールドを離れた後や別のサーバーに参加した後、10 秒以内に新しい位置が読み取れない場合は位置が消去されます。近接ボイスは Game.log がなくても動作します。</sys:String>
+    <sys:String x:Key="LblShard">シャード：{0}</sys:String>
     <sys:String x:Key="PanelLocationGameLog">位置 (Game.log)</sys:String>
 
     <!-- Settings: Audio -->

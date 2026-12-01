@@ -81,6 +81,9 @@
     <sys:String x:Key="OcrNoData">(noch keine Daten)</sys:String>
     <sys:String x:Key="OcrWaiting">Warte auf Star Citizen...</sys:String>
     <sys:String x:Key="GameLogNoPosition">Keine Position in der Game.log (Star Citizen 4.10+): OCR-Scanner auswählen</sys:String>
+    <sys:String x:Key="LblUseGameLogConfirmation">Position mit Game.log bestätigen (Shard, Verlassen des Spiels)</sys:String>
+    <sys:String x:Key="TipUseGameLogConfirmation">Wenn Game.log verfügbar ist, wird der Server-Shard mit der Position gesendet, damit sich Spieler auf verschiedenen Shards nicht in der Nähe hören, und die Position wird gelöscht, wenn innerhalb von 10 Sekunden nach dem Verlassen der Spielwelt oder dem Beitritt zu einem anderen Server keine neue Position gelesen wird. Näherungsaudio funktioniert auch ohne Game.log.</sys:String>
+    <sys:String x:Key="LblShard">Shard: {0}</sys:String>
     <sys:String x:Key="PanelLocationGameLog">Standort (Game.log)</sys:String>
 
     <!-- Einstellungen: Audio -->

@@ -447,6 +447,32 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private string _currentPos = "";
     public string CurrentPos { get => _currentPos; set => Set(ref _currentPos, value); }
 
+    /// <summary>Shard read from Game.log (empty when unknown). Only used while log confirmation is enabled.</summary>
+    private string _gameLogShard = "";
+
+    /// <summary>Shard sent with the position: empty when log confirmation is disabled or the shard is unknown.</summary>
+    private string EffectiveShard => Config.Config.UseGameLogConfirmation ? _gameLogShard : "";
+
+    private string _shardText = "";
+    /// <summary>Localized shard line of the location panel; empty (hidden) when the shard is unknown.</summary>
+    public string ShardText { get => _shardText; private set => Set(ref _shardText, value); }
+
+    private void RefreshShardText()
+    {
+        string shard = EffectiveShard;
+        if (shard.Length == 0)
+        {
+            ShardText = "";
+            return;
+        }
+        string format = Application.Current?.TryFindResource("LblShard") as string ?? "Shard: {0}";
+        ShardText = string.Format(format, shard);
+    }
+
+    /// <summary>Clears the position when Game.log reports a session change and no new position follows.</summary>
+    private readonly StalePositionGuard _stalePositionGuard = new();
+    private readonly DispatcherTimer _stalePositionTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+
     private string _statusMessage = "Disconnected";
     public string StatusMessage
     {
@@ -801,6 +827,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
         }, "game focus change");
         _gameDetector.PositionReceived += OnGrtprPositionReceived;
+        _gameDetector.GameLogSessionChanged += session => RunOnUi(() => OnGameLogSessionChanged(session), "Game.log session");
+        _stalePositionTimer.Tick += (_, _) => CheckStalePosition();
+        _stalePositionTimer.Start();
         _gameDetector.GForceReceived += gforce => RunOnUi(() =>
         {
             if (Config.Config.EnableExertionDistortion)
@@ -1033,6 +1062,13 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                             ContainerID = containerId,
                             ContainerName = containerName
                         };
+                    }
+                }
+                else if (type == "position_clear")
+                {
+                    if (doc.RootElement.TryGetProperty("name", out var nameEl))
+                    {
+                        _remotePositions.TryRemove(nameEl.GetString() ?? "", out _);
                     }
                 }
                 else if (type == "leave")
@@ -1776,12 +1812,13 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         {
             var cfg = Config.Config;
             var gameRect = _gameDetector.GetGameClientRectInScreenCoords();
+            var capturedAtUtc = DateTime.UtcNow;
             var pos = await Task.Run(() =>
                 _ocr.Capture(cfg.OcrMonitorIndex, cfg.OcrRegion, gameRect));
 
             if (pos == null) return;
 
-            await ProcessNewPositionAsync(pos);
+            await ProcessNewPositionAsync(pos, capturedAtUtc);
         }
         catch (Exception ex)
         {
@@ -1851,8 +1888,108 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     }
 
-    private async Task ProcessNewPositionAsync(PlayerPosition pos)
+    /// <summary>
+    /// Handles a Game.log session change: updates the shard and, on join or leave, starts the delayed
+    /// invalidation of the current position. Ignored while log confirmation is disabled.
+    /// </summary>
+    private void OnGameLogSessionChanged(GameLogSessionSnapshot session)
     {
+        _gameLogShard = session.Shard;
+        RefreshShardText();
+        if (!Config.Config.UseGameLogConfirmation) return;
+
+        switch (session.Kind)
+        {
+            case GameLogSessionEvent.JoinedWorld:
+                AddEventLog("GPS", string.IsNullOrEmpty(session.Shard) ? "Joined a game server" : $"Joined shard {session.Shard}");
+                _stalePositionGuard.Arm(DateTime.UtcNow);
+                break;
+            case GameLogSessionEvent.LeftWorld:
+                AddEventLog("GPS", "Left the game world");
+                _stalePositionGuard.Arm(DateTime.UtcNow);
+                break;
+            case GameLogSessionEvent.Recovered:
+                // The log shows that the last session already ended: a position still shown is stale
+                // unless a new one is captured
+                if (session.SessionEnded && _hasPosition)
+                {
+                    _stalePositionGuard.Arm(DateTime.UtcNow);
+                }
+                break;
+        }
+    }
+
+    private void CheckStalePosition()
+    {
+        if (!Config.Config.UseGameLogConfirmation)
+        {
+            _stalePositionGuard.Disarm();
+            return;
+        }
+        if (_stalePositionGuard.ShouldClear(DateTime.UtcNow))
+        {
+            RunOnUiAsync(ClearLocalPositionAsync, "stale position");
+        }
+    }
+
+    /// <summary>
+    /// Forgets the local position (left the game world): the server removes the player from proximity and the
+    /// location panel shows its waiting text again. A new valid position restores everything.
+    /// </summary>
+    private async Task ClearLocalPositionAsync()
+    {
+        if (!_hasPosition) return;
+        LogService.Info("No new position after the Game.log session event: clearing the local position.");
+
+        _hasPosition = false;
+        UpdateIntercomChannels(_lastSentPos.ContainerID, "");
+        _lastSentPos = new PlayerPosition();
+        CurrentZone = WaitingZoneText();
+        CurrentPos = "";
+        AddEventLog("GPS", "Position cleared (no position since leaving the game world)");
+        UpdateDiscordPresence();
+
+        if (PosConnected)
+        {
+            await _posWs.SendPositionClearAsync();
+        }
+    }
+
+    /// <summary>Updates the local intercom channel list when the container changes.</summary>
+    private void UpdateIntercomChannels(string oldContainerID, string newContainerID)
+    {
+        if (oldContainerID == newContainerID) return;
+
+        if (!string.IsNullOrEmpty(oldContainerID))
+        {
+            string oldIntercom = "Intercom_" + oldContainerID;
+            if (_availableChannels.Contains(oldIntercom))
+            {
+                _availableChannels.Remove(oldIntercom);
+                if (_activeChannel == oldIntercom)
+                {
+                    _activeChannel = "General";
+                    ActiveChannelName = "General";
+                }
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvailableChannels)));
+            }
+        }
+        if (!string.IsNullOrEmpty(newContainerID))
+        {
+            string newIntercom = "Intercom_" + newContainerID;
+            if (!_availableChannels.Contains(newIntercom))
+            {
+                _availableChannels.Add(newIntercom);
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvailableChannels)));
+            }
+        }
+    }
+
+    private async Task ProcessNewPositionAsync(PlayerPosition pos, DateTime? capturedAtUtc = null)
+    {
+        _stalePositionGuard.OnPosition(capturedAtUtc ?? DateTime.UtcNow);
+        pos.Shard = EffectiveShard;
+
         // Parse ContainerID and ContainerName from Zone if inside a vehicle
         string zone = pos.Zone;
         if (!string.IsNullOrEmpty(zone))
@@ -1869,34 +2006,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
         }
 
-        string oldContainerID = _lastSentPos.ContainerID;
-        string newContainerID = pos.ContainerID;
-        if (oldContainerID != newContainerID)
-        {
-            if (!string.IsNullOrEmpty(oldContainerID))
-            {
-                string oldIntercom = "Intercom_" + oldContainerID;
-                if (_availableChannels.Contains(oldIntercom))
-                {
-                    _availableChannels.Remove(oldIntercom);
-                    if (_activeChannel == oldIntercom)
-                    {
-                        _activeChannel = "General";
-                        ActiveChannelName = "General";
-                    }
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvailableChannels)));
-                }
-            }
-            if (!string.IsNullOrEmpty(newContainerID))
-            {
-                string newIntercom = "Intercom_" + newContainerID;
-                if (!_availableChannels.Contains(newIntercom))
-                {
-                    _availableChannels.Add(newIntercom);
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvailableChannels)));
-                }
-            }
-        }
+        UpdateIntercomChannels(_lastSentPos.ContainerID, pos.ContainerID);
 
         bool firstPosition = !_hasPosition;
         _hasPosition = true;
@@ -1939,7 +2049,12 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             Math.Abs(pos.X - _lastSentPos.X) > 1 ||
             Math.Abs(pos.Y - _lastSentPos.Y) > 1 ||
             Math.Abs(pos.Z - _lastSentPos.Z) > 1 ||
-            pos.Zone != _lastSentPos.Zone;
+            pos.Zone != _lastSentPos.Zone ||
+            pos.ParentZone != _lastSentPos.ParentZone ||
+            Math.Abs(pos.ParentX - _lastSentPos.ParentX) > 1 ||
+            Math.Abs(pos.ParentY - _lastSentPos.ParentY) > 1 ||
+            Math.Abs(pos.ParentZ - _lastSentPos.ParentZ) > 1 ||
+            pos.Shard != _lastSentPos.Shard;
 
         if (changed && PosConnected)
         {
@@ -2123,6 +2238,11 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }));
         }
         _gameDetector.CustomGameLogPath = Config.Config.CustomGameLogPath;
+        if (!Config.Config.UseGameLogConfirmation)
+        {
+            _stalePositionGuard.Disarm();
+        }
+        RefreshShardText();
         _playback.EnableSpatialAudio = Config.Config.EnableSpatialAudio; // Sync spatial audio setting
         _playback.EnableHrtfBinaural = Config.Config.EnableHrtf;
         _playback.EnableRadioDegradation = Config.Config.EnableRadioDegradation;
@@ -2238,6 +2358,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
         // Update CurrentZone if it is still the waiting message
         RefreshWaitingZoneText();
+        RefreshShardText();
     }
 
     public string MicModeText

@@ -272,6 +272,20 @@
                             <TextBlock x:Name="PosText" Text="{Binding CurrentPos}"
                                        Foreground="{StaticResource TextSecondary}"
                                        FontSize="11" Margin="0,2,0,0"/>
+                            <TextBlock x:Name="ShardText" Text="{Binding ShardText}"
+                                       Foreground="{StaticResource TextSecondary}"
+                                       FontSize="10" Margin="0,1,0,0" Opacity="0.8"
+                                       TextTrimming="CharacterEllipsis">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <Trigger Property="Text" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </StackPanel>
                     </Border>
 

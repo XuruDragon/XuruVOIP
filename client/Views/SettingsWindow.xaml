@@ -373,8 +373,14 @@
                     <ScrollViewer Style="{StaticResource SettingsScrollViewerStyle}">
                         <StackPanel Margin="0,4,0,0" Width="534">
                             <TextBlock Text="{DynamicResource LblPosSource}" Style="{StaticResource LabelStyle}"/>
-                            <ComboBox x:Name="CbPosSource" Style="{StaticResource ComboStyle}" Margin="0,0,0,16"
+                            <ComboBox x:Name="CbPosSource" Style="{StaticResource ComboStyle}" Margin="0,0,0,8"
                                       SelectionChanged="CbPosSource_SelectionChanged"/>
+
+                            <CheckBox Content="{DynamicResource LblUseGameLogConfirmation}"
+                                      ToolTip="{DynamicResource TipUseGameLogConfirmation}"
+                                      IsChecked="{Binding Config.UseGameLogConfirmation, UpdateSourceTrigger=PropertyChanged}"
+                                      Foreground="{StaticResource TextPrimary}"
+                                      VerticalContentAlignment="Center" FontSize="12" Margin="0,0,0,16"/>
 
                             <StackPanel x:Name="OcrControlsPanel">
                                 <TextBlock Text="{DynamicResource LblMonitor}" Style="{StaticResource LabelStyle}"/>
