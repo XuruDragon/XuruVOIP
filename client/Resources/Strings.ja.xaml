@@ -143,6 +143,7 @@
     <sys:String x:Key="LblCompanionAppPort">Companion サーバーポート</sys:String>
     <sys:String x:Key="LblEnableCompanionMap">タクティカルコパイロットマップ(MFD)を有効化</sys:String>
     <sys:String x:Key="LblEnableExertionDistortion">Gフォース・呼吸負荷音声歪みを有効にする</sys:String>
+    <sys:String x:Key="LblExertionDistortionUnavailable">Star Citizen 4.10 以降は利用できません（Game.log に記録されなくなりました）。</sys:String>
     <sys:String x:Key="LblEnableRadioRepeaters">無線リピーターを有効にする（マルチホップルーティング）</sys:String>
     <sys:String x:Key="LblIsRadioRepeater">無線リピータービーコンとして動作する</sys:String>
     <sys:String x:Key="LblEnableShipPa">船内PA放送システムを有効にする</sys:String>
@@ -322,6 +323,7 @@
     <sys:String x:Key="MsgWhisperModeDeactivated">ウィスパーモード: 無効</sys:String>
 
     <sys:String x:Key="LblEnableTts">テキスト読み上げ（TTS）アクセシビリティリレーを有効にする</sys:String>
+    <sys:String x:Key="LblEnableTtsDesc">通話の通知と他のプレイヤーの音声字幕を読み上げます。Star Citizen 4.10 以降、ゲームチャットは利用できません（チャットメッセージは Game.log に書き込まれません）。</sys:String>
     <sys:String x:Key="LblEnablePttLatch">プッシュ・トゥ・トークのラッチモードを有効にする</sys:String>
     <sys:String x:Key="LblHotkeysOnlyWhenGameFocused">Star Citizen がフォーカスされているときのみホットキーを有効にする</sys:String>
     <sys:String x:Key="TipHotkeysOnlyWhenGameFocused">別のウィンドウがアクティブな間は、切り替え・アクション用ホットキー（ヘルメット、ミュート、無線、通話、音声コマンド）を無視します。プッシュ・トゥ・トークのキーは常に動作します。</sys:String>

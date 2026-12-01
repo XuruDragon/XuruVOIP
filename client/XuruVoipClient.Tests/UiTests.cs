@@ -67,6 +67,35 @@ public class UiTests
     }
 
     [StaFact]
+    public async Task SettingsWindow_ExertionDistortion_ShouldBeDisabledWithAnUnavailableNote()
+    {
+        // GIVEN
+        await using var vm = new MainViewModel();
+        vm.DisableDispatcherRouting = true;
+        var window = new SettingsWindow(vm);
+
+        // THEN: G-force and stamina are no longer in Game.log since Star Citizen 4.10
+        Assert.False(window.CbEnableExertionDistortion.IsEnabled);
+        Assert.Equal(Application.Current.Resources["LblExertionDistortionUnavailable"], window.TxtExertionDistortionUnavailable.Text);
+        Assert.Contains("4.10", window.TxtExertionDistortionUnavailable.Text);
+
+        // The TTS relay stays available, with a description mentioning that game chat is gone
+        Assert.True(window.CbEnableTts.IsEnabled);
+        Assert.Contains("4.10", window.TxtEnableTtsDesc.Text);
+
+        window.Close();
+    }
+
+    [Fact]
+    public void AppConfig_ExertionDistortionAndTts_ShouldBeDisabledByDefault()
+    {
+        var cfg = new XuruVoipClient.Models.AppConfig();
+
+        Assert.False(cfg.EnableExertionDistortion);
+        Assert.False(cfg.EnableTts);
+    }
+
+    [StaFact]
     public async Task ConnectionDiagnostics_ShouldShowPlaceholdersWhenDisconnected_AndValuesWhenConnected()
     {
         // GIVEN
