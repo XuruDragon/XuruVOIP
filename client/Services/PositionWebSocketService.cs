@@ -49,6 +49,21 @@ public class PositionWebSocketService : IAsyncDisposable
     private Task? _pingTask;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
 
+    /// <summary>Maximum time a single send may take before the connection is considered stuck.</summary>
+    internal const int SendTimeoutMs = 5000;
+
+    /// <summary>
+    /// The server answers each JSON ping (sent every 10 s) with a JSON pong, so a healthy
+    /// connection receives at least one message every 10 s. No message for this long means
+    /// the connection is dead even if the socket still reports Open.
+    /// </summary>
+    internal const int ReceiveIdleTimeoutMs = 45000;
+
+    // Environment.TickCount64 of the last message received on the current connection
+    private long _lastMessageReceivedMs;
+    // 1 once Disconnected was raised for the current connection
+    private int _disconnectSignaled;
+
     public bool IsConnected => _ws?.State == WebSocketState.Open;
     public string? AudioTicket { get; private set; }
     public string? WelcomeError { get; private set; }
@@ -113,7 +128,7 @@ public class PositionWebSocketService : IAsyncDisposable
             var join = new MsgJoin("join", Protocol.Version, Protocol.ClientVersion, config.Username, config.ServerPassword, config.UserPassword, config.Hwid, config.Language);
             await SendJsonAsync(join);
 
-            // Wait for welcome (with audio_ticket) — timeout 5s
+            // Wait for welcome (with audio_ticket), timeout 5s
             LogService.Info("Awaiting welcome frame and audio ticket...");
             using var timeout = new CancellationTokenSource(5000);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, timeout.Token);
@@ -128,9 +143,11 @@ public class PositionWebSocketService : IAsyncDisposable
             }
 
             LogService.Info("Successfully authenticated with Position Server. Starting loops...");
+            Interlocked.Exchange(ref _lastMessageReceivedMs, Environment.TickCount64);
+            Interlocked.Exchange(ref _disconnectSignaled, 0);
             Connected?.Invoke();
             _receiveTask = ReceiveLoopAsync(_cts.Token);
-            _pingTask = PingLoopAsync(_cts.Token);
+            _pingTask = PingLoopAsync(_cts, _cts.Token);
             return true;
         }
         catch (Exception ex)
@@ -362,9 +379,10 @@ public class PositionWebSocketService : IAsyncDisposable
                 if (json == null)
                 {
                     LogService.Info("Position Server closed connection via Close frame.");
-                    Disconnected?.Invoke("Server closed connection");
+                    SignalDisconnected("Server closed connection");
                     return;
                 }
+                Interlocked.Exchange(ref _lastMessageReceivedMs, Environment.TickCount64);
                 UpdateSessions(json);
                 ServerMessage?.Invoke(json);
             }
@@ -372,10 +390,24 @@ public class PositionWebSocketService : IAsyncDisposable
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
+            if (ct.IsCancellationRequested) return;
             LogService.Error("Exception in Position Server ReceiveLoop", ex);
-            Disconnected?.Invoke(ex.Message);
+            SignalDisconnected(ex.Message);
         }
     }
+
+    /// <summary>Raises Disconnected at most once per connection.</summary>
+    private void SignalDisconnected(string reason)
+    {
+        if (Interlocked.Exchange(ref _disconnectSignaled, 1) == 0)
+        {
+            Disconnected?.Invoke(reason);
+        }
+    }
+
+    /// <summary>True when no message was received for longer than <paramref name="timeoutMs"/>.</summary>
+    internal static bool IsReceiveIdle(long lastMessageMs, long nowMs, int timeoutMs) =>
+        nowMs - lastMessageMs > timeoutMs;
 
     private void UpdateSessions(string json)
     {
@@ -392,13 +424,47 @@ public class PositionWebSocketService : IAsyncDisposable
 
     private async Task SendJsonAsync<T>(T msg)
     {
-        if (_ws?.State != WebSocketState.Open) return;
-        await _sendLock.WaitAsync();
+        var ws = _ws;
+        var connectionCts = _cts;
+        if (ws?.State != WebSocketState.Open || connectionCts == null) return;
+
+        CancellationToken connectionToken;
+        try
+        {
+            connectionToken = connectionCts.Token;
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
+        // A send that does not complete within SendTimeoutMs aborts the socket; the receive loop
+        // then fails and the normal reconnect path runs
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(connectionToken);
+        timeoutCts.CancelAfter(SendTimeoutMs);
+
+        try
+        {
+            await _sendLock.WaitAsync(timeoutCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!connectionToken.IsCancellationRequested)
+            {
+                LogService.Error("Timed out waiting to send a JSON message to Position Server");
+            }
+            return;
+        }
+
         try
         {
             var json = JsonSerializer.Serialize(msg);
             var bytes = Encoding.UTF8.GetBytes(json);
-            await _ws.SendAsync(bytes, WebSocketMessageType.Text, true, CancellationToken.None);
+            await ws.SendAsync(bytes, WebSocketMessageType.Text, true, timeoutCts.Token);
+        }
+        catch (OperationCanceledException) when (connectionToken.IsCancellationRequested)
+        {
+            // Connection is closing
         }
         catch (Exception ex)
         {
@@ -415,13 +481,24 @@ public class PositionWebSocketService : IAsyncDisposable
         _ws?.Dispose();
     }
 
-    private async Task PingLoopAsync(CancellationToken ct)
+    private async Task PingLoopAsync(CancellationTokenSource connectionCts, CancellationToken ct)
     {
         try
         {
             while (!ct.IsCancellationRequested && IsConnected)
             {
                 await Task.Delay(10000, ct); // Ping every 10 seconds
+
+                long last = Interlocked.Read(ref _lastMessageReceivedMs);
+                if (IsReceiveIdle(last, Environment.TickCount64, ReceiveIdleTimeoutMs))
+                {
+                    LogService.Error($"No message from Position Server for more than {ReceiveIdleTimeoutMs / 1000} seconds, connection considered lost.");
+                    // Stop the loops of this connection first so the receive loop does not report it again
+                    connectionCts.Cancel();
+                    SignalDisconnected("Connection timed out");
+                    return;
+                }
+
                 if (IsConnected)
                 {
                     await SendJsonAsync(new MsgBase("ping"));

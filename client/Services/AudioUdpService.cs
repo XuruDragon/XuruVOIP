@@ -36,6 +36,14 @@ public class AudioUdpService : IAsyncDisposable
     private volatile bool _isAuthenticated = false;
     private int _sequenceNumber = 0;
 
+    // Connection state is replaced as a whole under _stateLock. Every ConnectAsync and Disconnect
+    // bumps the generation, so a stale connection attempt never tears down a newer one.
+    private readonly object _stateLock = new();
+    private int _generation;
+
+    /// <summary>Winsock SIO_UDP_CONNRESET control code (_WSAIOW(IOC_VENDOR, 12)).</summary>
+    private const int SioUdpConnReset = -1744830452;
+
     /// <summary>
     /// Fired when an audio packet is received: (senderName, audioType, opusData, metadata, sequenceNumber)
     /// </summary>
@@ -64,16 +72,31 @@ public class AudioUdpService : IAsyncDisposable
         set => _serverEndpoint = value;
     }
 
+    /// <summary>Generation of the current connection state. Increments on every connect and disconnect.</summary>
+    internal int Generation
+    {
+        get { lock (_stateLock) return _generation; }
+    }
+
     public async Task<bool> ConnectAsync(string serverAddress, int audioPort, ushort sid, string audioTicket)
     {
         LogService.Info($"Initiating UDP connection to Audio Server with sid {sid}...");
-        Disconnect();
 
-        _sid = sid;
-        _audioTicket = audioTicket;
-        LastReject = null;
-        _cts = new CancellationTokenSource();
-        _connectTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int generation;
+        CancellationTokenSource cts;
+        TaskCompletionSource<bool> connectTcs;
+        lock (_stateLock)
+        {
+            DisconnectCoreLocked();
+            generation = _generation;
+            _sid = sid;
+            _audioTicket = audioTicket;
+            LastReject = null;
+            cts = new CancellationTokenSource();
+            connectTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _cts = cts;
+            _connectTcs = connectTcs;
+        }
 
         try
         {
@@ -83,7 +106,7 @@ public class AudioUdpService : IAsyncDisposable
                 host = new Uri(host).Host;
             }
 
-            IPAddress[] addresses = await Dns.GetHostAddressesAsync(host, _cts.Token);
+            IPAddress[] addresses = await Dns.GetHostAddressesAsync(host, cts.Token);
             if (addresses.Length == 0)
             {
                 throw new Exception($"Could not resolve host: {host}");
@@ -101,28 +124,40 @@ public class AudioUdpService : IAsyncDisposable
             }
             targetAddress ??= addresses[0];
 
-            _serverEndpoint = new IPEndPoint(targetAddress, audioPort);
-            LogService.Info($"Audio Server resolved to: {_serverEndpoint}");
+            var endpoint = new IPEndPoint(targetAddress, audioPort);
+            LogService.Info($"Audio Server resolved to: {endpoint}");
 
             // Create UdpClient bound to ephemeral local port (port 0)
-            _udpClient = new UdpClient(0, targetAddress.AddressFamily);
+            var client = new UdpClient(0, targetAddress.AddressFamily);
+            DisableUdpConnectionReset(client.Client);
 
-            // Start receive loop
-            _receiveTask = ReceiveLoopAsync(_cts.Token);
+            lock (_stateLock)
+            {
+                if (generation != _generation)
+                {
+                    // A newer ConnectAsync or a Disconnect happened while resolving: leave its state alone
+                    client.Dispose();
+                    return false;
+                }
+                _serverEndpoint = endpoint;
+                _udpClient = client;
 
-            // Start periodic registration loop
-            _registrationTask = RegistrationLoopAsync(_cts.Token);
+                // Start receive loop
+                _receiveTask = ReceiveLoopAsync(client, cts.Token);
+
+                // Start periodic registration loop
+                _registrationTask = RegistrationLoopAsync(cts.Token);
+            }
 
             // Wait for handshake completion with 5-second timeout
             using var delayCts = new CancellationTokenSource(5000);
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, delayCts.Token);
-            var connectTcs = _connectTcs;
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, delayCts.Token);
 
             // Handle cancellation or timeout
             using var registration = linkedCts.Token.Register(() => connectTcs.TrySetResult(false));
 
             bool success = await connectTcs.Task;
-            if (success && _isAuthenticated)
+            if (success && _isAuthenticated && IsCurrentGeneration(generation))
             {
                 LogService.Info("Successfully authenticated and bound UDP port with Audio Server.");
                 Connected?.Invoke();
@@ -130,7 +165,11 @@ public class AudioUdpService : IAsyncDisposable
             }
 
             var reject = LastReject;
-            Disconnect();
+            if (!DisconnectIfCurrent(generation))
+            {
+                // Superseded by a newer attempt or an explicit Disconnect: report nothing
+                return false;
+            }
             if (reject.HasValue)
             {
                 LogService.Error($"UDP Audio Server rejected registration (reason {reject.Value.Reason}, accepted protocol {reject.Value.MinProtocol} to {reject.Value.MaxProtocol}).");
@@ -145,10 +184,36 @@ public class AudioUdpService : IAsyncDisposable
         }
         catch (Exception ex)
         {
+            if (!DisconnectIfCurrent(generation))
+            {
+                // Cancelled because a newer attempt or an explicit Disconnect replaced this one
+                return false;
+            }
             LogService.Error("Exception during UDP connection setup", ex);
-            Disconnect();
             Disconnected?.Invoke(ex.Message);
             return false;
+        }
+    }
+
+    private bool IsCurrentGeneration(int generation)
+    {
+        lock (_stateLock) return generation == _generation;
+    }
+
+    /// <summary>
+    /// Disables Windows' reporting of ICMP port unreachable as WSAECONNRESET on the next receive,
+    /// which otherwise breaks every receive while the server port is closed.
+    /// </summary>
+    internal static void DisableUdpConnectionReset(Socket socket)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            socket.IOControl(SioUdpConnReset, new byte[] { 0, 0, 0, 0 }, null);
+        }
+        catch (Exception ex) when (ex is SocketException || ex is PlatformNotSupportedException || ex is NotSupportedException)
+        {
+            LogService.Info($"SIO_UDP_CONNRESET not supported on this socket: {ex.Message}");
         }
     }
 
@@ -260,13 +325,10 @@ public class AudioUdpService : IAsyncDisposable
         RegisterRejected?.Invoke(reject);
     }
 
-    private async Task ReceiveLoopAsync(CancellationToken ct)
+    private async Task ReceiveLoopAsync(UdpClient client, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
-            var client = _udpClient;
-            if (client == null) break;
-
             try
             {
                 var result = await client.ReceiveAsync(ct);
@@ -275,6 +337,11 @@ public class AudioUdpService : IAsyncDisposable
             catch (OperationCanceledException)
             {
                 break;
+            }
+            catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionReset)
+            {
+                // ICMP port unreachable from an earlier send (server restarting): not fatal for UDP
+                continue;
             }
             catch (Exception ex)
             {
@@ -304,6 +371,26 @@ public class AudioUdpService : IAsyncDisposable
 
     public void Disconnect()
     {
+        lock (_stateLock)
+        {
+            DisconnectCoreLocked();
+        }
+    }
+
+    /// <summary>Disconnects only when <paramref name="generation"/> is still the current state.</summary>
+    private bool DisconnectIfCurrent(int generation)
+    {
+        lock (_stateLock)
+        {
+            if (generation != _generation) return false;
+            DisconnectCoreLocked();
+            return true;
+        }
+    }
+
+    private void DisconnectCoreLocked()
+    {
+        _generation++;
         if (_udpClient != null)
         {
             LogService.Info("Disconnecting UDP Audio client...");
