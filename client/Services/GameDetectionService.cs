@@ -209,9 +209,15 @@ public class GameDetectionService : IDisposable
         return fgPid == (uint)pid;
     }
 
-    /// <summary>Replaces the tracked game process. Must hold <see cref="_lock"/>.</summary>
+    /// <summary>
+    /// Replaces the tracked game process and disposes the previous one. Must hold <see cref="_lock"/>.
+    /// </summary>
     private void AssignGameProcess(Process? process)
     {
+        if (!ReferenceEquals(_gameProcess, process))
+        {
+            _gameProcess?.Dispose();
+        }
         _gameProcess = process;
         try
         {
