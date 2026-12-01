@@ -23,6 +23,11 @@ public class EnvironmentalAcousticFilter
 
     private int _currentDelaySamples = 0;
     private int _targetDelaySamples = 0;
+
+    // Delay changes are crossfaded from the previous tap to the new one over one 20 ms frame
+    internal const int DelayCrossfadeSamples = 960;
+    private int _previousDelaySamples = 0;
+    private int _delayCrossfadeRemaining = 0;
     private float _currentFeedback = 0f;
     private float _targetFeedback = 0f;
     private float _currentWetMix = 0f;
@@ -202,7 +207,8 @@ public class EnvironmentalAcousticFilter
 
     /// <summary>
     /// Processes floating-point mono audio samples.
-    /// Applies low-pass filtering and reverberation with smooth interpolation.
+    /// Applies low-pass filtering and reverberation with smooth interpolation: gains are ramped
+    /// linearly across the block and a delay change is crossfaded between the old and new taps.
     /// </summary>
     public void Process(float[] buffer, int count)
     {
@@ -212,6 +218,11 @@ public class EnvironmentalAcousticFilter
             _currentCutoff = _currentCutoff * 0.9 + _targetCutoff * 0.1;
             _lpFilter.SetLpCoefficients(_currentCutoff, SampleRate);
         }
+
+        // Block start values; the new block-end values are reached by a per-sample linear ramp
+        float startVolume = _currentVolumeFactor;
+        float startWetMix = _currentWetMix;
+        float startFeedback = _currentFeedback;
 
         // Smoothly interpolate volume factor
         if (Math.Abs(_currentVolumeFactor - _targetVolumeFactor) > 0.01f)
@@ -224,12 +235,20 @@ public class EnvironmentalAcousticFilter
         {
             _currentWetMix = _currentWetMix * 0.9f + _targetWetMix * 0.1f;
         }
+        if (_targetWetMix <= 0f && _currentWetMix <= 0.01f)
+        {
+            // Finish the fade-out so the reverb really switches off
+            _currentWetMix = 0f;
+        }
 
         // Switch delay settings immediately when wet mix is zero to prevent pitch warping
         if (_currentWetMix < 0.01f && _targetWetMix > 0.01f)
         {
             _currentDelaySamples = _targetDelaySamples;
             _currentFeedback = _targetFeedback;
+            startFeedback = _currentFeedback;
+            _previousDelaySamples = _currentDelaySamples;
+            _delayCrossfadeRemaining = 0;
         }
         else
         {
@@ -237,14 +256,32 @@ public class EnvironmentalAcousticFilter
             {
                 _currentFeedback = _currentFeedback * 0.9f + _targetFeedback * 0.1f;
             }
-            if (_currentDelaySamples != _targetDelaySamples)
+
+            // A target delay of 0 means the reverb is fading out: keep the current tap until the
+            // wet mix is silent instead of cutting the tail abruptly
+            if (_currentDelaySamples != _targetDelaySamples && _targetDelaySamples > 0)
             {
-                _currentDelaySamples = _targetDelaySamples; // Integer steps
+                if (_currentDelaySamples > 0)
+                {
+                    _previousDelaySamples = _currentDelaySamples;
+                    _delayCrossfadeRemaining = DelayCrossfadeSamples;
+                }
+                _currentDelaySamples = _targetDelaySamples;
             }
         }
 
+        float endVolume = _currentVolumeFactor;
+        float endWetMix = _currentWetMix;
+        float endFeedback = _currentFeedback;
+        float invCount = count > 0 ? 1.0f / count : 0f;
+
         for (int i = 0; i < count; i++)
         {
+            float t = (i + 1) * invCount;
+            float volume = startVolume + (endVolume - startVolume) * t;
+            float wetMix = startWetMix + (endWetMix - startWetMix) * t;
+            float feedback = startFeedback + (endFeedback - startFeedback) * t;
+
             float sample = buffer[i];
 
             // 1. Apply Occlusion low-pass filter
@@ -254,16 +291,22 @@ public class EnvironmentalAcousticFilter
             }
 
             // Apply occlusion volume factor
-            sample *= _currentVolumeFactor;
+            sample *= volume;
 
             // 2. Apply Reverberation
-            if (_currentWetMix > 0.005f && _currentDelaySamples > 0)
+            if (wetMix > 0.005f && _currentDelaySamples > 0)
             {
-                int readIdx = (_writeIdx - _currentDelaySamples + _delayBuffer.Length) % _delayBuffer.Length;
-                float delayedSample = _delayBuffer[readIdx];
+                float delayedSample = _delayBuffer[TapIndex(_currentDelaySamples)];
+                if (_delayCrossfadeRemaining > 0)
+                {
+                    float fadeIn = 1.0f - (float)_delayCrossfadeRemaining / DelayCrossfadeSamples;
+                    float previous = _delayBuffer[TapIndex(_previousDelaySamples)];
+                    delayedSample = previous * (1.0f - fadeIn) + delayedSample * fadeIn;
+                    _delayCrossfadeRemaining--;
+                }
 
-                float reverbOut = sample + _currentWetMix * delayedSample;
-                _delayBuffer[_writeIdx] = sample + _currentFeedback * delayedSample;
+                float reverbOut = sample + wetMix * delayedSample;
+                _delayBuffer[_writeIdx] = sample + feedback * delayedSample;
 
                 sample = reverbOut;
             }
@@ -271,10 +314,17 @@ public class EnvironmentalAcousticFilter
             {
                 // Clear buffer if reverb is inactive to avoid hanging feedback tails
                 _delayBuffer[_writeIdx] = 0f;
+                if (_targetDelaySamples == 0 && _currentWetMix <= 0.005f)
+                {
+                    _currentDelaySamples = 0;
+                    _delayCrossfadeRemaining = 0;
+                }
             }
 
             _writeIdx = (_writeIdx + 1) % _delayBuffer.Length;
             buffer[i] = Math.Clamp(sample, -1.0f, 1.0f);
         }
     }
+
+    private int TapIndex(int delaySamples) => (_writeIdx - delaySamples + _delayBuffer.Length) % _delayBuffer.Length;
 }

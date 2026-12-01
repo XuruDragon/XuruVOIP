@@ -69,6 +69,18 @@ public class AudioCaptureService : IDisposable
     private readonly List<float> _wakeWordAudioBuffer = new();
     private int _wakeWordSilenceFrames = 0;
     private bool _wakeWordSpeechActive = false;
+    private const int WakeWordMaxSamples = 80000; // 5 s at 16 kHz
+
+    // Voice-activated transmission: hangover keeps short pauses inside one transmission and
+    // the pre-roll sends the frames captured just before speech was detected.
+    private const int VadPreRollFrames = 2;
+    private readonly VadHangoverGate _vadGate = new();
+    private readonly PcmPreRollBuffer _preRoll = new(VadPreRollFrames, FrameSamples);
+
+    // Scratch buffers reused by ProcessFrame (always called under _bufLock)
+    private readonly byte[] _vadBytes = new byte[FrameSamples * 2];
+    private readonly float[] _txFloatBuf = new float[FrameSamples];
+    private readonly byte[] _opusOutBuf = new byte[4000];
 
     /// <summary>Fired with (opusData, txType) when a voice frame is ready to send.</summary>
     public event Action<byte[], byte>? EncodedFrameReady;
@@ -210,10 +222,11 @@ public class AudioCaptureService : IDisposable
             currentGainLinear *= 2.0; // pre-VAD amplification gain x2.0 / +6dB
         }
 
+        ReadOnlySpan<short> raw = MemoryMarshal.Cast<byte, short>(e.Buffer.AsSpan(0, sampleCount * 2));
         float sumSq = 0;
         for (int i = 0; i < sampleCount; i++)
         {
-            short sample = BitConverter.ToInt16(e.Buffer, i * 2);
+            short sample = raw[i];
             // Apply gain
             double amplified = sample * currentGainLinear;
 
@@ -316,6 +329,8 @@ public class AudioCaptureService : IDisposable
         {
             bool wasTx = IsTransmitting;
             IsTransmitting = false;
+            _vadGate.Reset();
+            _preRoll.Clear();
             if (wasTx)
             {
                 EncodedFrameReady?.Invoke(new byte[0], _currentTxType);
@@ -326,8 +341,7 @@ public class AudioCaptureService : IDisposable
         var config = App.ViewModel?.Config?.Config;
         if (config != null && config.EnableWakeWord)
         {
-            var bytes = new byte[pcmFrame.Length * 2];
-            Buffer.BlockCopy(pcmFrame, 0, bytes, 0, bytes.Length);
+            var bytes = FillVadBytes(pcmFrame);
             bool hasSpeech = false;
             try
             {
@@ -359,15 +373,17 @@ public class AudioCaptureService : IDisposable
                 if (!hasSpeech)
                 {
                     _wakeWordSilenceFrames++;
-                    if (_wakeWordSilenceFrames >= 25 || _wakeWordAudioBuffer.Count >= 80000)
+                }
+
+                // The size limit is checked on every frame so continuous speech cannot grow the buffer unbounded
+                if (_wakeWordSilenceFrames >= 25 || _wakeWordAudioBuffer.Count >= WakeWordMaxSamples)
+                {
+                    var speechData = _wakeWordAudioBuffer.ToArray();
+                    _wakeWordSpeechActive = false;
+                    _wakeWordAudioBuffer.Clear();
+                    if (speechData.Length > 8000)
                     {
-                        var speechData = _wakeWordAudioBuffer.ToArray();
-                        _wakeWordSpeechActive = false;
-                        _wakeWordAudioBuffer.Clear();
-                        if (speechData.Length > 8000)
-                        {
-                            System.Threading.Tasks.Task.Run(() => LocalSpeechCaptured?.Invoke(speechData));
-                        }
+                        System.Threading.Tasks.Task.Run(() => LocalSpeechCaptured?.Invoke(speechData));
                     }
                 }
             }
@@ -397,22 +413,25 @@ public class AudioCaptureService : IDisposable
         }
 
         bool shouldTransmit = false;
+        bool voiceActivated = false;
         byte txType = _currentTxType;
 
         if (App.ViewModel?.CurrentHailState == HailState.Connected)
         {
             txType = 0x04;
+            voiceActivated = true;
             // Hands-free voice transmission using VAD to avoid sending continuous silence
-            var bytes = new byte[pcmFrame.Length * 2];
-            Buffer.BlockCopy(pcmFrame, 0, bytes, 0, bytes.Length);
+            var bytes = FillVadBytes(pcmFrame);
+            bool speech;
             try
             {
-                shouldTransmit = _vad != null && _vad.HasSpeech(bytes, WebRtcVadSharp.SampleRate.Is48kHz, WebRtcVadSharp.FrameLength.Is20ms);
+                speech = _vad != null && _vad.HasSpeech(bytes, WebRtcVadSharp.SampleRate.Is48kHz, WebRtcVadSharp.FrameLength.Is20ms);
             }
             catch
             {
-                shouldTransmit = true; // Fallback to open mic if VAD fails
+                speech = true; // Fallback to open mic if VAD fails
             }
+            shouldTransmit = _vadGate.Update(speech);
         }
         else if (txType == 0x00 && ProximityMuted)
         {
@@ -432,18 +451,27 @@ public class AudioCaptureService : IDisposable
         }
         else // VAD on proximity
         {
-            var bytes = new byte[pcmFrame.Length * 2];
-            Buffer.BlockCopy(pcmFrame, 0, bytes, 0, bytes.Length);
-            try 
+            voiceActivated = true;
+            var bytes = FillVadBytes(pcmFrame);
+            bool speech;
+            try
             {
-                shouldTransmit = _vad!.HasSpeech(bytes, WebRtcVadSharp.SampleRate.Is48kHz, WebRtcVadSharp.FrameLength.Is20ms); 
+                speech = _vad!.HasSpeech(bytes, WebRtcVadSharp.SampleRate.Is48kHz, WebRtcVadSharp.FrameLength.Is20ms);
             }
             catch (Exception ex)
             {
                 LogService.Error("WebRtcVad HasSpeech error", ex);
-                shouldTransmit = false; 
+                speech = false;
             }
+            shouldTransmit = _vadGate.Update(speech);
             txType = 0x00;
+        }
+
+        if (!voiceActivated)
+        {
+            // Hangover and pre-roll only apply to consecutive voice-activated frames
+            _vadGate.Reset();
+            _preRoll.Clear();
         }
 
         bool wasTransmitting = IsTransmitting;
@@ -456,142 +484,166 @@ public class AudioCaptureService : IDisposable
                 // Send one final empty frame to signal end of transmission
                 EncodedFrameReady?.Invoke(new byte[0], txType);
             }
+            if (voiceActivated)
+            {
+                _preRoll.Push(pcmFrame);
+            }
             return;
         }
 
+        if (!wasTransmitting && voiceActivated)
+        {
+            // Send the frames captured just before speech was detected so word starts are not clipped
+            for (int i = 0; i < _preRoll.Count; i++)
+            {
+                EncodeAndSendFrame(_preRoll.Get(i), txType, config);
+            }
+        }
+        _preRoll.Clear();
+
+        EncodeAndSendFrame(pcmFrame, txType, config);
+    }
+
+    /// <summary>Copies a PCM frame into the reusable VAD byte buffer.</summary>
+    private byte[] FillVadBytes(short[] pcmFrame)
+    {
+        Buffer.BlockCopy(pcmFrame, 0, _vadBytes, 0, pcmFrame.Length * 2);
+        return _vadBytes;
+    }
+
+    /// <summary>Applies the transmit effect chain to one PCM frame (in place), encodes it and raises EncodedFrameReady.</summary>
+    private void EncodeAndSendFrame(short[] pcmFrame, byte txType, AppConfig? config)
+    {
         // Apply helmet respirator & suit hum overlay if visor is down and helmet modulator is enabled
         bool isHelmetOn = App.ViewModel?.IsHelmetOn ?? false;
         bool enableHelmetMod = config?.EnableHelmetModulator ?? true;
 
-        if (shouldTransmit)
+        float[] floatBuf = _txFloatBuf;
+        for (int i = 0; i < FrameSamples; i++)
         {
-            float[] floatBuf = new float[FrameSamples];
-            for (int i = 0; i < FrameSamples; i++)
+            floatBuf[i] = pcmFrame[i] / 32768f;
+        }
+
+        double gforce = App.ViewModel?.GForce ?? 0.0;
+        double exertion = App.ViewModel?.Exertion ?? 0.0;
+        bool applyExertionDist = config?.EnableExertionDistortion ?? false;
+
+        for (int i = 0; i < FrameSamples; i++)
+        {
+            // 1. Suit hum (only if helmet is on)
+            if (isHelmetOn && enableHelmetMod)
             {
-                floatBuf[i] = pcmFrame[i] / 32768f;
+                double hum50 = Math.Sin(_humPhase50);
+                double hum100 = Math.Sin(_humPhase100);
+                _humPhase50 += 2.0 * Math.PI * 50.0 / SampleRate;
+                _humPhase100 += 2.0 * Math.PI * 100.0 / SampleRate;
+                if (_humPhase50 > 2.0 * Math.PI) _humPhase50 -= 2.0 * Math.PI;
+                if (_humPhase100 > 2.0 * Math.PI) _humPhase100 -= 2.0 * Math.PI;
+                floatBuf[i] += (float)(hum50 * 0.005 + hum100 * 0.0025);
             }
 
-            double gforce = App.ViewModel?.GForce ?? 0.0;
-            double exertion = App.ViewModel?.Exertion ?? 0.0;
-            bool applyExertionDist = config?.EnableExertionDistortion ?? false;
-
-            for (int i = 0; i < FrameSamples; i++)
+            // 2. Breathing overlay (either standard helmet breathing, or exertion heavy panting)
+            if (applyExertionDist && exertion > 0.1)
             {
-                // 1. Suit hum (only if helmet is on)
-                if (isHelmetOn && enableHelmetMod)
+                double cycleExertion = (4.5 - exertion * 2.5) * SampleRate;
+                double exertionBreathAmp = exertion * 0.08;
+                double phaseEx = _exertionBreathPhase % cycleExertion;
+                _exertionBreathPhase = (_exertionBreathPhase + 1) % cycleExertion;
+                double secEx = phaseEx / SampleRate;
+                double lenSecEx = cycleExertion / SampleRate;
+                double halfEx = lenSecEx * 0.4;
+                double exAmp = 0;
+                if (secEx < halfEx)
                 {
-                    double hum50 = Math.Sin(_humPhase50);
-                    double hum100 = Math.Sin(_humPhase100);
-                    _humPhase50 += 2.0 * Math.PI * 50.0 / SampleRate;
-                    _humPhase100 += 2.0 * Math.PI * 100.0 / SampleRate;
-                    if (_humPhase50 > 2.0 * Math.PI) _humPhase50 -= 2.0 * Math.PI;
-                    if (_humPhase100 > 2.0 * Math.PI) _humPhase100 -= 2.0 * Math.PI;
-                    floatBuf[i] += (float)(hum50 * 0.005 + hum100 * 0.0025);
+                    exAmp = Math.Sin((secEx / halfEx) * Math.PI);
                 }
-
-                // 2. Breathing overlay (either standard helmet breathing, or exertion heavy panting)
-                if (applyExertionDist && exertion > 0.1)
+                else if (secEx >= halfEx + 0.2 && secEx < lenSecEx - 0.2)
                 {
-                    double cycleExertion = (4.5 - exertion * 2.5) * SampleRate;
-                    double exertionBreathAmp = exertion * 0.08;
-                    double phaseEx = _exertionBreathPhase % cycleExertion;
-                    _exertionBreathPhase = (_exertionBreathPhase + 1) % cycleExertion;
-                    double secEx = phaseEx / SampleRate;
-                    double lenSecEx = cycleExertion / SampleRate;
-                    double halfEx = lenSecEx * 0.4;
-                    double exAmp = 0;
-                    if (secEx < halfEx)
-                    {
-                        exAmp = Math.Sin((secEx / halfEx) * Math.PI);
-                    }
-                    else if (secEx >= halfEx + 0.2 && secEx < lenSecEx - 0.2)
-                    {
-                        exAmp = 0.75 * Math.Sin(((secEx - (halfEx + 0.2)) / (lenSecEx - halfEx - 0.4)) * Math.PI);
-                    }
-                    if (exAmp > 0)
-                    {
-                        float breathNoise = (float)(_random.NextDouble() * 2.0 - 1.0);
-                        breathNoise = _breathHp.Process(breathNoise);
-                        breathNoise = _breathLp.Process(breathNoise);
-                        floatBuf[i] += (float)(breathNoise * exAmp * exertionBreathAmp);
-                    }
+                    exAmp = 0.75 * Math.Sin(((secEx - (halfEx + 0.2)) / (lenSecEx - halfEx - 0.4)) * Math.PI);
                 }
-                else if (isHelmetOn && enableHelmetMod)
+                if (exAmp > 0)
                 {
-                    double cycleSamples = 4.5 * SampleRate;
-                    double phase = _breathPhase % cycleSamples;
-                    _breathPhase = (_breathPhase + 1) % cycleSamples;
-                    double seconds = phase / SampleRate;
-                    double breathAmp = 0;
-                    if (seconds < 1.8)
-                    {
-                        breathAmp = Math.Sin((seconds / 1.8) * Math.PI);
-                    }
-                    else if (seconds >= 2.3 && seconds < 4.0)
-                    {
-                        breathAmp = 0.75 * Math.Sin(((seconds - 2.3) / 1.7) * Math.PI);
-                    }
-                    if (breathAmp > 0)
-                    {
-                        float breathNoise = (float)(_random.NextDouble() * 2.0 - 1.0);
-                        breathNoise = _breathHp.Process(breathNoise);
-                        breathNoise = _breathLp.Process(breathNoise);
-                        floatBuf[i] += (float)(breathNoise * breathAmp * 0.035f);
-                    }
+                    float breathNoise = (float)(_random.NextDouble() * 2.0 - 1.0);
+                    breathNoise = _breathHp.Process(breathNoise);
+                    breathNoise = _breathLp.Process(breathNoise);
+                    floatBuf[i] += (float)(breathNoise * exAmp * exertionBreathAmp);
                 }
-
-                // 3. Tremolo voice distortion
-                if (applyExertionDist && (gforce > 0.05 || exertion > 0.05))
+            }
+            else if (isHelmetOn && enableHelmetMod)
+            {
+                double cycleSamples = 4.5 * SampleRate;
+                double phase = _breathPhase % cycleSamples;
+                _breathPhase = (_breathPhase + 1) % cycleSamples;
+                double seconds = phase / SampleRate;
+                double breathAmp = 0;
+                if (seconds < 1.8)
                 {
-                    double tremoloDepth = Math.Max(gforce * 0.4, exertion * 0.3);
-                    double tremoloRate = gforce > exertion ? 4.0 + gforce * 3.0 : 6.0 + exertion * 4.0;
-                    double lfo = Math.Sin(_tremoloPhase);
-                    _tremoloPhase += 2.0 * Math.PI * tremoloRate / SampleRate;
-                    if (_tremoloPhase > 2.0 * Math.PI) _tremoloPhase -= 2.0 * Math.PI;
-                    float mod = 1.0f - (float)(tremoloDepth * (0.5 * (lfo + 1.0)));
-                    floatBuf[i] *= mod;
+                    breathAmp = Math.Sin((seconds / 1.8) * Math.PI);
+                }
+                else if (seconds >= 2.3 && seconds < 4.0)
+                {
+                    breathAmp = 0.75 * Math.Sin(((seconds - 2.3) / 1.7) * Math.PI);
+                }
+                if (breathAmp > 0)
+                {
+                    float breathNoise = (float)(_random.NextDouble() * 2.0 - 1.0);
+                    breathNoise = _breathHp.Process(breathNoise);
+                    breathNoise = _breathLp.Process(breathNoise);
+                    floatBuf[i] += (float)(breathNoise * breathAmp * 0.035f);
                 }
             }
 
-            // 4. Pitch shift (G-force compression)
-            if (applyExertionDist && gforce > 0.05)
+            // 3. Tremolo voice distortion
+            if (applyExertionDist && (gforce > 0.05 || exertion > 0.05))
             {
-                float gforcePitchFactor = 1.0f - (float)(gforce * 0.15f);
-                _gforcePitchShifter.Process(floatBuf, FrameSamples, gforcePitchFactor);
-            }
-
-            // Apply Voice Changer effects if enabled
-            if (config != null)
-            {
-                if (config.EnableCustomModulator)
-                {
-                    _voiceModulator.ProcessCustom(
-                        floatBuf,
-                        FrameSamples,
-                        config.CustomPitchShift,
-                        config.CustomRingModFreq,
-                        config.CustomRingModMix,
-                        config.CustomFlangerDepth,
-                        config.CustomFlangerRate,
-                        config.CustomFlangerFeedback,
-                        config.CustomBitcrushEnabled,
-                        config.CustomBitcrushBits);
-                }
-                else if (config.EnableVoiceChanger)
-                {
-                    _voiceModulator.Process(floatBuf, FrameSamples, config.VoiceChangerType, config.VoicePitchFactor);
-                }
-            }
-
-            // Convert back to PCM
-            for (int i = 0; i < FrameSamples; i++)
-            {
-                pcmFrame[i] = (short)Math.Clamp(floatBuf[i] * 32768f, short.MinValue, short.MaxValue);
+                double tremoloDepth = Math.Max(gforce * 0.4, exertion * 0.3);
+                double tremoloRate = gforce > exertion ? 4.0 + gforce * 3.0 : 6.0 + exertion * 4.0;
+                double lfo = Math.Sin(_tremoloPhase);
+                _tremoloPhase += 2.0 * Math.PI * tremoloRate / SampleRate;
+                if (_tremoloPhase > 2.0 * Math.PI) _tremoloPhase -= 2.0 * Math.PI;
+                float mod = 1.0f - (float)(tremoloDepth * (0.5 * (lfo + 1.0)));
+                floatBuf[i] *= mod;
             }
         }
 
+        // 4. Pitch shift (G-force compression)
+        if (applyExertionDist && gforce > 0.05)
+        {
+            float gforcePitchFactor = 1.0f - (float)(gforce * 0.15f);
+            _gforcePitchShifter.Process(floatBuf, FrameSamples, gforcePitchFactor);
+        }
+
+        // Apply Voice Changer effects if enabled
+        if (config != null)
+        {
+            if (config.EnableCustomModulator)
+            {
+                _voiceModulator.ProcessCustom(
+                    floatBuf,
+                    FrameSamples,
+                    config.CustomPitchShift,
+                    config.CustomRingModFreq,
+                    config.CustomRingModMix,
+                    config.CustomFlangerDepth,
+                    config.CustomFlangerRate,
+                    config.CustomFlangerFeedback,
+                    config.CustomBitcrushEnabled,
+                    config.CustomBitcrushBits);
+            }
+            else if (config.EnableVoiceChanger)
+            {
+                _voiceModulator.Process(floatBuf, FrameSamples, config.VoiceChangerType, config.VoicePitchFactor);
+            }
+        }
+
+        // Convert back to PCM
+        for (int i = 0; i < FrameSamples; i++)
+        {
+            pcmFrame[i] = (short)Math.Clamp(floatBuf[i] * 32768f, short.MinValue, short.MaxValue);
+        }
+
         // Encode with Opus
-        var outBuf = new byte[4000];
+        var outBuf = _opusOutBuf;
         int encodedLen = _encoder!.Encode(pcmFrame, FrameSamples, outBuf, outBuf.Length);
         if (encodedLen <= 0) return;
 
