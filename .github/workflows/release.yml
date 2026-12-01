@@ -2,30 +2,132 @@ name: Release Build
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and upload assets for (e.g. v1.2.3 or v1.2.3-RC1)
+        type: string
+        required: true
   release:
     types: [created]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build and Release Assets
-    runs-on: windows-latest
+  prepare:
+    name: Resolve Version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      semver: ${{ steps.version.outputs.semver }}
+      numeric4: ${{ steps.version.outputs.numeric4 }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
     steps:
-      - name: Add Build In-Progress Notice to Release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ github.event.release.tag_name }}
-          body: |
-            > [!IMPORTANT]
-            > Release pipeline in progress ([Run Link](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})), the binaries will be available when the pipeline has finished.
-
-            ${{ github.event.release.body }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
       - name: Checkout Code
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # The tag is the single version source. It is validated before any other use.
+      - name: Validate tag and derive versions
+        id: version
+        env:
+          TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+        run: ./.github/scripts/resolve-version.ps1 -Tag "$env:TAG"
+        shell: pwsh
+
+      - name: Read release metadata
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BODY: ${{ github.event.release.body }}
+          EVENT_PRERELEASE: ${{ github.event.release.prerelease }}
+          TAG_PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          mkdir -p release-meta
+          if [ "$EVENT_NAME" = "release" ]; then
+            printf '%s' "$EVENT_BODY" > release-meta/body.md
+            prerelease="$EVENT_PRERELEASE"
+          else
+            # workflow_dispatch: the release must already exist for this tag
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > release-meta/body.md
+            prerelease="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)"
+          fi
+          # Drop a pipeline notice left by an interrupted run
+          sed -i '/<!-- release-pipeline-notice:start -->/,/<!-- release-pipeline-notice:end -->/d' release-meta/body.md
+          if [ "$TAG_PRERELEASE" = "true" ]; then
+            prerelease="true"
+          fi
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release body
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-meta
+          path: release-meta/body.md
+          retention-days: 7
+
+  announce:
+    name: Add Build In-Progress Notice
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release body
+        uses: actions/download-artifact@v8
+        with:
+          name: release-meta
+          path: release-meta
+
+      - name: Compose notice
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo '<!-- release-pipeline-notice:start -->'
+            echo '> [!IMPORTANT]'
+            echo "> Release pipeline in progress ([Run Link]($RUN_URL)), the binaries will be available when the pipeline has finished."
+            echo '<!-- release-pipeline-notice:end -->'
+            echo
+            cat release-meta/body.md
+          } > release-meta/notice.md
+
+      - name: Update release body
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          body_path: release-meta/notice.md
+          prerelease: ${{ needs.prepare.outputs.prerelease }}
+
+  tests:
+    name: Tests
+    needs: prepare
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tests.yml
+    with:
+      ref: refs/tags/${{ needs.prepare.outputs.tag }}
+
+  build:
+    name: Build Release Assets
+    needs: [prepare, tests]
+    runs-on: windows-latest
+    env:
+      SEMVER: ${{ needs.prepare.outputs.semver }}
+      NUMERIC4: ${{ needs.prepare.outputs.numeric4 }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v5
@@ -34,7 +136,7 @@ jobs:
           architecture: x64
 
       - name: Setup MSBuild
-        uses: microsoft/setup-msbuild@v3
+        uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
         with:
           msbuild-architecture: x64
 
@@ -43,43 +145,32 @@ jobs:
         with:
           go-version: '1.26'
           cache: true
+          cache-dependency-path: server/go.sum
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: '24'
           cache: 'npm'
-          cache-dependency-path: streamdeck/package.json
+          cache-dependency-path: streamdeck/package-lock.json
 
       - name: Build Stream Deck Plugin
+        working-directory: streamdeck
         run: |
-          cd streamdeck
-          npm install
+          npm ci
           npm run build
         shell: pwsh
 
-      - name: Determine Version
-        id: get_version
-        run: |
-          $version = "${{ github.event.release.tag_name }}" -replace '^v',''
-          if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$') {
-              if ($version -match '^\d+\.\d+\.\d+$') {
-                  $version = "$version.0"
-              } else {
-                  $version = "1.0.0.0"
-              }
-          }
-          echo "VERSION=$version" >> $env:GITHUB_OUTPUT
-        shell: pwsh
-
-      - name: Restore Solution
-        run: |
-          dotnet restore client/XuruVoipClient.sln
-        shell: pwsh
-
+      # Version=<semver> sets InformationalVersion (e.g. 1.2.3-RC1, shown and compared by the client);
+      # assembly and file versions must be numeric.
       - name: Publish Client
         run: |
-          dotnet publish client/XuruVoipClient.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishReadyToRun=false -p:Version="${{ steps.get_version.outputs.VERSION }}" -o client/publish
+          dotnet publish client/XuruVoipClient.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishReadyToRun=false -p:Version="$env:SEMVER" -p:AssemblyVersion="$env:NUMERIC4" -p:FileVersion="$env:NUMERIC4" -o client/publish
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed (exit code $LASTEXITCODE)" }
+        shell: pwsh
+
+      - name: Check MSI file list against publish output
+        run: ./.github/scripts/check-msi-files.ps1 -PublishDir client/publish -WxsPath client/setup.wxs
         shell: pwsh
 
       - name: Package Portable Client (ZIP)
@@ -87,38 +178,33 @@ jobs:
           Compress-Archive -Path client/publish/* -DestinationPath client/XuruVoipClient-win-x64.zip
         shell: pwsh
 
+      # MSI ProductVersion must be numeric; a prerelease and its final release share the same numeric
+      # version, which setup.wxs handles with AllowSameVersionUpgrades.
       - name: Build MSI Installer
         run: |
-          candle -dPlatform=x64 -dSourceDir="client/publish" -dVersion="${{ steps.get_version.outputs.VERSION }}" client/setup.wxs -out client/setup.wixobj
+          candle -dPlatform=x64 -dSourceDir="client/publish" -dVersion="$env:NUMERIC4" client/setup.wxs -out client/setup.wixobj
+          if ($LASTEXITCODE -ne 0) { throw "candle failed (exit code $LASTEXITCODE)" }
           light client/setup.wixobj -out client/XuruVoipClient-win-x64.msi
+          if ($LASTEXITCODE -ne 0) { throw "light failed (exit code $LASTEXITCODE)" }
         shell: pwsh
 
       - name: Organize Release Binaries
         run: |
-          New-Item -ItemType Directory -Force -Path release-binaries
-          if (Test-Path "client/XuruVoipClient-win-x64.msi") {
-              Copy-Item "client/XuruVoipClient-win-x64.msi" -Destination release-binaries/XuruVoipClient-win-x64.msi
-          }
-          if (Test-Path "client/XuruVoipClient-win-x64.zip") {
-              Copy-Item "client/XuruVoipClient-win-x64.zip" -Destination release-binaries/XuruVoipClient-win-x64.zip
-          }
-          
-          # Update the plugin version only (a text replace would also hit Nodejs.Version)
-          $manifestPath = "streamdeck/com.xurudragon.xuruvoip.sdPlugin/manifest.json"
-          $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
-          $manifest.Version = "${{ steps.get_version.outputs.VERSION }}"
-          $manifest | ConvertTo-Json -Depth 32 | Out-File $manifestPath -Encoding utf8NoBOM -Force
+          New-Item -ItemType Directory -Force -Path release-binaries | Out-Null
+          Copy-Item "client/XuruVoipClient-win-x64.msi" -Destination release-binaries/XuruVoipClient-win-x64.msi
+          Copy-Item "client/XuruVoipClient-win-x64.zip" -Destination release-binaries/XuruVoipClient-win-x64.zip
 
-          # Package Stream Deck Plugin using official CLI
-          npx --yes @elgato/cli pack streamdeck/com.xurudragon.xuruvoip.sdPlugin --output release-binaries
+          # Package the Stream Deck plugin; --version writes the numeric 4-part version into the manifest
+          npx --yes --package=@elgato/cli@1.10.4 -- streamdeck pack streamdeck/com.xurudragon.xuruvoip.sdPlugin --output release-binaries --version "$env:NUMERIC4" --no-update-check
           if ($LASTEXITCODE -ne 0) { throw "Stream Deck plugin packaging failed (exit code $LASTEXITCODE)" }
 
           # Generate and package Stream Deck Profiles for all layouts and devices
           & pwsh streamdeck/generate_profiles.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Stream Deck profile generation failed (exit code $LASTEXITCODE)" }
           Get-ChildItem -Path streamdeck/profiles -Directory | ForEach-Object {
               $device = $_.Name
               Get-ChildItem -Path $_.FullName -Filter "*.sdProfile" -Directory | ForEach-Object {
-                  $layout = $_.BaseName
+                  $layout = $_.Name -replace '\.sdProfile$', ''
                   $destFile = "release-binaries/XuruVOIP_${device}_${layout}.streamDeckProfile"
                   Compress-Archive -Path $_.FullName -DestinationPath $destFile -Force
               }
@@ -126,43 +212,88 @@ jobs:
         shell: pwsh
 
       - name: Build Go Server (win-x64, linux-x64)
+        working-directory: server
         run: |
-          New-Item -ItemType Directory -Force -Path build-artifacts/server
-          cd server
-          
-          # Windows x64
-          $env:GOOS="windows"
-          $env:GOARCH="amd64"
-          go build -ldflags="-s -w -X 'xuruvoip/server/voip/core.ServerVersion=${{ steps.get_version.outputs.VERSION }}'" -o ../build-artifacts/server/xuruvoip-server-windows-x64.exe
-          
-          # Linux x64
-          $env:GOOS="linux"
-          $env:GOARCH="amd64"
-          go build -ldflags="-s -w -X 'xuruvoip/server/voip/core.ServerVersion=${{ steps.get_version.outputs.VERSION }}'" -o ../build-artifacts/server/xuruvoip-server-linux-x64
+          $ldflags = "-s -w -X xuruvoip/server/voip/core.ServerVersion=$env:SEMVER"
+
+          $env:GOOS = "windows"
+          $env:GOARCH = "amd64"
+          go build -trimpath -ldflags="$ldflags" -o ../release-binaries/xuruvoip-server-windows-x64.exe
+          if ($LASTEXITCODE -ne 0) { throw "go build (windows) failed (exit code $LASTEXITCODE)" }
+
+          $env:GOOS = "linux"
+          $env:GOARCH = "amd64"
+          go build -trimpath -ldflags="$ldflags" -o ../release-binaries/xuruvoip-server-linux-x64
+          if ($LASTEXITCODE -ne 0) { throw "go build (linux) failed (exit code $LASTEXITCODE)" }
         shell: pwsh
 
-      - name: Copy Server Binaries to release folder
+      - name: Upload release binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-binaries
+          path: release-binaries/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Checksums, Attestation and Upload
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download release binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: release-binaries
+          path: release-binaries
+
+      - name: Download release body
+        uses: actions/download-artifact@v8
+        with:
+          name: release-meta
+          path: release-meta
+
+      - name: Generate SHA256SUMS
+        working-directory: release-binaries
         run: |
-          Copy-Item build-artifacts/server/* release-binaries/
-        shell: pwsh
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | LC_ALL=C sort | xargs -d '\n' sha256sum > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: release-binaries/SHA256SUMS
 
       - name: Upload Release Assets and Finalize
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          tag_name: ${{ github.event.release.tag_name }}
-          body: ${{ github.event.release.body }}
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          body_path: release-meta/body.md
+          prerelease: ${{ needs.prepare.outputs.prerelease }}
           files: |
             release-binaries/*
+          fail_on_unmatched_files: true
           draft: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
 
+  # Single place where releases are published to WinGet automatically: this job runs after the MSI
+  # has been uploaded. publish_winget.yml only re-publishes an existing release on demand.
+  # Prereleases are never sent to WinGet, which has no prerelease channel.
+  winget:
+    name: Publish to WinGet
+    needs: [prepare, publish]
+    if: ${{ vars.PUBLISH_TO_WINGET != 'false' && needs.prepare.outputs.prerelease != 'true' }}
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
       - name: Publish to WinGet
-        if: ${{ vars.PUBLISH_TO_WINGET != 'false' }}
-        uses: vedantmgoyal9/winget-releaser@v2
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
         with:
-          identifier: XuruDragon.XuruVOIPClient # Your app package ID in winget format
-          installers-regex: '\.msi$' # Matches the .msi file built during release
+          identifier: XuruDragon.XuruVOIPClient
+          installers-regex: '\.msi$'
+          release-tag: ${{ needs.prepare.outputs.tag }}
           token: ${{ secrets.GH_TOKEN }}
           max-versions-to-keep: 5
-

@@ -11,7 +11,7 @@
   },
   "CodePath": "bin/plugin.js",
   "Nodejs": {
-    "Version": "20"
+    "Version": "24"
   },
   "OS": [
     {

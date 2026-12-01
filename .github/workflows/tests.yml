@@ -2,6 +2,13 @@ name: Tests
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to test (defaults to the ref of the calling workflow)
+        type: string
+        required: false
+        default: ''
   push:
     branches:
       - main
@@ -11,6 +18,9 @@ on:
       - main
       - develop
 
+permissions:
+  contents: read
+
 jobs:
   test-server:
     name: Test Go Server
@@ -18,32 +28,56 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
 
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
           go-version: '1.26'
           cache: true
+          cache-dependency-path: server/go.sum
 
       - name: Install Dependencies
-        run: |
-          cd server
-          go mod download
+        working-directory: server
+        run: go mod download
 
       - name: Run Go Vet
-        run: |
-          cd server
-          go vet ./...
+        working-directory: server
+        run: go vet ./...
 
       - name: Run Go Tests (race detector)
-        run: |
-          cd server
-          CGO_ENABLED=1 go test -race -count=1 ./...
+        working-directory: server
+        run: CGO_ENABLED=1 go test -race -count=1 ./...
 
       - name: Build Go Server
-        run: |
-          cd server
-          go build -v -o xuruvoip-server
+        working-directory: server
+        run: go build -v -o xuruvoip-server
+
+  lint-server:
+    name: Lint Go Server
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+          cache: false
+
+      # Non-blocking until the existing findings are fixed (see server/.golangci.yml).
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        continue-on-error: true
+        with:
+          version: v2.15.0
+          working-directory: server
 
   test-client:
     name: Test .NET Client
@@ -51,6 +85,9 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v5
@@ -61,23 +98,34 @@ jobs:
       - name: Run Client Tests
         run: dotnet test client/XuruVoipClient.Tests/XuruVoipClient.Tests.csproj -c Release
 
+      - name: Publish Client
+        run: dotnet publish client/XuruVoipClient.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishReadyToRun=false -o client/publish
+        shell: pwsh
+
+      - name: Check MSI file list against publish output
+        run: ./.github/scripts/check-msi-files.ps1 -PublishDir client/publish -WxsPath client/setup.wxs
+        shell: pwsh
+
   test-plugin:
     name: Test Stream Deck Plugin
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: streamdeck/package-lock.json
 
       - name: Build Plugin
+        working-directory: streamdeck
         run: |
-          cd streamdeck
           npm ci
           npm run build
 
