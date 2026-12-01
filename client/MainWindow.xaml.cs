@@ -178,7 +178,7 @@ public partial class MainWindow : Window
                     UseShellExecute = true,
                     CreateNoWindow = false
                 };
-                System.Diagnostics.Process.Start(psi);
+                System.Diagnostics.Process.Start(psi)?.Dispose();
 
                 // Shut down to release file locks on XuruVoipClient.exe before the installer runs
                 _vuTimer.Stop();
@@ -193,7 +193,7 @@ public partial class MainWindow : Window
                     FileName = "https://github.com/XuruDragon/XuruVOIP/releases",
                     UseShellExecute = true
                 };
-                System.Diagnostics.Process.Start(psi);
+                System.Diagnostics.Process.Start(psi)?.Dispose();
             }
         }
         catch (Exception ex)
@@ -206,7 +206,7 @@ public partial class MainWindow : Window
                     FileName = "https://github.com/XuruDragon/XuruVOIP/releases",
                     UseShellExecute = true
                 };
-                System.Diagnostics.Process.Start(psi);
+                System.Diagnostics.Process.Start(psi)?.Dispose();
             }
             catch (Exception fallbackEx)
             {

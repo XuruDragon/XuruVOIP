@@ -81,7 +81,8 @@ public sealed class GlobalKeyHook : IDisposable
             return true;
         }
 
-        var module = System.Diagnostics.Process.GetCurrentProcess().MainModule!;
+        using var currentProcess = System.Diagnostics.Process.GetCurrentProcess();
+        var module = currentProcess.MainModule!;
         _hookId = SetWindowsHookEx(WH_KEYBOARD_LL, _proc,
             GetModuleHandle(module.ModuleName!), 0);
         if (_hookId == IntPtr.Zero)
