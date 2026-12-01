@@ -249,6 +249,14 @@
     <sys:String x:Key="BtnStopCalibration">調整停止</sys:String>
     <sys:String x:Key="BtnStartCalibration">調整開始</sys:String>
     <sys:String x:Key="LblCalibrationTitle">Whisperキャリブレーションウィザード</sys:String>
+    <sys:String x:Key="LblMicTestTitle">マイクテスト</sys:String>
+    <sys:String x:Key="LblMicTestDesc">現在の入力ゲインとノイズゲートでマイクから5秒間録音し、ボイスチェンジャーを通してローカルで再生します。何も送信されません。サーバー接続が必要です。テスト前にゲインの変更を保存してください。</sys:String>
+    <sys:String x:Key="BtnMicTest">マイクをテスト (5秒)</sys:String>
+    <sys:String x:Key="TipMicTest">声を5秒間録音してローカルで再生します</sys:String>
+    <sys:String x:Key="TxtMicTestRecording">5秒間録音中です。話してください...</sys:String>
+    <sys:String x:Key="TxtMicTestPlaying">録音を再生しています。</sys:String>
+    <sys:String x:Key="TxtMicTestNotRunning">先にサーバーに接続してください。マイクは接続中のみ開いています。</sys:String>
+    <sys:String x:Key="TxtMicTestNoAudio">音声が取得されませんでした。入力デバイスを確認してください。</sys:String>
 
     <sys:String x:Key="LblVoiceCommandHotkey">音声コマンドキー (PTT)</sys:String>
     <sys:String x:Key="LblVoiceShipControlsHeader">音声起動式船体制御 (模擬キー)</sys:String>

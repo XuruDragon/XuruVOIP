@@ -249,6 +249,14 @@
     <sys:String x:Key="BtnStopCalibration">Arrêter l'étalonnage</sys:String>
     <sys:String x:Key="BtnStartCalibration">Démarrer l'étalonnage</sys:String>
     <sys:String x:Key="LblCalibrationTitle">Assistant d'étalonnage Whisper</sys:String>
+    <sys:String x:Key="LblMicTestTitle">Test du microphone</sys:String>
+    <sys:String x:Key="LblMicTestDesc">Enregistre 5 secondes de votre microphone avec le gain d'entrée et le noise gate actuels, puis les rejoue localement avec votre modificateur de voix. Rien n'est transmis. Nécessite une connexion au serveur ; enregistrez les changements de gain avant le test.</sys:String>
+    <sys:String x:Key="BtnMicTest">Tester le micro (5 s)</sys:String>
+    <sys:String x:Key="TipMicTest">Enregistrer 5 secondes de votre voix et les rejouer localement</sys:String>
+    <sys:String x:Key="TxtMicTestRecording">Enregistrement de 5 secondes, parlez maintenant...</sys:String>
+    <sys:String x:Key="TxtMicTestPlaying">Lecture de votre enregistrement.</sys:String>
+    <sys:String x:Key="TxtMicTestNotRunning">Connectez-vous d'abord à un serveur : le microphone n'est ouvert que pendant la connexion.</sys:String>
+    <sys:String x:Key="TxtMicTestNoAudio">Aucun son capturé. Vérifiez le périphérique d'entrée.</sys:String>
 
     <sys:String x:Key="LblVoiceCommandHotkey">Touche de commande vocale (PTT)</sys:String>
     <sys:String x:Key="LblVoiceShipControlsHeader">Commandes de Vaisseau par Voix (Touches Simulées)</sys:String>

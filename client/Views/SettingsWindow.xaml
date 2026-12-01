@@ -523,6 +523,21 @@
                                                HorizontalAlignment="Right" Width="60"/>
                                 </StackPanel>
                             </StackPanel>
+
+                            <!-- Microphone test (5-second record and local playback) -->
+                            <TextBlock Text="{DynamicResource LblMicTestTitle}" Style="{StaticResource LabelStyle}"/>
+                            <TextBlock Text="{DynamicResource LblMicTestDesc}"
+                                       Foreground="{StaticResource TextSecondary}"
+                                       FontSize="10" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <Button x:Name="BtnMicTest" Content="{DynamicResource BtnMicTest}"
+                                        ToolTip="{DynamicResource TipMicTest}"
+                                        Style="{StaticResource GhostButton}"
+                                        Click="BtnMicTest_Click"/>
+                                <TextBlock x:Name="TxtMicTestStatus" Foreground="{StaticResource TextSecondary}"
+                                           FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"
+                                           Margin="10,0,0,0" MaxWidth="360"/>
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
@@ -718,7 +733,8 @@
                                        Foreground="{StaticResource TextSecondary}"
                                        FontSize="11" TextWrapping="Wrap" Margin="22,0,0,8"/>
 
-                            <StackPanel Margin="16,0,0,8" IsEnabled="{Binding ElementName=CbEnableTts, Path=IsChecked}">
+                            <!-- Hailing ringtone profile (independent of the TTS relay) -->
+                            <StackPanel Margin="0,0,0,8">
                                 <TextBlock Text="Hailing Ringtone Profile" Style="{StaticResource LabelStyle}" Margin="0,0,0,2"/>
                                 <ComboBox x:Name="CbHailRingtoneProfile" Style="{StaticResource ComboStyle}" Margin="0,0,0,8"
                                           SelectionChanged="CbHailRingtoneProfile_SelectionChanged"/>

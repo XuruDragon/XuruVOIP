@@ -249,6 +249,14 @@
     <sys:String x:Key="BtnStopCalibration">Stop Calibration</sys:String>
     <sys:String x:Key="BtnStartCalibration">Start Calibration</sys:String>
     <sys:String x:Key="LblCalibrationTitle">Whisper Calibration Wizard</sys:String>
+    <sys:String x:Key="LblMicTestTitle">Microphone Test</sys:String>
+    <sys:String x:Key="LblMicTestDesc">Records 5 seconds from your microphone with the current input gain and noise gate, then plays it back locally through your voice changer. Nothing is transmitted. Requires a server connection; save gain changes before testing.</sys:String>
+    <sys:String x:Key="BtnMicTest">Test microphone (5 s)</sys:String>
+    <sys:String x:Key="TipMicTest">Record 5 seconds of your voice and play it back locally</sys:String>
+    <sys:String x:Key="TxtMicTestRecording">Recording 5 seconds, speak now...</sys:String>
+    <sys:String x:Key="TxtMicTestPlaying">Playing back your recording.</sys:String>
+    <sys:String x:Key="TxtMicTestNotRunning">Connect to a server first: the microphone is only open while connected.</sys:String>
+    <sys:String x:Key="TxtMicTestNoAudio">No audio was captured. Check the input device.</sys:String>
 
     <sys:String x:Key="LblVoiceCommandHotkey">Voice Command Key (PTT)</sys:String>
     <sys:String x:Key="LblVoiceShipControlsHeader">Voice-Activated Ship Controls (Simulated Keys)</sys:String>

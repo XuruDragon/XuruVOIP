@@ -249,6 +249,14 @@
     <sys:String x:Key="BtnStopCalibration">Parar Calibração</sys:String>
     <sys:String x:Key="BtnStartCalibration">Iniciar Calibração</sys:String>
     <sys:String x:Key="LblCalibrationTitle">Assistente de Calibração Whisper</sys:String>
+    <sys:String x:Key="LblMicTestTitle">Teste de microfone</sys:String>
+    <sys:String x:Key="LblMicTestDesc">Grava 5 segundos do seu microfone com o ganho de entrada e o noise gate atuais e reproduz localmente com o seu modulador de voz. Nada é transmitido. Requer conexão com o servidor; salve as alterações de ganho antes do teste.</sys:String>
+    <sys:String x:Key="BtnMicTest">Testar microfone (5 s)</sys:String>
+    <sys:String x:Key="TipMicTest">Gravar 5 segundos da sua voz e reproduzir localmente</sys:String>
+    <sys:String x:Key="TxtMicTestRecording">Gravando 5 segundos, fale agora...</sys:String>
+    <sys:String x:Key="TxtMicTestPlaying">Reproduzindo sua gravação.</sys:String>
+    <sys:String x:Key="TxtMicTestNotRunning">Conecte-se primeiro a um servidor: o microfone só fica aberto durante a conexão.</sys:String>
+    <sys:String x:Key="TxtMicTestNoAudio">Nenhum áudio foi capturado. Verifique o dispositivo de entrada.</sys:String>
 
     <sys:String x:Key="LblVoiceCommandHotkey">Tecla de comando de voz (PTT)</sys:String>
     <sys:String x:Key="LblVoiceShipControlsHeader">Controles de Nave Ativados por Voz (Teclas Simuladas)</sys:String>
