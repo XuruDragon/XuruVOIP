@@ -693,6 +693,14 @@
                                       Foreground="{StaticResource TextPrimary}"
                                       VerticalContentAlignment="Center" FontSize="12" Margin="0,4,0,8"/>
 
+                            <!-- Hotkeys only while Star Citizen is focused (push-to-talk excluded) -->
+                            <CheckBox x:Name="CbHotkeysOnlyWhenGameFocused"
+                                      Content="{DynamicResource LblHotkeysOnlyWhenGameFocused}"
+                                      ToolTip="{DynamicResource TipHotkeysOnlyWhenGameFocused}"
+                                      IsChecked="{Binding Config.HotkeysOnlyWhenGameFocused, UpdateSourceTrigger=PropertyChanged}"
+                                      Foreground="{StaticResource TextPrimary}"
+                                      VerticalContentAlignment="Center" FontSize="12" Margin="0,4,0,8"/>
+
                             <!-- TTS Chat Relay -->
                             <CheckBox x:Name="CbEnableTts"
                                       Content="Enable Text-To-Speech (TTS) Accessibility Relay"

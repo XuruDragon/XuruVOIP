@@ -318,6 +318,8 @@
 
     <sys:String x:Key="LblEnableTts">Activer le relais Text-To-Speech (TTS) d'accessibilité</sys:String>
     <sys:String x:Key="LblEnablePttLatch">Activer le mode Latch pour le Push-To-Talk</sys:String>
+    <sys:String x:Key="LblHotkeysOnlyWhenGameFocused">Raccourcis actifs uniquement quand Star Citizen a le focus</sys:String>
+    <sys:String x:Key="TipHotkeysOnlyWhenGameFocused">Les raccourcis de bascule et d'action (casque, sourdines, radio, appels, commandes vocales) sont ignorés quand une autre fenêtre est active. Les touches Push-To-Talk fonctionnent toujours.</sys:String>
     <sys:String x:Key="LblEnableNoiseGate">Activer le filtre Noise Gate du microphone</sys:String>
     <sys:String x:Key="LblHailRingtoneProfile">Profil de sonnerie d'appel</sys:String>
     <sys:String x:Key="LblNoiseGateThreshold">Seuil du Noise Gate : </sys:String>

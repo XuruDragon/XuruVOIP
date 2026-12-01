@@ -16,6 +16,9 @@ public static class InputSimulator
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, int dwExtraInfo);
 
+    /// <summary>dwExtraInfo value set on every key event sent by this app, so the hotkey hook can ignore them.</summary>
+    internal const int InjectionMarker = 0x58565550;
+
     private const uint KEYEVENTF_KEYUP = 0x0002;
 
     private static byte GetVirtualKey(string keyName)
@@ -78,22 +81,22 @@ public static class InputSimulator
         // Press modifier
         if (mod != 0)
         {
-            keybd_event(mod, 0, 0, 0);
+            keybd_event(mod, 0, 0, InjectionMarker);
             Thread.Sleep(15);
         }
 
         // Press key
-        keybd_event(vk, 0, 0, 0);
+        keybd_event(vk, 0, 0, InjectionMarker);
         Thread.Sleep(50); // Hold down key
 
         // Release key
-        keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
+        keybd_event(vk, 0, KEYEVENTF_KEYUP, InjectionMarker);
 
         // Release modifier
         if (mod != 0)
         {
             Thread.Sleep(15);
-            keybd_event(mod, 0, KEYEVENTF_KEYUP, 0);
+            keybd_event(mod, 0, KEYEVENTF_KEYUP, InjectionMarker);
         }
     }
 
@@ -131,22 +134,22 @@ public static class InputSimulator
         // Press modifiers
         foreach (var mod in modifiers)
         {
-            keybd_event(mod, 0, 0, 0);
+            keybd_event(mod, 0, 0, InjectionMarker);
             Thread.Sleep(15);
         }
 
         // Press main key
-        keybd_event(mainVk, 0, 0, 0);
+        keybd_event(mainVk, 0, 0, InjectionMarker);
         Thread.Sleep(50);
 
         // Release main key
-        keybd_event(mainVk, 0, KEYEVENTF_KEYUP, 0);
+        keybd_event(mainVk, 0, KEYEVENTF_KEYUP, InjectionMarker);
 
         // Release modifiers in reverse order
         for (int i = modifiers.Count - 1; i >= 0; i--)
         {
             Thread.Sleep(15);
-            keybd_event(modifiers[i], 0, KEYEVENTF_KEYUP, 0);
+            keybd_event(modifiers[i], 0, KEYEVENTF_KEYUP, InjectionMarker);
         }
     }
 }

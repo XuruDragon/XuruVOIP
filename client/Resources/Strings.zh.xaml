@@ -318,6 +318,8 @@
 
     <sys:String x:Key="LblEnableTts">启用文本转语音 (TTS) 辅助播报</sys:String>
     <sys:String x:Key="LblEnablePttLatch">启用按键发言锁定模式</sys:String>
+    <sys:String x:Key="LblHotkeysOnlyWhenGameFocused">仅在 Star Citizen 处于焦点时启用快捷键</sys:String>
+    <sys:String x:Key="TipHotkeysOnlyWhenGameFocused">当其他窗口处于活动状态时，将忽略切换和操作快捷键（头盔、静音、无线电、呼叫、语音命令）。按键发言键始终有效。</sys:String>
     <sys:String x:Key="LblEnableNoiseGate">启用麦克风噪音门</sys:String>
     <sys:String x:Key="LblHailRingtoneProfile">呼叫铃声配置文件</sys:String>
     <sys:String x:Key="LblNoiseGateThreshold">噪音门阈值: </sys:String>

@@ -330,6 +330,11 @@ public partial class SettingsWindow : Window
             CbEnablePttLatch.IsChecked = Cfg.EnablePttLatch;
         }
 
+        if (CbHotkeysOnlyWhenGameFocused != null)
+        {
+            CbHotkeysOnlyWhenGameFocused.IsChecked = Cfg.HotkeysOnlyWhenGameFocused;
+        }
+
         // TTS
         if (CbEnableTts != null)
         {
@@ -642,9 +647,24 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void AutoDetectLogPath_Click(object sender, RoutedEventArgs e)
+    private async void AutoDetectLogPath_Click(object sender, RoutedEventArgs e)
     {
-        string? path = StarCitizenDetector.DetectGameLogPath();
+        string? path;
+        var button = sender as System.Windows.UIElement;
+        try
+        {
+            if (button != null) button.IsEnabled = false;
+            path = await StarCitizenDetector.DetectGameLogPathAsync();
+        }
+        catch (Exception ex)
+        {
+            LogService.Error("Star Citizen Game.log auto-detection failed", ex);
+            path = null;
+        }
+        finally
+        {
+            if (button != null) button.IsEnabled = true;
+        }
         if (!string.IsNullOrEmpty(path))
         {
             TxGameLogPath.Text = path;
