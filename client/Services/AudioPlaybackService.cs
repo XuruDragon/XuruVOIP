@@ -4,6 +4,7 @@ using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using XuruVoipClient.Models;
 
 namespace XuruVoipClient.Services;
@@ -335,10 +336,15 @@ public class AudioPlaybackService : IDisposable
         _outputGainLinear = outputGainPercent / 100.0;
 
         // Mixer is stereo
-        _mixer = new MixingSampleProvider(_stereoFormat) { ReadFully = true };
+        var mixer = new MixingSampleProvider(_stereoFormat) { ReadFully = true };
+        lock (_lock)
+        {
+            _mixer = mixer;
+        }
 
         _waveOut = new WaveOutEvent { DeviceNumber = deviceIndex, DesiredLatency = 100 };
-        _waveOut.Init(_mixer);
+        // The sum of several speakers can exceed full scale: limit it instead of hard clipping
+        _waveOut.Init(new SoftLimiterSampleProvider(mixer));
         _waveOut.Play();
 
         // Start high-precision playback tick loop (20ms interval)
@@ -428,21 +434,15 @@ public class AudioPlaybackService : IDisposable
         ushort seq = 0,
         bool isIntercom = false)
     {
-        if (_mixer == null) return;
-
         if (audioType == 0x00 && ProximityMuted) return;
         if (audioType == 0x01 && RadioMuted) return;
         if (audioType == 0x02 && ProfileMuted) return;
         if (audioType == 0x03 && !EnableShipPa) return;
 
-        PlayerAudioTrack track;
         lock (_lock)
         {
-            if (!_tracks.TryGetValue(playerName, out track!))
-            {
-                track = CreateTrack(playerName);
-                _tracks[playerName] = track;
-            }
+            var track = GetOrCreateTrackLocked(playerName);
+            if (track == null) return;
 
             // Track last active time
             track.LastReceivedTime = DateTime.UtcNow;
@@ -502,15 +502,18 @@ public class AudioPlaybackService : IDisposable
         lock (_lock)
         {
             // Process delayed packets that are now ready to be enqueued
+            // The chime track is fed directly through its buffer; every other track, including
+            // the mic loopback track, goes through the delay list and the jitter buffer.
+            var now = DateTime.UtcNow;
             foreach (var kvp in _tracks)
             {
                 var track = kvp.Value;
-                if (kvp.Key == "__local_chime" || kvp.Key == "__local_loopback") continue;
+                if (kvp.Key == LocalChimeTrack) continue;
 
                 for (int i = track.DelayedPackets.Count - 1; i >= 0; i--)
                 {
                     var (packet, playableTime) = track.DelayedPackets[i];
-                    if (DateTime.UtcNow >= playableTime)
+                    if (now >= playableTime)
                     {
                         track.Jitter.Enqueue(packet);
                         track.DelayedPackets.RemoveAt(i);
@@ -523,7 +526,7 @@ public class AudioPlaybackService : IDisposable
             {
                 var playerName = kvp.Key;
                 var track = kvp.Value;
-                if (playerName == "__local_chime" || playerName == "__local_loopback") continue;
+                if (playerName == LocalChimeTrack) continue;
 
                 track.CurrentTickPacket = track.Jitter.Dequeue(out bool isPlcNeeded);
                 track.CurrentTickPlcNeeded = isPlcNeeded;
@@ -588,7 +591,7 @@ public class AudioPlaybackService : IDisposable
                         {
                             FlushSttBuffer(track, track.LastAudioType);
                         }
-                        if (EnablePttChimes)
+                        if (EnablePttChimes && !track.IsLocalLoopback)
                         {
                             WriteFloatBuffer(track.Buffer, KeyUpChime);
                         }
@@ -601,11 +604,13 @@ public class AudioPlaybackService : IDisposable
             foreach (var kvp in _tracks)
             {
                 var track = kvp.Value;
-                if (kvp.Key == "__local_chime" || kvp.Key == "__local_loopback") continue;
+                if (IsLocalTrack(kvp.Key)) continue;
                 if (track.IsTransmitting && track.LastAudioType == 0x01 && track.IsIntercom)
                 {
-                    string zoneLower = (track.CurrentTickPacket != null ? track.CurrentTickPacket.SpeakerZone : track.LastSpeakerZone).ToLower();
-                    if (zoneLower.Contains("pilot") || zoneLower.Contains("cockpit") || zoneLower.Contains("driver"))
+                    string zone = track.CurrentTickPacket != null ? track.CurrentTickPacket.SpeakerZone : track.LastSpeakerZone;
+                    if (zone.Contains("pilot", StringComparison.OrdinalIgnoreCase) ||
+                        zone.Contains("cockpit", StringComparison.OrdinalIgnoreCase) ||
+                        zone.Contains("driver", StringComparison.OrdinalIgnoreCase))
                     {
                         pilotIntercomActive = true;
                         break;
@@ -618,7 +623,7 @@ public class AudioPlaybackService : IDisposable
             {
                 var playerName = kvp.Key;
                 var track = kvp.Value;
-                if (playerName == "__local_chime" || playerName == "__local_loopback") continue;
+                if (playerName == LocalChimeTrack) continue;
 
                 var packet = track.CurrentTickPacket;
                 var isPlcNeeded = track.CurrentTickPlcNeeded;
@@ -651,8 +656,8 @@ public class AudioPlaybackService : IDisposable
                         distanceVolumeFactor = volume;
                     }
 
-                    // Duck proximity audio if a pilot is talking on intercom
-                    if (packet.AudioType == 0x00 && pilotIntercomActive)
+                    // Duck proximity audio if a pilot is talking on intercom (not the local mic loopback)
+                    if (packet.AudioType == 0x00 && pilotIntercomActive && !track.IsLocalLoopback)
                     {
                         distanceVolumeFactor *= 0.15f;
                     }
@@ -673,13 +678,16 @@ public class AudioPlaybackService : IDisposable
 
                     track.LastSpeakerZone = packet.SpeakerZone;
                     track.LastListenerZone = packet.ListenerZone;
+                    track.LastApplyRadioEffect = packet.ApplyRadioEffect;
+                    track.LastMetadata = packet.Metadata;
 
                     DecodeAndWriteToBuffer(track, packet.OpusData, packet.ApplyRadioEffect, packet.SpeakerZone, packet.ListenerZone, packet.Metadata);
                     track.CurrentTickPacket = null;
                 }
                 else if (isPlcNeeded)
                 {
-                    DecodeAndWriteToBuffer(track, null, track.DspFilter.DegradationFactor > 0, track.LastSpeakerZone, track.LastListenerZone, null);
+                    // Concealed frames go through the same effect chain as the packets around them
+                    DecodeAndWriteToBuffer(track, null, track.LastApplyRadioEffect, track.LastSpeakerZone, track.LastListenerZone, track.LastMetadata);
                 }
             }
         }
@@ -742,7 +750,9 @@ public class AudioPlaybackService : IDisposable
 
         if (decoded <= 0) return;
 
-        var floatBuf = new float[decoded];
+        // Decoding runs only on the playback tick (under _lock): the per-track scratch buffer is reused.
+        // Its length always equals the decoded count so the filters see the same array shape as before.
+        var floatBuf = track.GetFloatScratch(decoded);
         for (int i = 0; i < decoded; i++)
         {
             floatBuf[i] = pcm[i] / 32768f;
@@ -795,8 +805,8 @@ public class AudioPlaybackService : IDisposable
             track.IntercomFilter.Process(floatBuf, decoded, CurrentIntercomState);
         }
 
-        // Downsample to 16kHz for STT if enabled
-        if (EnableStt)
+        // Downsample to 16kHz for STT if enabled (the local mic loopback is never transcribed)
+        if (EnableStt && !track.IsLocalLoopback)
         {
             lock (track.SttLock)
             {
@@ -832,28 +842,25 @@ public class AudioPlaybackService : IDisposable
             channelVolumeFactor = ProfileVolume / 100.0;
         }
 
-        var byteBuf = new byte[decoded * 4];
+        // AddSamples copies into the circular buffer, so the byte scratch can be reused
+        var byteBuf = track.GetByteScratch(decoded * 4);
+        var outSamples = MemoryMarshal.Cast<byte, float>(byteBuf.AsSpan(0, decoded * 4));
+        float outputGain = (float)_outputGainLinear;
+        float trackVolume = track.VolumeLinear;
+        float channelVolume = (float)channelVolumeFactor;
         for (int i = 0; i < decoded; i++)
         {
-            float s = floatBuf[i] * (float)_outputGainLinear * track.VolumeLinear * (float)channelVolumeFactor;
-            BitConverter.TryWriteBytes(byteBuf.AsSpan(i * 4), s);
+            outSamples[i] = floatBuf[i] * outputGain * trackVolume * channelVolume;
         }
-        track.Buffer.AddSamples(byteBuf, 0, byteBuf.Length);
+        track.Buffer.AddSamples(byteBuf, 0, decoded * 4);
     }
 
     public void PlayLocalPttChime(bool isKeyDown)
     {
-        if (!EnablePttChimes || _mixer == null) return;
+        if (!EnablePttChimes) return;
 
-        PlayerAudioTrack track;
-        lock (_lock)
-        {
-            if (!_tracks.TryGetValue("__local_chime", out track!))
-            {
-                track = CreateTrack("__local_chime");
-                _tracks["__local_chime"] = track;
-            }
-        }
+        var track = GetOrCreateTrack(LocalChimeTrack);
+        if (track == null) return;
 
         track.Panning.Pan = 0f;
         track.Volume.Volume = 0.5f; // 50% volume for local chime feedback
@@ -922,18 +929,9 @@ public class AudioPlaybackService : IDisposable
 
     public void PlayPreviewChime(string waveform, int startFreq, int endFreq, int attackMs, int decayMs)
     {
-        if (_mixer == null) return;
-
         float[] chime = GenerateCustomChime(waveform, startFreq, endFreq, attackMs, decayMs);
-        PlayerAudioTrack track;
-        lock (_lock)
-        {
-            if (!_tracks.TryGetValue("__local_chime", out track!))
-            {
-                track = CreateTrack("__local_chime");
-                _tracks["__local_chime"] = track;
-            }
-        }
+        var track = GetOrCreateTrack(LocalChimeTrack);
+        if (track == null) return;
 
         track.Panning.Pan = 0f;
         track.Volume.Volume = 0.5f; // Preview is slightly louder for clarity
@@ -964,23 +962,18 @@ public class AudioPlaybackService : IDisposable
 
     public void SubmitLoopbackFrame(byte[] opusData)
     {
-        if (_mixer == null) return;
-
-        PlayerAudioTrack track;
         lock (_lock)
         {
-            if (!_tracks.TryGetValue("__local_loopback", out track!))
-            {
-                track = CreateTrack("__local_loopback");
-                _tracks["__local_loopback"] = track;
-            }
+            var track = GetOrCreateTrackLocked(LocalLoopbackTrack);
+            if (track == null) return;
 
             // Track last active time
             track.LastReceivedTime = DateTime.UtcNow;
 
+            // Each frame needs its own sequence number: the jitter buffer drops duplicates
             var packet = new AudioPacket
             {
-                SequenceNumber = 0,
+                SequenceNumber = _loopbackSequence++,
                 AudioType = 0x00, // Proximity sidetone
                 OpusData = opusData,
                 ApplyRadioEffect = false,
@@ -998,17 +991,10 @@ public class AudioPlaybackService : IDisposable
 
     public void PlayCalibrationAudio(short[] pcmData, AppConfig config)
     {
-        if (_mixer == null || pcmData == null || pcmData.Length == 0) return;
+        if (pcmData == null || pcmData.Length == 0) return;
 
-        PlayerAudioTrack track;
-        lock (_lock)
-        {
-            if (!_tracks.TryGetValue("__local_loopback", out track!))
-            {
-                track = CreateTrack("__local_loopback");
-                _tracks["__local_loopback"] = track;
-            }
-        }
+        var track = GetOrCreateTrack(LocalLoopbackTrack);
+        if (track == null) return;
 
         track.Panning.Pan = 0f;
         track.Volume.Volume = 1.0f;
@@ -1058,14 +1044,50 @@ public class AudioPlaybackService : IDisposable
         WriteFloatBuffer(track.Buffer, floatBuf);
     }
 
-    private PlayerAudioTrack CreateTrack(string playerName)
+    /// <summary>Name of the local track fed directly with chime samples (bypasses the jitter buffer).</summary>
+    internal const string LocalChimeTrack = "__local_chime";
+
+    /// <summary>Name of the local mic loopback (sidetone) track, fed through the jitter buffer.</summary>
+    internal const string LocalLoopbackTrack = "__local_loopback";
+
+    private static bool IsLocalTrack(string name) => name == LocalChimeTrack || name == LocalLoopbackTrack;
+
+    // Sequence numbers for loopback frames; only accessed under _lock
+    private ushort _loopbackSequence;
+
+    /// <summary>Returns the track for <paramref name="playerName"/>, creating it when needed. Null when playback is stopped.</summary>
+    private PlayerAudioTrack? GetOrCreateTrack(string playerName)
+    {
+        lock (_lock)
+        {
+            return GetOrCreateTrackLocked(playerName);
+        }
+    }
+
+    /// <summary>Same as <see cref="GetOrCreateTrack"/>; the caller holds _lock so the mixer cannot be released concurrently.</summary>
+    private PlayerAudioTrack? GetOrCreateTrackLocked(string playerName)
+    {
+        if (_tracks.TryGetValue(playerName, out var track)) return track;
+
+        var mixer = _mixer;
+        if (mixer == null) return null;
+
+        track = CreateTrack(mixer, playerName);
+        _tracks[playerName] = track;
+        return track;
+    }
+
+    private PlayerAudioTrack CreateTrack(MixingSampleProvider mixer, string playerName)
     {
         var decoder = OpusCodecFactory.CreateDecoder(SampleRate, Channels);
         var buffer = new BufferedWaveProvider(_monoFormat) { DiscardOnBufferOverflow = true };
         var panning = new HrtfBinauralSampleProvider(buffer.ToSampleProvider()) { Pan = 0f, EnableHrtf = _enableHrtfBinaural };
         var volume = new VolumeSampleProvider(panning) { Volume = 1.0f };
-        _mixer!.AddMixerInput(volume);
-        return new PlayerAudioTrack(playerName, decoder, buffer, panning, volume);
+        mixer.AddMixerInput(volume);
+        return new PlayerAudioTrack(playerName, decoder, buffer, panning, volume)
+        {
+            IsLocalLoopback = playerName == LocalLoopbackTrack
+        };
     }
 
     public void Stop()
@@ -1090,8 +1112,9 @@ public class AudioPlaybackService : IDisposable
                 track.Jitter.Clear();
             }
             _tracks.Clear();
+            // Released under the lock so no track can be created on a mixer that is going away
+            _mixer = null;
         }
-        _mixer = null;
     }
 
     public void Dispose()
@@ -1108,7 +1131,7 @@ public class AudioPlaybackService : IDisposable
         {
             foreach (var kvp in _tracks)
             {
-                if (kvp.Key == "__local_chime" || kvp.Key == "__local_loopback") continue;
+                if (IsLocalTrack(kvp.Key)) continue;
                 if (kvp.Value.IsTransmitting && (DateTime.UtcNow - kvp.Value.LastReceivedTime).TotalMilliseconds < activeTimeoutMs)
                 {
                     active.Add(kvp.Key);
@@ -1125,7 +1148,7 @@ public class AudioPlaybackService : IDisposable
         {
             foreach (var kvp in _tracks)
             {
-                if (kvp.Key == "__local_chime" || kvp.Key == "__local_loopback") continue;
+                if (IsLocalTrack(kvp.Key)) continue;
                 var track = kvp.Value;
                 if (track.IsTransmitting && (DateTime.UtcNow - track.LastReceivedTime).TotalMilliseconds < activeTimeoutMs)
                 {
@@ -1150,7 +1173,8 @@ public class AudioPlaybackService : IDisposable
         {
             foreach (var kvp in _tracks)
             {
-                if (kvp.Key == "__local_chime") continue;
+                // The loopback is the local user, not a remote speaker
+                if (IsLocalTrack(kvp.Key)) continue;
                 if (kvp.Value.IsTransmitting && kvp.Value.LastAudioType == 0x00 && (DateTime.UtcNow - kvp.Value.LastReceivedTime).TotalMilliseconds < activeTimeoutMs)
                 {
                     return true;
@@ -1166,7 +1190,8 @@ public class AudioPlaybackService : IDisposable
         {
             foreach (var kvp in _tracks)
             {
-                if (kvp.Key == "__local_chime") continue;
+                // The loopback is the local user, not a remote speaker
+                if (IsLocalTrack(kvp.Key)) continue;
                 if (kvp.Value.IsTransmitting && (kvp.Value.LastAudioType == 0x01 || kvp.Value.LastAudioType == 0x02 || kvp.Value.LastAudioType == 0x03 || kvp.Value.LastAudioType == 0x04) && (DateTime.UtcNow - kvp.Value.LastReceivedTime).TotalMilliseconds < activeTimeoutMs)
                 {
                     return true;
@@ -1178,15 +1203,8 @@ public class AudioPlaybackService : IDisposable
 
     public void PlayOutgoingHailFeedback()
     {
-        PlayerAudioTrack track;
-        lock (_lock)
-        {
-            if (!_tracks.TryGetValue("__local_chime", out track!))
-            {
-                track = CreateTrack("__local_chime");
-                _tracks["__local_chime"] = track;
-            }
-        }
+        var track = GetOrCreateTrack(LocalChimeTrack);
+        if (track == null) return;
         track.Panning.Pan = 0f;
         track.Volume.Volume = 0.5f;
         WriteFloatBuffer(track.Buffer, _outgoingHailChime);
@@ -1194,15 +1212,8 @@ public class AudioPlaybackService : IDisposable
 
     public void PlayIncomingHailFeedback()
     {
-        PlayerAudioTrack track;
-        lock (_lock)
-        {
-            if (!_tracks.TryGetValue("__local_chime", out track!))
-            {
-                track = CreateTrack("__local_chime");
-                _tracks["__local_chime"] = track;
-            }
-        }
+        var track = GetOrCreateTrack(LocalChimeTrack);
+        if (track == null) return;
         track.Panning.Pan = 0f;
         track.Volume.Volume = 0.5f;
         WriteFloatBuffer(track.Buffer, _incomingHailChime);
@@ -1210,15 +1221,8 @@ public class AudioPlaybackService : IDisposable
 
     public void PlayHailConnectedFeedback()
     {
-        PlayerAudioTrack track;
-        lock (_lock)
-        {
-            if (!_tracks.TryGetValue("__local_chime", out track!))
-            {
-                track = CreateTrack("__local_chime");
-                _tracks["__local_chime"] = track;
-            }
-        }
+        var track = GetOrCreateTrack(LocalChimeTrack);
+        if (track == null) return;
         track.Panning.Pan = 0f;
         track.Volume.Volume = 0.5f;
         WriteFloatBuffer(track.Buffer, _hailConnectedChime);
@@ -1226,15 +1230,8 @@ public class AudioPlaybackService : IDisposable
 
     public void PlayHailDisconnectedFeedback()
     {
-        PlayerAudioTrack track;
-        lock (_lock)
-        {
-            if (!_tracks.TryGetValue("__local_chime", out track!))
-            {
-                track = CreateTrack("__local_chime");
-                _tracks["__local_chime"] = track;
-            }
-        }
+        var track = GetOrCreateTrack(LocalChimeTrack);
+        if (track == null) return;
         track.Panning.Pan = 0f;
         track.Volume.Volume = 0.5f;
         WriteFloatBuffer(track.Buffer, _hailDisconnectedChime);
@@ -1379,6 +1376,30 @@ public class AudioPlaybackService : IDisposable
         public bool IsIntercom { get; set; } = false;
         public AudioPacket? CurrentTickPacket { get; set; }
         public bool CurrentTickPlcNeeded { get; set; }
+
+        /// <summary>True for the local mic loopback track (no chimes, ducking or transcription).</summary>
+        public bool IsLocalLoopback { get; init; }
+
+        /// <summary>Effect state of the last decoded packet, reused for concealed (PLC) frames.</summary>
+        public bool LastApplyRadioEffect { get; set; }
+        public ProximityMetadata? LastMetadata { get; set; }
+
+        private float[] _floatScratch = Array.Empty<float>();
+        private byte[] _byteScratch = Array.Empty<byte>();
+
+        /// <summary>Returns a reusable float buffer of exactly <paramref name="length"/> samples.</summary>
+        public float[] GetFloatScratch(int length)
+        {
+            if (_floatScratch.Length != length) _floatScratch = new float[length];
+            return _floatScratch;
+        }
+
+        /// <summary>Returns a reusable byte buffer of at least <paramref name="length"/> bytes.</summary>
+        public byte[] GetByteScratch(int length)
+        {
+            if (_byteScratch.Length < length) _byteScratch = new byte[length];
+            return _byteScratch;
+        }
 
         public float[] Last64Samples { get; } = new float[64];
         public float[] SpectralBands { get; } = new float[8];
@@ -2040,25 +2061,87 @@ public class SpeakerTelemetry
     public float[] SpectralBands { get; set; } = new float[8];
 }
 
+/// <summary>
+/// Per-speaker jitter buffer ordered by 16-bit sequence number (wraparound aware).
+/// Late packets whose slot was already played or concealed are discarded, packet loss
+/// concealment is limited to a few consecutive frames, short bursts start playing after a
+/// bounded wait, and the stream state is reset after a period without packets.
+/// </summary>
 internal class JitterBuffer
 {
     private readonly SortedList<ushort, AudioPacket> _packets = new(new SequenceNumberComparer());
     private readonly object _lock = new();
+    private readonly Func<long> _clockMs;
     private ushort? _expectedSeq;
+    // Oldest sequence number that may still be played. Older packets are stale.
+    private ushort? _nextPlayableSeq;
     private bool _isBuffering = true;
+    private long _bufferingStartMs = -1;
+    private long _lastEnqueueMs = -1;
+    private int _consecutivePlc;
+    private int _consecutiveStale;
+
     private const int MaxBufferSize = 50;
     private const int TargetDelayFrames = 3;
+
+    /// <summary>Maximum number of consecutive concealed frames before skipping to the next buffered packet.</summary>
+    internal const int MaxConsecutivePlcFrames = 4;
+
+    /// <summary>Maximum time a buffered packet waits for the prebuffer to fill before playback starts.</summary>
+    internal const int MaxBufferingWaitMs = 80;
+
+    /// <summary>Time without any packet after which the stream state is forgotten.</summary>
+    internal const int StreamIdleResetMs = 500;
+
+    /// <summary>Number of consecutive stale packets that is treated as a sender sequence restart.</summary>
+    internal const int StaleRestartThreshold = 25;
+
+    public JitterBuffer() : this(() => Environment.TickCount64)
+    {
+    }
+
+    internal JitterBuffer(Func<long> clockMs)
+    {
+        _clockMs = clockMs ?? throw new ArgumentNullException(nameof(clockMs));
+    }
 
     public int Count
     {
         get { lock (_lock) return _packets.Count; }
     }
 
+    /// <summary>Number of late packets discarded since creation.</summary>
+    public int DroppedStalePackets
+    {
+        get { lock (_lock) return _droppedStale; }
+    }
+    private int _droppedStale;
+
     public void Enqueue(AudioPacket packet)
     {
         lock (_lock)
         {
-            if (_packets.ContainsKey(packet.SequenceNumber))
+            long now = _clockMs();
+            ResetIfIdle(now);
+            _lastEnqueueMs = now;
+
+            ushort seq = packet.SequenceNumber;
+            if (_nextPlayableSeq.HasValue && CompareSequenceNumbers(seq, _nextPlayableSeq.Value) < 0)
+            {
+                _consecutiveStale++;
+                if (_consecutiveStale < StaleRestartThreshold)
+                {
+                    // Its slot was already played or concealed: playing it now would rewind the stream
+                    _droppedStale++;
+                    return;
+                }
+
+                // A long run of "old" packets means the sender restarted its sequence numbers
+                ResetStream();
+            }
+            _consecutiveStale = 0;
+
+            if (_packets.ContainsKey(seq))
             {
                 return;
             }
@@ -2068,7 +2151,12 @@ internal class JitterBuffer
                 _packets.RemoveAt(0);
             }
 
-            _packets.Add(packet.SequenceNumber, packet);
+            if (_packets.Count == 0 && _isBuffering)
+            {
+                _bufferingStartMs = now;
+            }
+
+            _packets.Add(seq, packet);
         }
     }
 
@@ -2077,16 +2165,24 @@ internal class JitterBuffer
         isPlcNeeded = false;
         lock (_lock)
         {
+            long now = _clockMs();
+            ResetIfIdle(now);
+
             if (_packets.Count == 0)
             {
                 _expectedSeq = null;
                 _isBuffering = true;
+                _consecutivePlc = 0;
                 return null;
             }
 
             if (_isBuffering)
             {
-                if (_packets.Count >= TargetDelayFrames)
+                // Short bursts (fewer packets than the prebuffer target) start after a bounded
+                // wait or as soon as their end-of-transmission marker is buffered
+                if (_packets.Count >= TargetDelayFrames ||
+                    ContainsEndOfTransmission() ||
+                    (_bufferingStartMs >= 0 && now - _bufferingStartMs >= MaxBufferingWaitMs))
                 {
                     _isBuffering = false;
                 }
@@ -2099,6 +2195,7 @@ internal class JitterBuffer
             if (!_expectedSeq.HasValue)
             {
                 _expectedSeq = _packets.Keys[0];
+                _nextPlayableSeq = _expectedSeq;
             }
 
             ushort currentExpected = _expectedSeq.Value;
@@ -2106,39 +2203,23 @@ internal class JitterBuffer
             if (_packets.TryGetValue(currentExpected, out var packet))
             {
                 _packets.Remove(currentExpected);
-                _expectedSeq = (ushort)(currentExpected + 1);
-                if (_packets.Count == 0)
-                {
-                    _expectedSeq = null;
-                    _isBuffering = true;
-                }
-                return packet;
+                return Release(packet);
             }
 
-            // Check if we have any newer packets to decide if we should do PLC
-            bool hasNewer = false;
-            foreach (var seq in _packets.Keys)
+            // Every buffered packet is newer than the expected one (older packets are rejected on enqueue)
+            if (_consecutivePlc < MaxConsecutivePlcFrames)
             {
-                if (CompareSequenceNumbers(seq, currentExpected) > 0)
-                {
-                    hasNewer = true;
-                    break;
-                }
-            }
-
-            if (hasNewer)
-            {
+                _consecutivePlc++;
                 isPlcNeeded = true;
                 _expectedSeq = (ushort)(currentExpected + 1);
+                _nextPlayableSeq = _expectedSeq;
                 return null;
             }
-            else
-            {
-                // Underflow, wait for next packets
-                _expectedSeq = null;
-                _isBuffering = true;
-                return null;
-            }
+
+            // Concealment budget exhausted: skip the gap and play the oldest buffered packet
+            var next = _packets.Values[0];
+            _packets.RemoveAt(0);
+            return Release(next);
         }
     }
 
@@ -2146,10 +2227,51 @@ internal class JitterBuffer
     {
         lock (_lock)
         {
-            _packets.Clear();
+            ResetStream();
+        }
+    }
+
+    private AudioPacket Release(AudioPacket packet)
+    {
+        _consecutivePlc = 0;
+        _expectedSeq = (ushort)(packet.SequenceNumber + 1);
+        _nextPlayableSeq = _expectedSeq;
+        if (_packets.Count == 0)
+        {
             _expectedSeq = null;
             _isBuffering = true;
+            _bufferingStartMs = -1;
         }
+        return packet;
+    }
+
+    private bool ContainsEndOfTransmission()
+    {
+        foreach (var p in _packets.Values)
+        {
+            if (p.OpusData.Length == 0) return true;
+        }
+        return false;
+    }
+
+    private void ResetIfIdle(long now)
+    {
+        if (_lastEnqueueMs >= 0 && now - _lastEnqueueMs > StreamIdleResetMs)
+        {
+            ResetStream();
+        }
+    }
+
+    private void ResetStream()
+    {
+        _packets.Clear();
+        _expectedSeq = null;
+        _nextPlayableSeq = null;
+        _isBuffering = true;
+        _bufferingStartMs = -1;
+        _lastEnqueueMs = -1;
+        _consecutivePlc = 0;
+        _consecutiveStale = 0;
     }
 
     public static int CompareSequenceNumbers(ushort a, ushort b)

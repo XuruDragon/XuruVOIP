@@ -38,18 +38,31 @@ public class PitchShifter
             float s1 = _delayBuffer[rp1];
             float s2 = _delayBuffer[rp2];
 
-            // Linear cross-fade factor based on distance from write pointer
+            // Each read head is faded out while it crosses the write pointer (where the delay
+            // line is discontinuous). The heads are half a buffer apart, so the two weights
+            // always sum to 1 and the crossfade has no jump.
             double dist1 = (_readPtr1 - _writePtr + _bufSize) % _bufSize;
-            float fade = (float)(dist1 / _bufSize);
+            float w1 = HeadWeight(dist1, _bufSize);
 
             // Compute output sample
-            float outSample = s1 * (1.0f - fade) + s2 * fade;
+            float outSample = s1 * w1 + s2 * (1.0f - w1);
             buffer[i] = outSample;
 
             _writePtr = (_writePtr + 1) % _bufSize;
             _readPtr1 = (_readPtr1 + pitchFactor) % _bufSize;
             _readPtr2 = (_readPtr2 + pitchFactor) % _bufSize;
         }
+    }
+
+    /// <summary>
+    /// Hann crossfade weight of a read head located <paramref name="distance"/> samples ahead of
+    /// the write pointer: 0 at the write pointer, 1 half a buffer away. For two heads half a buffer
+    /// apart the weights are sin^2 and cos^2 of the same angle, so they sum to 1.
+    /// </summary>
+    internal static float HeadWeight(double distance, int bufferSize)
+    {
+        double s = Math.Sin(Math.PI * distance / bufferSize);
+        return (float)(s * s);
     }
 }
 
@@ -58,12 +71,15 @@ public class PitchShifter
 /// </summary>
 public class RingModulator
 {
+    // Carrier phase in radians. Accumulating the phase keeps the carrier continuous when the
+    // frequency changes and when the phase wraps (non-integer frequencies).
     private double _phase = 0;
 
     public float Process(float sample, float freq, float sampleRate, float mix)
     {
-        double carrier = Math.Sin(2.0 * Math.PI * freq * _phase / sampleRate);
-        _phase = (_phase + 1) % sampleRate;
+        double carrier = Math.Sin(_phase);
+        _phase += 2.0 * Math.PI * freq / sampleRate;
+        if (_phase >= 2.0 * Math.PI) _phase -= 2.0 * Math.PI * Math.Floor(_phase / (2.0 * Math.PI));
         return (float)((1.0f - mix) * sample + mix * (sample * carrier));
     }
 }
@@ -75,6 +91,7 @@ public class Flanger
 {
     private readonly float[] _delayBuffer = new float[4800]; // 100ms max delay at 48kHz
     private int _writePtr = 0;
+    // LFO phase in radians, accumulated so the delay sweep stays continuous for any rate
     private double _lfoPhase = 0;
 
     public float Process(float sample, float sampleRate, float depth, float rate, float feedback)
@@ -82,8 +99,9 @@ public class Flanger
         _delayBuffer[_writePtr] = sample;
 
         // LFO sine wave (-1 to 1)
-        double lfoVal = Math.Sin(2.0 * Math.PI * rate * _lfoPhase / sampleRate);
-        _lfoPhase = (_lfoPhase + 1) % sampleRate;
+        double lfoVal = Math.Sin(_lfoPhase);
+        _lfoPhase += 2.0 * Math.PI * rate / sampleRate;
+        if (_lfoPhase >= 2.0 * Math.PI) _lfoPhase -= 2.0 * Math.PI * Math.Floor(_lfoPhase / (2.0 * Math.PI));
 
         // Map LFO to delay between 1ms and 5ms (48 to 240 samples)
         double delaySamples = 48 + (lfoVal + 1.0) * 0.5 * 192;

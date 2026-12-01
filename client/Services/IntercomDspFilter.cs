@@ -17,6 +17,12 @@ public class IntercomDspFilter
     private int _resampleWriteIdx = 0;
     private double _resampleReadPtr = 0.0;
 
+    // When the read pointer is resynchronised, the old position keeps being read and is
+    // crossfaded out over ResyncCrossfadeSamples so the jump does not click.
+    internal const int ResyncCrossfadeSamples = 480;
+    private double _resampleOldReadPtr = 0.0;
+    private int _resyncCrossfadeRemaining = 0;
+
     // Hum phase (Critical Power)
     private int _humPhase = 0;
 
@@ -67,18 +73,25 @@ public class IntercomDspFilter
                 _resampleBuffer[_resampleWriteIdx] = sample;
                 _resampleWriteIdx = (_resampleWriteIdx + 1) % 16384;
 
-                int idx0 = (int)Math.Floor(_resampleReadPtr) % 16384;
-                int idx1 = (idx0 + 1) % 16384;
-                double frac = _resampleReadPtr - Math.Floor(_resampleReadPtr);
-                sample = (float)((1.0 - frac) * _resampleBuffer[idx0] + frac * _resampleBuffer[idx1]);
+                sample = ReadResampled(_resampleReadPtr);
+                if (_resyncCrossfadeRemaining > 0)
+                {
+                    float oldSample = ReadResampled(_resampleOldReadPtr);
+                    float fadeIn = 1.0f - (float)_resyncCrossfadeRemaining / ResyncCrossfadeSamples;
+                    sample = oldSample * (1.0f - fadeIn) + sample * fadeIn;
+                    _resampleOldReadPtr = (_resampleOldReadPtr + 0.78) % 16384;
+                    _resyncCrossfadeRemaining--;
+                }
 
                 _resampleReadPtr = (_resampleReadPtr + 0.78) % 16384;
 
                 // Keep read pointer from lagging too far behind write pointer (auto-sync latency)
                 int lag = (_resampleWriteIdx - (int)_resampleReadPtr + 16384) % 16384;
-                if (lag > 2048)
+                if (lag > 2048 && _resyncCrossfadeRemaining == 0)
                 {
+                    _resampleOldReadPtr = _resampleReadPtr;
                     _resampleReadPtr = (_resampleWriteIdx - 512 + 16384) % 16384;
+                    _resyncCrossfadeRemaining = ResyncCrossfadeSamples;
                 }
 
                 // C. Heavy Soft-clipping/saturation
@@ -113,5 +126,13 @@ public class IntercomDspFilter
 
             buffer[i] = Math.Clamp(sample, -1.0f, 1.0f);
         }
+    }
+
+    private float ReadResampled(double readPtr)
+    {
+        int idx0 = (int)Math.Floor(readPtr) % 16384;
+        int idx1 = (idx0 + 1) % 16384;
+        double frac = readPtr - Math.Floor(readPtr);
+        return (float)((1.0 - frac) * _resampleBuffer[idx0] + frac * _resampleBuffer[idx1]);
     }
 }
