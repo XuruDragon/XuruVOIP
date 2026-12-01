@@ -18,13 +18,50 @@ The **XuruVOIP Server** is a helper program that runs in the background (either 
 
 The server is lightweight and does not have a complex interface.
 
-1. **Locate the Server folder:**
-   * Go to the directory where you extracted XuruVOIP.
-   * Open the `server` folder.
+1. **Download the Server:**
+   * From the [GitHub releases page][releases], download `xuruvoip-server-windows-x64.exe` (Windows) or `xuruvoip-server-linux-x64` (Linux), and put it in a folder of your choice.
+   * Optionally check the download: every release ships a `SHA256SUMS` file and a signed build provenance attestation (see [Verifying a download](#verifying-a-download)).
 2. **Launch the Server:**
-   * Double-click `starcitizen-voip-server.exe` (or run `./voip-server` on Linux/macOS).
+   * Double-click `xuruvoip-server-windows-x64.exe` (or run `./xuruvoip-server-linux-x64` on Linux).
    * A command window (black screen with text) will open. This means the server is running!
    * Keep this window open. If you close it, the server will shut down and disconnect everyone.
+   * The server stores its data (`.env`, `xuruvoip.db`, `cert.pem`/`key.pem`, logs and recordings) in the folder it is started from, or in the folder set by the `XURUVOIP_DATA_DIR` environment variable.
+   * On Linux, to run the server permanently in the background, see [Running as a Linux service (systemd)](#running-as-a-linux-service-systemd).
+
+### Verifying a download
+
+Each release includes a `SHA256SUMS` file covering all release assets, and GitHub [build provenance attestations][attestations] proving the files were built by the project's release workflow.
+
+* Checksum (Linux): `sha256sum --check --ignore-missing SHA256SUMS`
+* Checksum (Windows PowerShell): compare `(Get-FileHash .\xuruvoip-server-windows-x64.exe -Algorithm SHA256).Hash` with the matching line of `SHA256SUMS`.
+* Provenance (requires the [GitHub CLI][gh-cli]): `gh attestation verify xuruvoip-server-linux-x64 --repo XuruDragon/XuruVOIP`
+
+### Running as a Linux service (systemd)
+
+The repository ships a hardened unit file, `server/xuruvoip.service`. It runs the server as a dedicated unprivileged `xuruvoip` user, with a read-only system and the data stored in `/var/lib/xuruvoip`.
+
+```bash
+# 1. Create the service account (no login shell, no home directory)
+sudo useradd --system --no-create-home --home-dir /var/lib/xuruvoip --shell /usr/sbin/nologin xuruvoip
+
+# 2. Install the binary (owned by root, not writable by the service)
+sudo install -D -o root -g root -m 0755 xuruvoip-server-linux-x64 /opt/xuruvoip/xuruvoip-server-linux-x64
+
+# 3. Install and start the service (systemd creates /var/lib/xuruvoip on first start)
+sudo install -o root -g root -m 0644 xuruvoip.service /etc/systemd/system/xuruvoip.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now xuruvoip
+
+# 4. Check the status and the logs (the first start prints the generated tokens and the TLS fingerprint)
+systemctl status xuruvoip
+journalctl -u xuruvoip -f
+```
+
+* The settings file is `/var/lib/xuruvoip/.env`. Edit it with `sudo -u xuruvoip nano /var/lib/xuruvoip/.env` (or as root), then run `sudo systemctl restart xuruvoip`.
+* The unit sets `XURUVOIP_DATA_DIR=/var/lib/xuruvoip`, which takes precedence over the `XURUVOIP_DATA_DIR` line of the `.env` file.
+* To upgrade, replace `/opt/xuruvoip/xuruvoip-server-linux-x64` with the new release and run `sudo systemctl restart xuruvoip`. Your data in `/var/lib/xuruvoip` is kept.
+* The default ports `8888` and `8889` need no special privilege. If you change them to a port below `1024`, add `AmbientCapabilities=CAP_NET_BIND_SERVICE` and `CapabilityBoundingSet=CAP_NET_BIND_SERVICE` to the unit.
+* If you previously ran the server as `root` from `/opt/xuruvoip/server`, move its data files (`.env`, `xuruvoip.db`, `cert.pem`, `key.pem`, `recordings/`) to `/var/lib/xuruvoip` and run `sudo chown -R xuruvoip:xuruvoip /var/lib/xuruvoip` before starting the new unit.
 
 ---
 
@@ -33,7 +70,7 @@ The server is lightweight and does not have a complex interface.
 You can customize how your server behaves by editing a simple settings file named `.env`.
 
 ### How to edit the settings:
-1. Locate the file named `.env` in the `server` folder.
+1. Locate the file named `.env` in the server data folder (the folder the server was started from, `XURUVOIP_DATA_DIR` if set, or `/var/lib/xuruvoip` for the Linux service).
 2. Right-click the `.env` file, select **Open With**, and choose **Notepad** (or any text editor).
 3. Change the settings you want (see the list below).
 4. Save the file (`Ctrl + S`) and close Notepad.
@@ -160,3 +197,7 @@ The server handles hailing and private calling automatically at the protocol lev
 * Ensure the bot has permission to see and join the specific voice channels you mapped in the settings.
 * Verify that the Voice Channel IDs in your mappings are correct (Right-click the voice channel name in Discord and click **Copy ID**).
 * Check the black server window for any error messages starting with `[Discord Bridge]`.
+
+[releases]: https://github.com/XuruDragon/XuruVOIP/releases
+[gh-cli]: https://cli.github.com/
+[attestations]: https://docs.github.com/en/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds
