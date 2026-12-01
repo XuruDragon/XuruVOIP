@@ -300,7 +300,7 @@ Write-ProfileManifest "plus" "pilot" "XuruVOIP Pilot - Plus" 7 $plusPilot
 Write-ProfileManifest "plus" "infantry" "XuruVOIP Infantry - Plus" 7 $plusInfantry
 Write-ProfileManifest "plus" "captain" "XuruVOIP Captain - Plus" 7 $plusCaptain
 
-# --- 5. STREAM DECK PLUS XL (DeviceType: Custom/Hybrid) ---
+# --- 5. STREAM DECK + XL (DeviceType: 13) ---
 # 36 keys (0-35) + 6 dials (36-41)
 function Get-PlusXLBase($keysMap) {
     # Copy all keys from Standard XL
@@ -316,8 +316,8 @@ function Get-PlusXLBase($keysMap) {
     return $keys
 }
 
-Write-ProfileManifest "plus_xl" "pilot" "XuruVOIP Pilot - Plus XL" 2 (Get-PlusXLBase $xlPilot)
-Write-ProfileManifest "plus_xl" "infantry" "XuruVOIP Infantry - Plus XL" 2 (Get-PlusXLBase $xlInfantry)
-Write-ProfileManifest "plus_xl" "captain" "XuruVOIP Captain - Plus XL" 2 (Get-PlusXLBase $xlCaptain)
+Write-ProfileManifest "plus_xl" "pilot" "XuruVOIP Pilot - Plus XL" 13 (Get-PlusXLBase $xlPilot)
+Write-ProfileManifest "plus_xl" "infantry" "XuruVOIP Infantry - Plus XL" 13 (Get-PlusXLBase $xlInfantry)
+Write-ProfileManifest "plus_xl" "captain" "XuruVOIP Captain - Plus XL" 13 (Get-PlusXLBase $xlCaptain)
 
 Write-Host "All Stream Deck profiles successfully generated!"

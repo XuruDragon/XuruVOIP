@@ -104,3 +104,24 @@ test('Stream Deck Plugin Manifest Validation', async (t) => {
         }
     });
 });
+
+test('Stream Deck Layout Profiles Validation', async (t) => {
+    const PROFILES_DIR = path.resolve(__dirname, '../profiles');
+    // Device type values from the Elgato manifest schema (Profiles[].DeviceType)
+    const DEVICE_TYPES = { classic: 0, mini: 1, xl: 2, plus: 7, plus_xl: 13 };
+    const actionIds = new Set(JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8')).Actions.map(a => a.UUID));
+
+    for (const [device, deviceType] of Object.entries(DEVICE_TYPES)) {
+        for (const layout of ['pilot', 'infantry', 'captain']) {
+            await t.test(`${device}/${layout} profile matches the plugin manifest`, () => {
+                const profilePath = path.join(PROFILES_DIR, device, `${layout}.sdProfile`, 'manifest.json');
+                assert.ok(fs.existsSync(profilePath), `${profilePath} does not exist`);
+                const profile = JSON.parse(fs.readFileSync(profilePath, 'utf8').replace(/^﻿/, ''));
+                assert.strictEqual(profile.DeviceType, deviceType, `${device}/${layout} must use DeviceType ${deviceType}`);
+                for (const key of Object.values(profile.Rooms['0'].Keys)) {
+                    assert.ok(actionIds.has(key.Action), `${device}/${layout} references unknown action ${key.Action}`);
+                }
+            });
+        }
+    }
+});

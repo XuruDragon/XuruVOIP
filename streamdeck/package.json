@@ -2,10 +2,12 @@
   "name": "com.xurudragon.xuruvoip",
   "version": "1.0.0-RC1",
   "description": "Stream Deck plugin for XuruVOIP",
-  "main": "src/plugin.ts",
+  "private": true,
+  "main": "com.xurudragon.xuruvoip.sdPlugin/bin/plugin.js",
   "scripts": {
     "build": "rollup -c",
-    "watch": "rollup -c -w --watch.onEnd=\"streamdeck restart com.xurudragon.xuruvoip.sdPlugin\""
+    "watch": "rollup -c -w --watch.onEnd=\"streamdeck restart com.xurudragon.xuruvoip\"",
+    "test": "node --test"
   },
   "dependencies": {
     "@elgato/streamdeck": "^1.1.2"
