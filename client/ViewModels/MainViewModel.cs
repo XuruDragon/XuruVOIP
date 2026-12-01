@@ -108,6 +108,40 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable, IAudioCap
         }
     }
 
+    /// <summary>Length of the microphone test recording (the capture service caps its buffer at 5 seconds).</summary>
+    internal TimeSpan MicTestDuration { get; set; } = TimeSpan.FromSeconds(5);
+
+    private bool _isMicTestRunning;
+    /// <summary>True while the microphone test is recording.</summary>
+    public bool IsMicTestRunning { get => _isMicTestRunning; private set => Set(ref _isMicTestRunning, value); }
+
+    /// <summary>
+    /// Records <see cref="MicTestDuration"/> of microphone audio (input gain and noise gate applied,
+    /// nothing transmitted), then plays it back locally through the current voice changer.
+    /// Requires the audio engine to be running (connected to a server).
+    /// </summary>
+    public async Task<MicTestResult> RunMicTestAsync()
+    {
+        if (IsMicTestRunning) return MicTestResult.Busy;
+        if (!_capture.IsRunning) return MicTestResult.AudioNotRunning;
+
+        IsMicTestRunning = true;
+        try
+        {
+            _capture.StartCalibrationRecording();
+            await Task.Delay(MicTestDuration);
+            short[] pcm = _capture.StopCalibrationRecording();
+            if (pcm.Length == 0) return MicTestResult.NoAudio;
+
+            _playback.PlayCalibrationAudio(pcm, Config.Config);
+            return MicTestResult.Played;
+        }
+        finally
+        {
+            IsMicTestRunning = false;
+        }
+    }
+
     public PlayerPosition LastSentPos => _positionTracking.LastSentPos;
     public IReadOnlyDictionary<string, PlayerPosition> RemotePositions => _remotePlayers.Positions;
 
@@ -1055,11 +1089,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable, IAudioCap
 
         try
         {
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            string screenshotsDir = System.IO.Path.Combine(baseDir, "Screenshots");
-            System.IO.Directory.CreateDirectory(screenshotsDir);
+            string screenshotsDir = ScreenshotPaths.EnsureDirectory();
 
-            string fileName = $"sc_screenshot_{DateTime.Now:yyyyMMdd_HHmmss}.png";
+            string fileName = ScreenshotPaths.BuildFileName(DateTime.Now);
             string filePath = System.IO.Path.Combine(screenshotsDir, fileName);
 
             using (var bitmap = new System.Drawing.Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
