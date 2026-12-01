@@ -137,7 +137,9 @@ graph TB
             LOGS -->|Tail Scanner| LOG_PAR["游戏日志解析器"]
             SCREEN -->|showlocations Capture| OCR["Tesseract OCR 引擎"]
             LOG_PAR -->|Equip/Visor Events| HELM_DET["遮阳板状态自动同步"]
-            LOG_PAR -->|G-Force & Stamina Values| GF_DET["G 力和运动追踪器"]
+            GF_DET["G 力和运动追踪器"]
+            OCR -->|Parent-Frame Speed| QT_DET["量子旅行检测器"]
+            LOG_PAR -->|Quantum Drive Arrived| QT_DET
             OCR -->|Coords| POS_SEL{"源选择器"}
             LOG_PAR -->|Coords & ContainerID| POS_SEL
         end
@@ -171,6 +173,7 @@ graph TB
         POS_SEL -->|Coordinates & Zone| POS_WS["职位 WS 客户"]
         HELM_DET -->|Visor State| POS_WS
         GF_DET -->|G-Force / Exertion| GF_FIL
+        DASH -.->|Manual G-Force / Exertion| GF_DET
         OPUS_ENC -->|Audio Packets| AUD_WS["音频 UDP 客户端"]
     end
 
@@ -234,6 +237,7 @@ graph TB
   * **临界电力 (Critical Power)：** 低电压交流哼声、软剪切失真和重采样引起的音调下降。
   * **量子旅行 (Quantum Travel)：** 梳状滤波器（法兰/相位）扫频和高频微鸣。
   * *所有子效果均可在通用设置中单独启用或禁用，默认情况下处于禁用状态。*
+  * *Star Citizen 4.10：当 OCR 在行星或星系坐标系中测得的速度连续两次超过 5,000 km/s 时开始量子旅行，并在 Game.log 出现 `Quantum Drive Arrived` 行时结束（后备条件：速度回落到 1,000 km/s 以下、10 分钟超时、离开游戏世界）。护盾受击和临界电力的日志模式尚未在 Star Citizen 4.10 上验证。*
 * **清理冷却时间：** 最后一名玩家离开飞船后倒计时 5 分钟，然后删除对讲通道，从而最大限度地提高服务器性能。
 
 ### 7. 兼容 Vulkan 的 HUD 叠加层和 2D 战术雷达
@@ -325,6 +329,7 @@ graph TB
 * **管理仪表板：** 实时 Web 管理面板，具有锁定安全性、速率限制和交互式 2D HTML5 Canvas 实时雷达地图，允许管理员缩放、平移和跟踪历史玩家轨迹。
 
 ### 13. G 力和体力消耗声音失真
+* **自 Star Citizen 4.10 起不可用：** Game.log 不再包含 G 力或体力数值，因此客户端中的该设置显示为灰色。效果本身仍然保留，并且仍会响应 Companion App 和 Stream Deck 旋钮的手动数值。
 * **颤音和音调变换：** 在高 G 力下，传出的麦克风音频通过颤音 LFO（4-10Hz，高达 40% 深度）进行动态调制并降低音调（因子：1.0 降至 0.85）以模拟物理应变、停电或红停状态。
 * **重呼吸覆盖：** 自动覆盖随机的喘气/呼吸噪音，根据从“Game.log”实时解析的玩家耐力水平缩放呼吸周期速度。
 * **手动/API 控制：** 可通过客户端设置和配套应用程序 Web UI 滑块进行切换，以进行角色扮演或模拟测试。
@@ -424,6 +429,7 @@ graph TB
 
 ### 35. 文本转语音 (TTS) 辅助接力
 * **本地语音合成：** 使用 Windows 语音合成在本地仅向当前玩家朗读接收到的文本聊天、字幕和系统警报，以保护用户隐私。
+* **游戏聊天：** 自 Star Citizen 4.10 起不再可用（聊天消息不会写入 Game.log）。通话提示和语音字幕仍会被朗读。
 
 ### 36. 语音宏序列执行器
 * **命令按键模拟器：** 可视化宏构建器：提供一个设置选项卡来管理宏、重新排序步骤、交互式记录键绑定以及设置步骤延迟。

@@ -140,7 +140,9 @@ graph TB
             LOGS -->|Tail Scanner| LOG_PAR["Game.log Parser"]
             SCREEN -->|showlocations Capture| OCR["Tesseract OCR Engine"]
             LOG_PAR -->|Equip/Visor Events| HELM_DET["Visor State Auto-Sync"]
-            LOG_PAR -->|G-Force & Stamina Values| GF_DET["G-Force & Exertion Tracker"]
+            GF_DET["G-Force & Exertion Tracker"]
+            OCR -->|Parent-Frame Speed| QT_DET["Quantum Travel Detector"]
+            LOG_PAR -->|Quantum Drive Arrived| QT_DET
             OCR -->|Coords| POS_SEL{"Source Selector"}
             LOG_PAR -->|Coords & ContainerID| POS_SEL
         end
@@ -174,6 +176,7 @@ graph TB
         POS_SEL -->|Coordinates & Zone| POS_WS["Position WS Client"]
         HELM_DET -->|Visor State| POS_WS
         GF_DET -->|G-Force / Exertion| GF_FIL
+        DASH -.->|Manual G-Force / Exertion| GF_DET
         OPUS_ENC -->|Audio Packets| AUD_WS["Audio UDP Client"]
     end
 
@@ -238,6 +241,7 @@ graph TB
   * **Critical Power:** Low-voltage AC hum, soft-clipping distortion, and pitch-resampling drop.
   * **Quantum Travel:** Comb-filter flanger/phaser sweep and high-frequency whine.
   * *All sub-effects can be toggled individually in the General Settings and are disabled by default.*
+  * *Star Citizen 4.10: quantum travel starts when the OCR speed in the planet or star system frame exceeds 5,000 km/s on two consecutive captures, and ends on the Game.log `Quantum Drive Arrived` line (fallbacks: speed back below 1,000 km/s, 10-minute timeout, leaving the game world). The shield hit and critical power log patterns are not verified on Star Citizen 4.10.*
 * **Cleanup Cooldown:** Counts down 5 minutes after the last player leaves the ship before deleting the intercom channel, maximizing server performance.
 
 ### 7. Vulkan-Compatible HUD Overlay & 2D Tactical Radar
@@ -328,6 +332,7 @@ graph TB
 * **Admin Dashboard:** Real-time web admin panel with lockout security, rate-limiting, and an interactive 2D HTML5 Canvas Live Radar map allowing administrators to zoom, pan, and trace historical player trails.
 
 ### 13. G-Force & Physical Exertion Voice Distortion
+* **Unavailable since Star Citizen 4.10:** Game.log no longer contains G-force or stamina values, so the setting is greyed out in the client. The effect itself is kept and still reacts to the manual values of the Companion App and the Stream Deck dial.
 * **Tremolo & Pitch Shifting:** Under high G-forces, outgoing microphone audio is dynamically modulated with a tremolo LFO (4-10Hz, up to 40% depth) and pitched down (factor: 1.0 down to 0.85) to simulate physical strain, blackout, or redout states.
 * **Heavy Breathing Overlay:** Automatically overlays randomized panting/breathing noise, scaling respiration cycle speed based on player stamina levels parsed in real-time from `Game.log`.
 * **Manual / API Controls:** Toggleable via client Settings and Companion App Web UI sliders for roleplay or mock testing.
@@ -425,6 +430,7 @@ graph TB
 
 ### 35. Text-To-Speech (TTS) Accessibility Relay
 * **Local Speech Synthesizer:** Reads incoming text chats, subtitles, and system alerts locally to only the player using Windows Speech Synthesis, preserving user privacy.
+* **Game chat:** no longer available since Star Citizen 4.10 (chat messages are not written to Game.log). Call announcements and voice subtitles are still read aloud.
 
 ### 36. Voice Macro Sequence Executor
 * **Visual Macro Builder:** Provides a settings tab to manage macros, reorder steps, interactively record simulated key bindings, and set step delays.

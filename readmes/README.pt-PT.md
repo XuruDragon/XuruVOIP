@@ -137,7 +137,9 @@ graph TB
             LOGS -->|Tail Scanner| LOG_PAR["Analisador Game.log"]
             SCREEN -->|showlocations Capture| OCR["Mecanismo de OCR Tesseract"]
             LOG_PAR -->|Equip/Visor Events| HELM_DET["Sincronização automática do estado da viseira"]
-            LOG_PAR -->|G-Force & Stamina Values| GF_DET["Rastreador de força G e esforço"]
+            GF_DET["Rastreador de força G e esforço"]
+            OCR -->|Parent-Frame Speed| QT_DET["Detetor de viagem quântica"]
+            LOG_PAR -->|Quantum Drive Arrived| QT_DET
             OCR -->|Coords| POS_SEL{"Seletor de Fonte"}
             LOG_PAR -->|Coords & ContainerID| POS_SEL
         end
@@ -171,6 +173,7 @@ graph TB
         POS_SEL -->|Coordinates & Zone| POS_WS["Posição do cliente WS"]
         HELM_DET -->|Visor State| POS_WS
         GF_DET -->|G-Force / Exertion| GF_FIL
+        DASH -.->|Manual G-Force / Exertion| GF_DET
         OPUS_ENC -->|Audio Packets| AUD_WS["Cliente UDP de áudio"]
     end
 
@@ -234,6 +237,7 @@ graph TB
   * **Energia Crítica (Critical Power):** Zumbido elétrico de corrente alternada de baixa tensão, distorção de saturação (soft-clipping) e queda de tom de voz (resampling).
   * **Viagem Quântica (Quantum Travel):** Varredura de filtro comb (flanger/phaser) e zumbido de alta frequência.
   * *Todos os subefeitos podem ser alternados individualmente nas Configurações Gerais e vêm desativados por padrão.*
+  * *Star Citizen 4.10: a viagem quântica começa quando a velocidade medida por OCR no referencial do planeta ou do sistema estelar ultrapassa 5.000 km/s em duas capturas consecutivas, e termina com a linha `Quantum Drive Arrived` do Game.log (alternativas: velocidade de novo abaixo de 1.000 km/s, tempo limite de 10 minutos, saída do mundo do jogo). Os padrões de registo de impactos no escudo e energia crítica não foram verificados no Star Citizen 4.10.*
 * **Recarga de limpeza:** Faz uma contagem regressiva de 5 minutos após o último jogador deixar a nave antes de excluir o canal de intercomunicação, maximizando o desempenho do servidor.
 
 ### 7. Sobreposição de HUD compatível com Vulkan e radar tático 2D
@@ -324,6 +328,7 @@ graph TB
 * **Painel de administração:** Painel de administração da Web em tempo real com segurança de bloqueio, limitação de taxa e um mapa interativo de radar ao vivo em tela HTML5 2D que permite aos administradores ampliar, deslocar e rastrear trilhas históricas de jogadores.
 
 ### 13. Distorção de voz por força G e esforço físico
+* **Indisponível desde o Star Citizen 4.10:** o Game.log já não contém valores de força G nem de resistência, por isso a opção fica desativada no cliente. O efeito em si é mantido e continua a reagir aos valores manuais da Companion App e do botão rotativo do Stream Deck.
 * **Tremolo e mudança de tom:** Sob altas forças G, o áudio de saída do microfone é modulado dinamicamente com um tremolo LFO (4-10 Hz, até 40% de profundidade) e afinado (fator: 1,0 até 0,85) para simular tensão física, blecaute ou estados de redout.
 * **Sobreposição de respiração pesada:** Sobrepõe automaticamente ruídos aleatórios de respiração ofegante/respiratória, aumentando a velocidade do ciclo respiratório com base nos níveis de resistência do jogador analisados ​​em tempo real no `Game.log`.
 * **Controles manuais/API:** Alternáveis ​​por meio das configurações do cliente e dos controles deslizantes da interface da Web do aplicativo complementar para roleplay ou testes simulados.
@@ -420,6 +425,7 @@ graph TB
 
 ### 35. Relé de acessibilidade de texto para voz (TTS)
 * **Síntese de voz local:** Lê legendas, alertas do sistema e chats de texto locais usando a síntese de voz do Windows, preservando a privacidade do usuário.
+* **Chat do jogo:** já não está disponível desde o Star Citizen 4.10 (as mensagens de chat não são escritas no Game.log). Os avisos de chamada e as legendas de voz continuam a ser lidos em voz alta.
 
 ### 36. Executor de sequências macro de voz
 * **Simulador de teclas complexas:** Traduz comandos falados (ex: "Prepare for Landing") em sequências precisas de teclas de Star Citizen simuladas com atrasos configuráveis.

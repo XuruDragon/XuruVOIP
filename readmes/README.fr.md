@@ -137,7 +137,9 @@ graph TB
             LOGS -->|Tail Scanner| LOG_PAR["Analyseur Game.log"]
             SCREEN -->|showlocations Capture| OCR["Moteur OCR Tesseract"]
             LOG_PAR -->|Equip/Visor Events| HELM_DET["Synchronisation automatique de l'état de la visière"]
-            LOG_PAR -->|G-Force & Stamina Values| GF_DET["Suivi de la force G et de l'effort"]
+            GF_DET["Suivi de la force G et de l'effort"]
+            OCR -->|Parent-Frame Speed| QT_DET["Détecteur de voyage quantique"]
+            LOG_PAR -->|Quantum Drive Arrived| QT_DET
             OCR -->|Coords| POS_SEL{"Sélecteur de source"}
             LOG_PAR -->|Coords & ContainerID| POS_SEL
         end
@@ -171,6 +173,7 @@ graph TB
         POS_SEL -->|Coordinates & Zone| POS_WS["Positionner le client WS"]
         HELM_DET -->|Visor State| POS_WS
         GF_DET -->|G-Force / Exertion| GF_FIL
+        DASH -.->|Manual G-Force / Exertion| GF_DET
         OPUS_ENC -->|Audio Packets| AUD_WS["Client UDP audio"]
     end
 
@@ -234,6 +237,7 @@ graph TB
   * **Alimentation critique (Critical Power) :** Bourdonnement électrique basse tension, distorsion de saturation et baisse de hauteur de ton par rééchantillonnage.
   * **Voyage quantique (Quantum Travel) :** Balayage de filtre en peigne (flanger/phaser) et sifflement haute fréquence.
   * *Tous ces sous-effets peuvent être activés/désactivés individuellement dans les paramètres généraux et sont désactivés par défaut.*
+  * *Star Citizen 4.10 : le voyage quantique démarre quand la vitesse mesurée par OCR dans le repère de la planète ou du système stellaire dépasse 5 000 km/s sur deux captures consécutives, et se termine sur la ligne `Quantum Drive Arrived` de Game.log (repli : vitesse repassée sous 1 000 km/s, délai de sécurité de 10 minutes, sortie du monde de jeu). Les motifs de log des impacts de bouclier et de l'alimentation critique ne sont pas vérifiés sur Star Citizen 4.10.*
 * **Cooldown de nettoyage :** compte à rebours 5 minutes après que le dernier joueur ait quitté le navire avant de supprimer le canal intercom, maximisant ainsi les performances du serveur.
 
 ### 7. Superposition HUD et radar tactique 2D compatibles Vulkan
@@ -324,6 +328,7 @@ graph TB
 * **Tableau de bord d'administration :** Panneau d'administration Web en temps réel avec sécurité de verrouillage, limitation de débit et carte interactive 2D HTML5 Canvas Live Radar permettant aux administrateurs de zoomer, de faire un panoramique et de tracer l'historique des traces des joueurs.
 
 ### 13. Distorsion vocale due à la force G et à l'effort physique
+* **Indisponible depuis Star Citizen 4.10 :** Game.log ne contient plus de valeurs de force G ni d'endurance, l'option est donc grisée dans le client. L'effet lui-même est conservé et réagit toujours aux valeurs manuelles de la Companion App et du bouton rotatif Stream Deck.
 * **Tremolo et Pitch Shifting :** Sous des forces G élevées, le son du microphone sortant est modulé dynamiquement avec un trémolo LFO (4-10 Hz, jusqu'à 40 % de profondeur) et diminué (facteur : 1,0 jusqu'à 0,85) pour simuler une contrainte physique, une panne d'électricité ou des états de redout.
 * **Superposition de respiration lourde :** Superpose automatiquement les bruits de respiration/halètement aléatoires, ajustant la vitesse du cycle de respiration en fonction des niveaux d'endurance du joueur analysés en temps réel à partir de « Game.log ».
 * **Contrôles manuels/API :** Basculable via les paramètres du client et les curseurs de l'interface utilisateur Web de l'application Companion pour le jeu de rôle ou les tests simulés.
@@ -420,6 +425,7 @@ graph TB
 
 ### 35. Relais d'accessibilité de synthèse vocale (TTS)
 * **Synthèse vocale locale :** Lit les sous-titres, alertes système et messages de chat en jeu localement à l'aide de l'API Windows Speech Synthesis, respectant la vie privée de l'utilisateur.
+* **Chat du jeu :** plus disponible depuis Star Citizen 4.10 (les messages de chat ne sont pas écrits dans Game.log). Les annonces d'appel et les sous-titres vocaux sont toujours lus à voix haute.
 
 ### 36. Exécuteur de macros de commandes vocales
 * **Simulateur de touches complexes :** Créateur visuel de macros pour gérer les commandes vocales, réordonner les étapes, enregistrer interactivement des combinaisons de touches et définir des délais.

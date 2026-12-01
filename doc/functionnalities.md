@@ -46,7 +46,7 @@ Use the summary table below to navigate between the various features implemented
 | **32** | [📱 Companion App OLED High-Contrast Theme](#32-companion-app-oled-high-contrast-theme) | Absolute flat black interface theme | Companion App |
 | **33** | [🔊 Noise Gate DSP](#33-noise-gate-dsp) | Filter background noise by thresholding RMS volume | Audio |
 | **34** | [🎙️ Push-to-Talk (PTT) Latch Mode](#34-push-to-talk-ptt-latch-mode) | Toggle voice transmission on press (hands-free PTT) | General / Hotkeys |
-| **35** | [🗣️ Text-To-Speech (TTS) Accessibility Relay](#35-text-to-speech-tts-accessibility-relay) | Local speech synthesizer for captions, alerts, and chat | General / Audio |
+| **35** | [🗣️ Text-To-Speech (TTS) Accessibility Relay](#35-text-to-speech-tts-accessibility-relay) | Local speech synthesizer for captions and alerts (game chat unavailable since SC 4.10) | General / Audio |
 | **36** | [🤖 Voice Macro Sequence Executor](#36-voice-macro-sequence-executor) | Execute complex series of keystrokes via voice commands | Hotkeys |
 | **37** | [📞 Manufacturer-Specific Hailing Ringtone Profiles](#37-manufacturer-specific-hailing-ringtone-profiles) | Synthesize unique chime rings (Aegis, Anvil, Drake, RSI, Origin) | Audio |
 | **38** | [🎙️ Interactive Audio Calibration Wizard](#38-interactive-audio-calibration-wizard) | 5-second buffer recording and loopback diagnostic testing | Audio |
@@ -170,10 +170,13 @@ Automatically groups ship crews into private, localized intercom channels that r
 ### How It Works
 * **Auto-Subscription:** Boarding a vehicle zone automatically subscribes players to a private `Intercom_<ContainerID>` radio channel.
 * **Pilot Priority Ducking:** If a player sitting in a cockpit or pilot/driver seat transmits on the intercom, the proximity playback of all other crew members is ducked by 85%.
-* **Dynamic Degradation:** Treads state logs in `Game.log` to apply DSP filters:
+* **Dynamic Degradation:** Applies DSP filters from the ship state:
   * **Shield Hits (Static Burst):** Blends in sharp, random voltage spikes and white noise (lasts 2.5 seconds).
   * **Critical Power (Power Loss):** Heavy soft-clipping saturation, pitch resampled down to 0.78x, and a 60Hz AC hum.
   * **Quantum Travel (Quantum Wave):** Flanger/phaser sweep via an LFO and an 1800Hz resonant whine.
+* **State detection (Star Citizen 4.10):**
+  * **Quantum travel** is detected by `QuantumTravelDetector`: the start comes from the OCR position speed in the parent frame (planet `ooc_...` or `solarsystem...` overlay line), above 5,000 km/s on two consecutive captures with the same parent zone and a positive capture time delta. The end is confirmed by the `<Quantum Drive Arrived ...>` line of `Game.log` (the only quantum line written by 4.10; target selection and route guard lines are ignored), with fallbacks: speed below 1,000 km/s on two consecutive captures, 10-minute safety timeout, or leaving the game world. No start is detected without a parent frame (GRTPR source or overlay without planet/system line).
+  * **Shield hits and critical power** still use the former `Game.log` patterns, which are **not verified on Star Citizen 4.10**.
 * **Cleanup Cooldown:** Unused intercom channels are deleted by the Go server 5 minutes after the last player disembarks.
 
 ### How to Use
@@ -305,15 +308,17 @@ Allows coordinators, command staffs, or community members to participate in oper
 
 ## 12. G-Force & Exertion Voice Distortion
 
+> **Unavailable since Star Citizen 4.10:** `Game.log` no longer contains any G-force or stamina line, so the log parsing was removed and the setting is greyed out in the client ("Unavailable since Star Citizen 4.10"). The DSP effect is kept and still reacts to the manual values sent by the Companion App and the Stream Deck dial.
+
 ### Description
 Modulates outgoing voice and overlays breathing audio based on in-game physical stress.
 
 ### How It Works
 * **G-Force Distortion:** Under high G-forces (high accelerations, blackouts), the client applies a tremolo LFO (4-10Hz, up to 40% depth) and pitches down voice feeds (down to 0.85x).
-* **Exertion Heavy Breathing:** Reads player stamina levels from `Game.log`. If stamina is low, the client overlays randomized panting/breathing audio, scaling respiration speed dynamically.
+* **Exertion Heavy Breathing:** When exertion is high, the client overlays randomized panting/breathing audio, scaling respiration speed dynamically. Up to Star Citizen 4.9 the stamina level was read from `Game.log`.
 
 ### How to Use
-* Enable G-Force tracking under Settings. The system reads telemetry from `Game.log` automatically.
+* Since Star Citizen 4.10 the Settings checkbox is disabled. The effect can still be toggled and driven manually from the Companion App (G-force/exertion sliders) or the Stream Deck dial.
 
 ### Why It's Good to Have
 Brings physical strain to life. Combat maneuvers or sprint runs will make your character sound exhausted or strained, adding dramatic realism to flight dogfights.
@@ -721,7 +726,8 @@ Provides a hands-free PTT option for long transmissions without needing voice ac
 Plays incoming text chat exchanges, subtitles, and system warnings locally to the player using Windows Speech Synthesis.
 
 ### How It Works
-* **Speech Synthesis:** Hooked into the text caption events, incoming game chat logs, and warning states. The client utilizes the localized `System.Speech.Synthesis.SpeechSynthesizer` to read incoming subtitles, notifications, and game chat lines directly to the user's local headset.
+* **Speech Synthesis:** Hooked into the voice caption events and call notifications. The client utilizes the localized `System.Speech.Synthesis.SpeechSynthesizer` to read incoming subtitles and notifications directly to the user's local headset.
+* **Game chat:** no longer available since Star Citizen 4.10: chat messages are not written to `Game.log`, so the chat parsing was removed.
 * **Privacy & Efficiency:** Crucially, this relay runs entirely locally on the player's client to respect user privacy and prevent server-side CPU or network overhead.
 
 ### How to Use

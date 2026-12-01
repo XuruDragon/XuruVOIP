@@ -137,7 +137,9 @@ graph TB
             LOGS -->|Tail Scanner| LOG_PAR["Game.log-Parser"]
             SCREEN -->|showlocations Capture| OCR["Tesseract OCR-Engine"]
             LOG_PAR -->|Equip/Visor Events| HELM_DET["Automatische Synchronisierung des Visierstatus"]
-            LOG_PAR -->|G-Force & Stamina Values| GF_DET["G-Force- und Anstrengungs-Tracker"]
+            GF_DET["G-Force- und Anstrengungs-Tracker"]
+            OCR -->|Parent-Frame Speed| QT_DET["Quantenreise-Erkennung"]
+            LOG_PAR -->|Quantum Drive Arrived| QT_DET
             OCR -->|Coords| POS_SEL{"Quellenauswahl"}
             LOG_PAR -->|Coords & ContainerID| POS_SEL
         end
@@ -171,6 +173,7 @@ graph TB
         POS_SEL -->|Coordinates & Zone| POS_WS["WS-Client positionieren"]
         HELM_DET -->|Visor State| POS_WS
         GF_DET -->|G-Force / Exertion| GF_FIL
+        DASH -.->|Manual G-Force / Exertion| GF_DET
         OPUS_ENC -->|Audio Packets| AUD_WS["Audio-UDP-Client"]
     end
 
@@ -234,6 +237,7 @@ graph TB
   * **Kritische Energie (Critical Power):** Niederspannungs-Wechselstrombrummen, Soft-Clipping-Verzerrung und Tonhöhenabfall (Resampling).
   * **Quantenreise (Quantum Travel):** Kammfilter-Flanger/Phaser-Effekt und hochfrequentes Pfeifen.
   * *Alle Untereffekte können in den allgemeinen Einstellungen einzeln ein- oder ausgeschaltet werden und sind standardmäßig deaktiviert.*
+  * *Star Citizen 4.10: Die Quantenreise beginnt, wenn die per OCR gemessene Geschwindigkeit im Planeten- oder Sternsystem-Bezugssystem bei zwei aufeinanderfolgenden Erfassungen 5.000 km/s übersteigt, und endet mit der Game.log-Zeile `Quantum Drive Arrived` (Rückfallebenen: Geschwindigkeit wieder unter 1.000 km/s, Zeitlimit von 10 Minuten, Verlassen der Spielwelt). Die Log-Muster für Schildtreffer und kritische Energie sind unter Star Citizen 4.10 nicht verifiziert.*
 * **Aufräum-Abklingzeit:** Zählt 5 Minuten herunter, nachdem der letzte Spieler das Schiff verlassen hat, bevor der Intercom-Kanal gelöscht wird, um die Serverleistung zu maximieren.
 
 ### 7. Vulkan-kompatibles HUD-Overlay und taktisches 2D-Radar
@@ -324,6 +328,7 @@ graph TB
 * **Admin-Dashboard:** Echtzeit-Web-Admin-Panel mit Sperrsicherheit, Ratenbegrenzung und einer interaktiven 2D-HTML5-Canvas-Live-Radarkarte, die es Administratoren ermöglicht, zu zoomen, zu schwenken und historische Spielerpfade zu verfolgen.
 
 ### 13. Stimmverzerrung durch G-Kraft und körperliche Anstrengung
+* **Seit Star Citizen 4.10 nicht verfügbar:** Game.log enthält keine G-Kraft- oder Ausdauerwerte mehr, daher ist die Einstellung im Client ausgegraut. Der Effekt selbst bleibt erhalten und reagiert weiterhin auf die manuellen Werte der Companion App und des Stream-Deck-Drehreglers.
 * **Tremolo & Pitch Shifting:** Unter hohen G-Kräften wird das ausgehende Mikrofon-Audio dynamisch mit einem Tremolo-LFO moduliert (4–10 Hz, bis zu 40 % Tiefe) und nach unten gestimmt (Faktor: 1,0 bis 0,85), um körperliche Belastung, Blackout oder Redout-Zustände zu simulieren.
 * **Overlay für schweres Atmen:** Überlagert automatisch zufällige Keuch-/Atemgeräusche und skaliert die Geschwindigkeit des Atemzyklus basierend auf der Ausdauer des Spielers, die in Echtzeit aus „Game.log“ analysiert wird.
 * **Manuelle / API-Steuerelemente:** Umschaltbar über Client-Einstellungen und Web-UI-Schieberegler der Companion App für Rollenspiele oder Probetests.
@@ -420,6 +425,7 @@ graph TB
 
 ### 35. Text-to-Speech (TTS) Barrierefreiheits-Relay
 * **Lokale Sprachausgabe:** Liest eingehende Chats, Untertitel und Systemwarnungen mithilfe der Windows-Sprachsynthese nur für den lokalen Spieler vor, um die Privatsphäre zu schützen.
+* **Spielchat:** seit Star Citizen 4.10 nicht mehr verfügbar (Chatnachrichten werden nicht in Game.log geschrieben). Anrufansagen und Sprachuntertitel werden weiterhin vorgelesen.
 
 ### 36. Sprachmakro-Sequenz-Executor
 * **Simulierter Tastatur-Controller:** Visual Macro Builder: Bietet eine Einstellungsregisterkarte zum Verwalten von Makros, Ändern der Schrittreihenfolge und interaktiven Aufzeichnen von Tastenkombinationen.
