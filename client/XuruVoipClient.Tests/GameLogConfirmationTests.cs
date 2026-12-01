@@ -172,6 +172,46 @@ public class GameLogSessionTrackerTests
 
         Assert.Equal(new GameLogSessionSnapshot(GameLogSessionEvent.JoinedWorld, Shard, true, false), snapshot);
     }
+
+    internal const string ExpectIncomingConnection =
+        "<2026-12-01T13:39:18.586Z> [Notice] <Expect Incoming Connection> session=dc1efbafe8f66050cec034a00b168336 node_id=00000000-0000-0000-0000-000000045a95 nickname=\"XuruDragon\" playerGEID=204772142901 [Team_Network][Network][Gateway]";
+
+    internal const string LegacyLoginResponse =
+        "<2026-12-01T13:39:16.342Z> [Notice] <Legacy login response> [CIG-net] User Login Success - Handle[XuruDragon] - Time[251107033] [Team_GameServices][Login]";
+
+    [Theory]
+    [InlineData(ExpectIncomingConnection)]
+    [InlineData(LegacyLoginResponse)]
+    public void NicknameLines_ShouldSetTheLocalNicknameWithoutReportingAnEvent(string line)
+    {
+        var tracker = new GameLogSessionTracker();
+
+        Assert.Equal(GameLogSessionEvent.None, tracker.ProcessLine(line));
+        Assert.Equal("XuruDragon", tracker.LocalNickname);
+        Assert.False(tracker.InWorld);
+    }
+
+    [Fact]
+    public void LocalNickname_ShouldSurviveLeavingTheWorldButNotAReset()
+    {
+        var tracker = new GameLogSessionTracker();
+        tracker.Recover(new[] { LegacyLoginResponse, JoinPu, PuDisconnect });
+        Assert.Equal("XuruDragon", tracker.LocalNickname);
+
+        tracker.Reset();
+        Assert.Equal("", tracker.LocalNickname);
+    }
+
+    [Fact]
+    public void DisconnectLines_ShouldNotChangeTheLocalNickname()
+    {
+        var tracker = new GameLogSessionTracker();
+        tracker.ProcessLine(ExpectIncomingConnection);
+
+        tracker.ProcessLine(FrontendDisconnectReplicant);
+
+        Assert.Equal("XuruDragon", tracker.LocalNickname);
+    }
 }
 
 public class GameLogBacklogTests

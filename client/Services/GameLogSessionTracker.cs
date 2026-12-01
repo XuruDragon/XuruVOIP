@@ -49,6 +49,16 @@ public sealed class GameLogSessionTracker
         @"\bremoteAddr=(?<addr>\S+)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    // <Expect Incoming Connection> session=... nickname="XuruDragon" playerGEID=...
+    private static readonly Regex NicknameRegex = new(
+        @"\bnickname=""(?<nick>[^""]+)""",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    // <Legacy login response> [CIG-net] User Login Success - Handle[XuruDragon] - Time[...]
+    private static readonly Regex LoginHandleRegex = new(
+        @"\bHandle\[(?<nick>[^\]]+)\]",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
     /// <summary>Current shard id, empty when unknown or after leaving the game world.</summary>
     public string Shard { get; private set; } = "";
 
@@ -57,6 +67,12 @@ public sealed class GameLogSessionTracker
 
     /// <summary>True when a session was seen and it ended (left the world) with no join since.</summary>
     public bool SessionEnded { get; private set; }
+
+    /// <summary>
+    /// Nickname (handle) of the local player, read from the login and connection lines; empty when unknown.
+    /// Kept when leaving the world (same game process), forgotten by <see cref="Reset"/>.
+    /// </summary>
+    public string LocalNickname { get; private set; } = "";
 
     /// <summary>Snapshot of the current state tagged with <paramref name="kind"/>.</summary>
     public GameLogSessionSnapshot Snapshot(GameLogSessionEvent kind) => new(kind, Shard, InWorld, SessionEnded);
@@ -67,6 +83,7 @@ public sealed class GameLogSessionTracker
         Shard = "";
         InWorld = false;
         SessionEnded = false;
+        LocalNickname = "";
     }
 
     /// <summary>
@@ -118,6 +135,19 @@ public sealed class GameLogSessionTracker
         {
             if (!InWorld) return GameLogSessionEvent.None;
             return LeaveWorld();
+        }
+
+        // The local nickname does not change the session state: it is recorded without reporting an event
+        if (line.Contains("<Legacy login response>", StringComparison.Ordinal))
+        {
+            var m = LoginHandleRegex.Match(line);
+            if (m.Success) LocalNickname = m.Groups["nick"].Value.Trim();
+        }
+        else if (line.Contains("<Expect Incoming Connection>", StringComparison.Ordinal)
+            || line.Contains("<Channel Created>", StringComparison.Ordinal))
+        {
+            var m = NicknameRegex.Match(line);
+            if (m.Success) LocalNickname = m.Groups["nick"].Value.Trim();
         }
 
         return GameLogSessionEvent.None;

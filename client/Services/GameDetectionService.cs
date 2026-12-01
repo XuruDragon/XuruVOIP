@@ -62,10 +62,25 @@ public class GameDetectionService : IDisposable
 
     private readonly object _lock = new();
 
+    /// <summary>
+    /// Guards the intercom degradation state: log events update it on the watcher thread while OCR positions
+    /// update the quantum state on the UI thread.
+    /// </summary>
+    private readonly object _intercomLock = new();
     private IntercomDegradationState _lastIntercomState = IntercomDegradationState.Normal;
     private bool _isPowerOffline = false;
-    private bool _isQuantumActive = false;
     private DateTime _shieldHitEndTime = DateTime.MinValue;
+
+    /// <summary>Quantum travel state: started by the OCR speed, ended by the Game.log arrival line (or fallbacks).</summary>
+    private readonly QuantumTravelDetector _quantum;
+
+    public GameDetectionService() : this(() => DateTime.UtcNow) { }
+
+    /// <param name="clock">UTC clock used by the quantum travel safety timeout.</param>
+    internal GameDetectionService(Func<DateTime> clock)
+    {
+        _quantum = new QuantumTravelDetector(clock);
+    }
 
     public RECT? GetGameClientRectInScreenCoords()
     {
@@ -102,10 +117,12 @@ public class GameDetectionService : IDisposable
     public event Action<PlayerPosition>? PositionReceived;
     public event Action<bool>? GameFocusChanged; // (isFocused)
     public event Action<bool>? GameRunningChanged; // (isRunning)
-    public event Action<double>? GForceReceived;
-    public event Action<double>? ExertionReceived;
+
+    // G-force, stamina and game chat are not parsed: Star Citizen 4.10 no longer writes them to Game.log.
+    // The exertion voice distortion (MainViewModel.GForce/Exertion) is kept so it can be fed by another source.
+
+    /// <summary>Raised on the watcher thread (log events) or on the caller's thread (<see cref="ReportPosition"/>).</summary>
     public event Action<IntercomDegradationState>? IntercomStateChanged;
-    public event Action<string, string>? ChatReceived;
 
     /// <summary>
     /// Raised (on the watcher thread) when the Game.log session state changes: join, shard update, leave,
@@ -139,14 +156,8 @@ public class GameDetectionService : IDisposable
         @"Zone:\s+(.+?)\s+Pos:\s+([-\d.]+)([a-zA-Z]*)\s+([-\d.]+)([a-zA-Z]*)\s+([-\d.]+)([a-zA-Z]*)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    private static readonly Regex GForceRegex = new(
-        @"g-force:?\s*(?<gval>[\d.]+)\s*g",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
-    private static readonly Regex StaminaRegex = new(
-        @"stamina:?\s*(?<val>[\d.]+)\s*%?",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
+    // Shield hit and power patterns: unverified on Star Citizen 4.10 (never observed in a 4.10 Game.log, no
+    // combat or power loss was recorded). Kept as they are until a log containing these events is available.
     private static readonly Regex ShieldHitRegex = new(
         @"\[Vehicle\]\s+Shield\s+hit|Shield\s+collapse|Vehicle\s+damage",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -159,16 +170,12 @@ public class GameDetectionService : IDisposable
         @"Main\s+power\s+online|Power\s+distribution\s+online|System\s+power\s+online|Engine\s+online|Reactor\s+stable",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    private static readonly Regex QuantumStartRegex = new(
-        @"QuantumTravel\s+start|Quantum\s+travel\s+started|Entering\s+Quantum|QuantumDrive\s+active",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
-    private static readonly Regex QuantumEndRegex = new(
-        @"QuantumTravel\s+end|Quantum\s+travel\s+ended|Exiting\s+Quantum",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
-    private static readonly Regex ChatRegex = new(
-        @"(?:\[Chat\]|Chat:)\s*(?:\[[^\]]+\]\s*)?(?<sender>[^:]+):\s*(?<message>.+)",
+    // Star Citizen 4.10 only logs the end of a quantum jump:
+    // <...> [Notice] <Quantum Drive Arrived - Arrived at Final Destination> [ItemNavigation][CL][30844] | NOT AUTH | ...
+    // The start is not logged ("Player Selected Quantum Target" is only a destination selection): it is detected
+    // from the OCR speed by QuantumTravelDetector.
+    private static readonly Regex QuantumArrivedRegex = new(
+        @"<Quantum\s+Drive\s+Arrived\b",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public bool IsGameRunning => _gameProcess != null && !_gameProcess.HasExited;
@@ -298,9 +305,12 @@ public class GameDetectionService : IDisposable
                         CloseLogFile();
                         ResetSession();
                         lastLogPath = null;
-                        _isPowerOffline = false;
-                        _isQuantumActive = false;
-                        _shieldHitEndTime = DateTime.MinValue;
+                        lock (_intercomLock)
+                        {
+                            _isPowerOffline = false;
+                            _shieldHitEndTime = DateTime.MinValue;
+                            _quantum.Reset();
+                        }
                         UpdateIntercomState();
                     }
                 }
@@ -527,6 +537,10 @@ public class GameDetectionService : IDisposable
         {
             LogService.Info($"Game.log session event {session.Kind}: shard='{session.Shard}'");
             GameLogSessionChanged?.Invoke(session);
+            if (session.Kind == GameLogSessionEvent.LeftWorld && _quantum.OnLeftWorld())
+            {
+                UpdateIntercomState();
+            }
             return;
         }
 
@@ -545,7 +559,7 @@ public class GameDetectionService : IDisposable
 
         // 2. Check for helmet attachment log line
         var match = HelmetRegex.Match(line);
-        if (match.Success)
+        if (match.Success && IsLocalPlayer(match.Groups["player"].Value))
         {
             string att = match.Groups["att"].Value.ToLower();
             if (att.Contains("helmet"))
@@ -560,91 +574,79 @@ public class GameDetectionService : IDisposable
             }
         }
 
-        // 3. Check for G-Force warning/blackout/redout/level
-        if (line.Contains("g-force", StringComparison.OrdinalIgnoreCase) || line.Contains("gforce", StringComparison.OrdinalIgnoreCase))
-        {
-            var gMatch = GForceRegex.Match(line);
-            if (gMatch.Success && double.TryParse(gMatch.Groups["gval"].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double gVal))
-            {
-                double intensity = Math.Clamp((gVal - 3.0) / 6.0, 0.0, 1.0);
-                GForceReceived?.Invoke(intensity);
-            }
-            else if (line.Contains("blackout", StringComparison.OrdinalIgnoreCase) || line.Contains("redout", StringComparison.OrdinalIgnoreCase) || line.Contains("severe", StringComparison.OrdinalIgnoreCase) || line.Contains("critical", StringComparison.OrdinalIgnoreCase))
-            {
-                GForceReceived?.Invoke(1.0);
-            }
-            else if (line.Contains("warning", StringComparison.OrdinalIgnoreCase))
-            {
-                GForceReceived?.Invoke(0.5);
-            }
-            else if (line.Contains("normal", StringComparison.OrdinalIgnoreCase) || line.Contains("recovery", StringComparison.OrdinalIgnoreCase))
-            {
-                GForceReceived?.Invoke(0.0);
-            }
-        }
-
-        // 4. Check for Stamina / Exertion / Panting
-        if (line.Contains("stamina", StringComparison.OrdinalIgnoreCase) || line.Contains("exertion", StringComparison.OrdinalIgnoreCase) || line.Contains("exhausted", StringComparison.OrdinalIgnoreCase))
-        {
-            var sMatch = StaminaRegex.Match(line);
-            if (sMatch.Success && double.TryParse(sMatch.Groups["val"].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double val))
-            {
-                if (val > 1.0) val /= 100.0; // Assume percentage if > 1.0
-                double exertion = Math.Clamp(1.0 - val, 0.0, 1.0);
-                ExertionReceived?.Invoke(exertion);
-            }
-            else if (line.Contains("depleted", StringComparison.OrdinalIgnoreCase) || line.Contains("exhausted", StringComparison.OrdinalIgnoreCase))
-            {
-                ExertionReceived?.Invoke(1.0);
-            }
-            else if (line.Contains("low", StringComparison.OrdinalIgnoreCase) || line.Contains("warning", StringComparison.OrdinalIgnoreCase))
-            {
-                ExertionReceived?.Invoke(0.5);
-            }
-            else if (line.Contains("normal", StringComparison.OrdinalIgnoreCase) || line.Contains("recovered", StringComparison.OrdinalIgnoreCase))
-            {
-                ExertionReceived?.Invoke(0.0);
-            }
-        }
-
-        // 5. Check for Intercom Degradation events
+        // 3. Intercom degradation events (shield hit and power patterns are unverified on Star Citizen 4.10)
         if (ShieldHitRegex.IsMatch(line))
         {
-            _shieldHitEndTime = DateTime.UtcNow.AddSeconds(2.5);
+            lock (_intercomLock)
+            {
+                _shieldHitEndTime = DateTime.UtcNow.AddSeconds(2.5);
+            }
             UpdateIntercomState();
         }
         else if (PowerOfflineRegex.IsMatch(line))
         {
-            _isPowerOffline = true;
+            lock (_intercomLock)
+            {
+                _isPowerOffline = true;
+            }
             UpdateIntercomState();
         }
         else if (PowerOnlineRegex.IsMatch(line))
         {
-            _isPowerOffline = false;
+            lock (_intercomLock)
+            {
+                _isPowerOffline = false;
+            }
             UpdateIntercomState();
         }
-        else if (QuantumStartRegex.IsMatch(line))
+        else if (QuantumArrivedRegex.IsMatch(line))
         {
-            _isQuantumActive = true;
-            UpdateIntercomState();
-        }
-        else if (QuantumEndRegex.IsMatch(line))
-        {
-            _isQuantumActive = false;
-            UpdateIntercomState();
-        }
-
-        // 6. Check for Chat message
-        var chatMatch = ChatRegex.Match(line);
-        if (chatMatch.Success)
-        {
-            string sender = chatMatch.Groups["sender"].Value.Trim();
-            string msg = chatMatch.Groups["message"].Value.Trim();
-            ChatReceived?.Invoke(sender, msg);
+            if (_quantum.OnArrivalLogged())
+            {
+                UpdateIntercomState();
+            }
         }
     }
 
+    /// <summary>
+    /// True when <paramref name="player"/> is the local player. When the local nickname is not known yet every
+    /// player is accepted (4.10 only logs the local player's attachments).
+    /// </summary>
+    private bool IsLocalPlayer(string player)
+    {
+        string local;
+        lock (_sessionLock)
+        {
+            local = _session.LocalNickname;
+        }
+        return local.Length == 0 || string.Equals(player.Trim(), local, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Feeds a captured position (OCR) to the quantum travel detector: the start of a quantum jump is detected
+    /// from the speed in the parent frame. Called from the UI thread; safe to call from any thread.
+    /// </summary>
+    public void ReportPosition(PlayerPosition pos)
+    {
+        if (pos == null) return;
+        if (_quantum.OnPosition(pos))
+        {
+            UpdateIntercomState();
+        }
+    }
+
+    /// <summary>True while quantum travel is detected.</summary>
+    public bool IsQuantumTravelActive => _quantum.IsActive;
+
     public IntercomDegradationState GetCurrentIntercomState()
+    {
+        lock (_intercomLock)
+        {
+            return ComputeIntercomStateLocked();
+        }
+    }
+
+    private IntercomDegradationState ComputeIntercomStateLocked()
     {
         if (DateTime.UtcNow < _shieldHitEndTime)
         {
@@ -654,7 +656,7 @@ public class GameDetectionService : IDisposable
         {
             return IntercomDegradationState.CriticalPower;
         }
-        if (_isQuantumActive)
+        if (_quantum.IsActive)
         {
             return IntercomDegradationState.QuantumTravel;
         }
@@ -663,11 +665,17 @@ public class GameDetectionService : IDisposable
 
     private void UpdateIntercomState()
     {
-        var newState = GetCurrentIntercomState();
-        if (newState != _lastIntercomState)
+        // The watcher loop calls this every second: it also applies the quantum safety timeout
+        _quantum.CheckTimeout();
+        lock (_intercomLock)
         {
-            _lastIntercomState = newState;
-            IntercomStateChanged?.Invoke(newState);
+            var newState = ComputeIntercomStateLocked();
+            if (newState != _lastIntercomState)
+            {
+                _lastIntercomState = newState;
+                // Raised under the lock so concurrent updates are reported in order; handlers only queue UI work
+                IntercomStateChanged?.Invoke(newState);
+            }
         }
     }
 

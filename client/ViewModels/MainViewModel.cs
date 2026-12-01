@@ -830,20 +830,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _gameDetector.GameLogSessionChanged += session => RunOnUi(() => OnGameLogSessionChanged(session), "Game.log session");
         _stalePositionTimer.Tick += (_, _) => CheckStalePosition();
         _stalePositionTimer.Start();
-        _gameDetector.GForceReceived += gforce => RunOnUi(() =>
-        {
-            if (Config.Config.EnableExertionDistortion)
-            {
-                GForce = gforce;
-            }
-        }, "g-force update");
-        _gameDetector.ExertionReceived += exertion => RunOnUi(() =>
-        {
-            if (Config.Config.EnableExertionDistortion)
-            {
-                Exertion = exertion;
-            }
-        }, "exertion update");
+        // G-force and stamina are no longer written to Game.log since Star Citizen 4.10: GForce and Exertion are
+        // only set by the companion app and Stream Deck until another source is available.
         _gameDetector.IntercomStateChanged += state => RunOnUi(() =>
         {
             IntercomState = state;
@@ -1300,11 +1288,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
         };
 
-        _gameDetector.ChatReceived += (sender, message) =>
-        {
-            _tts.Speak($"{sender}: {message}");
-            AddSubtitleLog($"[Game Chat] {sender}", message);
-        };
+        // Game chat is not relayed to TTS: Star Citizen 4.10 no longer writes chat messages to Game.log.
+        // TTS still announces calls and reads the decoded voice captions (OnCaptionDecoded).
 
         // Voice Command Service wiring
         _voiceCommand.VisorToggleRequested += () => { if (!IsCalibrationActive) ToggleHelmet(); };
@@ -1818,6 +1803,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
             if (pos == null) return;
 
+            // Quantum travel starts are detected from the OCR speed (Game.log only reports the arrival)
+            _gameDetector.ReportPosition(pos);
             await ProcessNewPositionAsync(pos, capturedAtUtc);
         }
         catch (Exception ex)
