@@ -1393,6 +1393,35 @@ public partial class SettingsWindow : Window
         }
     }
 
+    // ─── Microphone Test Event Handler ───────────────────────────────────────
+    private async void BtnMicTest_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm == null) return;
+        BtnMicTest.IsEnabled = false;
+        TxtMicTestStatus.Text = TryFindResource("TxtMicTestRecording") as string ?? "Recording 5 seconds, speak now...";
+        try
+        {
+            MicTestResult result = await _vm.RunMicTestAsync();
+            string key = result switch
+            {
+                MicTestResult.Played => "TxtMicTestPlaying",
+                MicTestResult.AudioNotRunning => "TxtMicTestNotRunning",
+                MicTestResult.NoAudio => "TxtMicTestNoAudio",
+                _ => "TxtMicTestRecording"
+            };
+            TxtMicTestStatus.Text = TryFindResource(key) as string ?? "";
+        }
+        catch (Exception ex)
+        {
+            LogService.Error("Microphone test failed", ex);
+            TxtMicTestStatus.Text = TryFindResource("TxtMicTestNoAudio") as string ?? "";
+        }
+        finally
+        {
+            BtnMicTest.IsEnabled = true;
+        }
+    }
+
     // ─── Network Diagnostics Event Handlers ──────────────────────────────────
     private async void BtnRunDiagnostics_Click(object sender, RoutedEventArgs e)
     {

@@ -249,6 +249,14 @@
     <sys:String x:Key="BtnStopCalibration">停止校准</sys:String>
     <sys:String x:Key="BtnStartCalibration">开始校准</sys:String>
     <sys:String x:Key="LblCalibrationTitle">Whisper 语音校准向导</sys:String>
+    <sys:String x:Key="LblMicTestTitle">麦克风测试</sys:String>
+    <sys:String x:Key="LblMicTestDesc">使用当前的输入增益和噪声门从麦克风录制 5 秒，然后通过变声器在本地回放。不会发送任何内容。需要连接服务器；测试前请先保存增益更改。</sys:String>
+    <sys:String x:Key="BtnMicTest">测试麦克风 (5 秒)</sys:String>
+    <sys:String x:Key="TipMicTest">录制 5 秒语音并在本地回放</sys:String>
+    <sys:String x:Key="TxtMicTestRecording">正在录制 5 秒，请说话...</sys:String>
+    <sys:String x:Key="TxtMicTestPlaying">正在回放您的录音。</sys:String>
+    <sys:String x:Key="TxtMicTestNotRunning">请先连接服务器：麦克风仅在连接时打开。</sys:String>
+    <sys:String x:Key="TxtMicTestNoAudio">未捕获到音频。请检查输入设备。</sys:String>
 
     <sys:String x:Key="LblVoiceCommandHotkey">语音命令按键 (PTT)</sys:String>
     <sys:String x:Key="LblVoiceShipControlsHeader">语音激活飞船控制 (模拟按键)</sys:String>
