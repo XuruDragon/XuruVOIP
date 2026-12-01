@@ -68,7 +68,7 @@ Calculates the spatial relation between players and dynamically applies stereo p
 ### How to Use
 1. Open the Client **Settings** window.
 2. Under the **Audio** tab, ensure **Enable 3D Spatial Audio** is checked.
-3. Coordinate tracking must be active via **OCR Screen Scanner** or **Game.log Reader (GRTPR)** in the **Position** tab.
+3. Coordinate tracking must be active via the **OCR Screen Scanner** in the **Position** tab (the **Game.log Reader (GRTPR)** only works with Star Citizen 4.9 and earlier).
 
 ### Why It's Good to Have
 It eliminates standard flat VoIP chat limitations. Instead of guessing who is talking, you can immediately identify the location of a calling squadmate by sound alone—whether they are on your left, behind a crate, or calling from the upper deck.
