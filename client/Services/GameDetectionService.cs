@@ -409,31 +409,16 @@ public class GameDetectionService : IDisposable
     private void ProcessLogLine(string line)
     {
         // 1. Check for position log line (GRTPR)
-        var posMatch = PosRegex.Match(line);
-        if (posMatch.Success)
+        // Star Citizen 4.9 and earlier only: 4.10 no longer writes player coordinates to Game.log.
+        // Parsed with the OCR parser so zone names are normalized the same way for both sources.
+        if (PosRegex.IsMatch(line))
         {
-            static double ConvertUnit(string val, string unit)
+            var positions = OcrService.ParseOverlayLines(line);
+            if (positions.Count > 0)
             {
-                if (!double.TryParse(val, System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out double d)) return 0;
-                return unit.ToLower() switch
-                {
-                    "km" => d * 1000.0,
-                    _ => d,
-                };
+                PositionReceived?.Invoke(positions[0]);
+                return;
             }
-
-            var pos = new PlayerPosition
-            {
-                Zone = posMatch.Groups[1].Value.Trim(),
-                X = ConvertUnit(posMatch.Groups[2].Value, posMatch.Groups[3].Value),
-                Y = ConvertUnit(posMatch.Groups[4].Value, posMatch.Groups[5].Value),
-                Z = ConvertUnit(posMatch.Groups[6].Value, posMatch.Groups[7].Value),
-                TsCapture = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0
-            };
-
-            PositionReceived?.Invoke(pos);
-            return;
         }
 
         // 2. Check for helmet attachment log line

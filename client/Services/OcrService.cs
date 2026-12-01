@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -14,9 +15,16 @@ namespace XuruVoipClient.Services;
 /// </summary>
 public class OcrService : IDisposable
 {
-    // Regex: "Zone: Hangar XLTop Area18 854875740883 Pos: -4.98m -10.00m -114.03m"
-    private static readonly Regex PosRegex = new(
-        @"Zone:\s+(.+?)\s+Pos:\s+([-\d.]+)([a-zA-Z]*)\s+([-\d.]+)([a-zA-Z]*)\s+([-\d.]+)([a-zA-Z]*)",
+    // Overlay line: "Zone: Hangar XLTop Area18 854875740883 Pos: -4.98m -10.00m -114.03m".
+    // Tolerates common OCR errors: missing colon or space, "Fos" for "Pos".
+    private static readonly Regex LineRegex = new(
+        @"Zone\s*[:;]?\s*(?<zone>.+?)\s*(?<![A-Za-z])[PF]os(?![A-Za-z])\s*[:;]?(?<coords>.*)$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    // One coordinate: optional minus, digits, optional decimals (OCR may insert a space after the dot), unit.
+    // "kn" and "k" are OCR misreads of "km". Two adjacent values may be glued ("-1.0km--2.0km").
+    private static readonly Regex CoordRegex = new(
+        @"(?<sign>-\s?)?(?<int>\d+)(?:\.\s?(?<frac>\d+))?\s*(?<unit>km|kn|k|m)\b",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private const string Language = "eng";
@@ -56,7 +64,7 @@ public class OcrService : IDisposable
             Environment.SetEnvironmentVariable("TESSDATA_PREFIX", null);
             var engine = new TesseractEngine(tessDataDir, Language, EngineMode.Default);
             engine.SetVariable("tessedit_char_whitelist",
-                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.: ");
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.:_ ");
             _engine = engine;
             _engineDataDir = tessDataDir;
             _disposed = false;
@@ -109,6 +117,7 @@ public class OcrService : IDisposable
         int absY;
         if (gameRect.HasValue)
         {
+            region = ResolveRegion(region, gameRect.Value.Right - gameRect.Value.Left);
             absX = gameRect.Value.Left + (int)region.X;
             absY = gameRect.Value.Top + (int)region.Y;
         }
@@ -117,6 +126,7 @@ public class OcrService : IDisposable
             var screens = Screen.AllScreens;
             if (monitorIndex >= screens.Length) monitorIndex = 0;
             var screen = screens[monitorIndex];
+            region = ResolveRegion(region, screen.Bounds.Width);
             absX = screen.Bounds.X + (int)region.X;
             absY = screen.Bounds.Y + (int)region.Y;
         }
@@ -127,8 +137,42 @@ public class OcrService : IDisposable
         using var g = Graphics.FromImage(bmp);
         g.CopyFromScreen(absX, absY, 0, 0, new System.Drawing.Size(w, h), CopyPixelOperation.SourceCopy);
 
+        return RecognizeLocked(bmp);
+    }
+
+    /// <summary>Default capture region of <see cref="AppConfig.OcrRegion"/>, used until the player picks one.</summary>
+    internal static readonly System.Windows.Rect DefaultRegion = new(0, 0, 900, 200);
+
+    /// <summary>
+    /// The r_DisplayInfo overlay is drawn in the top-right corner, so the default region is anchored to the
+    /// right edge of the capture area. A region picked by the player is used as is.
+    /// </summary>
+    internal static System.Windows.Rect ResolveRegion(System.Windows.Rect region, int areaWidth)
+    {
+        if (region != DefaultRegion || areaWidth <= region.Width) return region;
+        return new System.Windows.Rect(areaWidth - region.Width, region.Y, region.Width, region.Height);
+    }
+
+    /// <summary>Runs OCR on an already captured image and parses the position. Used by tests with saved screenshots.</summary>
+    internal PlayerPosition? Recognize(Bitmap image)
+    {
+        _engineGate.Wait();
+        try
+        {
+            return RecognizeLocked(image);
+        }
+        finally
+        {
+            _engineGate.Release();
+        }
+    }
+
+    private PlayerPosition? RecognizeLocked(Bitmap image)
+    {
+        if (_engine == null) return null;
+
         // Pre-process: grayscale + contrast boost
-        using var processed = Preprocess(bmp);
+        using var processed = Preprocess(image);
 
         using var pix = PixConverter.ToPix(processed);
         using var page = _engine.Process(pix, PageSegMode.Auto);
@@ -137,25 +181,54 @@ public class OcrService : IDisposable
         return TryParse(LastRawText);
     }
 
-    private static Bitmap Preprocess(Bitmap src)
-    {
-        var gray = new Bitmap(src.Width, src.Height, PixelFormat.Format32bppArgb);
-        using var g = Graphics.FromImage(gray);
+    /// <summary>Upscale factor applied before OCR: the debug overlay font is too small for Tesseract at native size.</summary>
+    internal static int UpscaleFactor = 3;
 
-        // Greyscale colour matrix
-        var cm = new System.Drawing.Imaging.ColorMatrix(new float[][]
+    /// <summary>Luminance (0-255) above which a pixel is treated as overlay text.</summary>
+    internal static int TextLuminanceThreshold = 150;
+
+    /// <summary>
+    /// Upscales the capture and binarizes it to dark text on a white background. The overlay text is bright
+    /// (white or yellow) and has no backdrop, so a luminance threshold separates it from most scenery.
+    /// </summary>
+    internal static Bitmap Preprocess(Bitmap src)
+    {
+        int scale = Math.Max(1, UpscaleFactor);
+        int w = src.Width * scale;
+        int h = src.Height * scale;
+
+        var scaled = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(scaled))
         {
-            new float[] { 0.299f, 0.299f, 0.299f, 0, 0 },
-            new float[] { 0.587f, 0.587f, 0.587f, 0, 0 },
-            new float[] { 0.114f, 0.114f, 0.114f, 0, 0 },
-            new float[] { 0,      0,      0,      1, 0 },
-            new float[] { 0,      0,      0,      0, 1 },
-        });
-        var attr = new ImageAttributes();
-        attr.SetColorMatrix(cm);
-        g.DrawImage(src, new Rectangle(0, 0, src.Width, src.Height),
-            0, 0, src.Width, src.Height, GraphicsUnit.Pixel, attr);
-        return gray;
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+            g.DrawImage(src, new Rectangle(0, 0, w, h));
+        }
+
+        var data = scaled.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+        try
+        {
+            int bytes = Math.Abs(data.Stride) * h;
+            var buffer = new byte[bytes];
+            Marshal.Copy(data.Scan0, buffer, 0, bytes);
+            int threshold = TextLuminanceThreshold;
+            for (int k = 0; k + 3 < bytes; k += 4)
+            {
+                // BGRA
+                int lum = (buffer[k + 2] * 299 + buffer[k + 1] * 587 + buffer[k] * 114) / 1000;
+                byte v = lum >= threshold ? (byte)0 : (byte)255;
+                buffer[k] = v;
+                buffer[k + 1] = v;
+                buffer[k + 2] = v;
+                buffer[k + 3] = 255;
+            }
+            Marshal.Copy(buffer, 0, data.Scan0, bytes);
+        }
+        finally
+        {
+            scaled.UnlockBits(data);
+        }
+        return scaled;
     }
 
     private static readonly string[] SubZoneKeywords = new[]
@@ -188,37 +261,57 @@ public class OcrService : IDisposable
         return false;
     }
 
-    private PlayerPosition? TryParse(string text)
+    /// <summary>Parses every "Zone: ... Pos: x y z" line of the overlay text, in display order.</summary>
+    internal static List<PlayerPosition> ParseOverlayLines(string text)
     {
+        var result = new List<PlayerPosition>();
         var lines = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-        var parsedPositions = new System.Collections.Generic.List<PlayerPosition>();
-
         foreach (var line in lines)
         {
-            var m = PosRegex.Match(line);
+            var m = LineRegex.Match(line);
             if (!m.Success) continue;
 
-            static double ConvertUnit(string val, string unit)
-            {
-                if (!double.TryParse(val, System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out double d)) return 0;
-                return unit.ToLower() switch
-                {
-                    "km" => d * 1000.0,
-                    _ => d,  // m or empty = metres
-                };
-            }
+            string zone = NormalizeZone(m.Groups["zone"].Value);
+            if (zone.Length == 0) continue;
 
-            var pos = new PlayerPosition
+            var coords = CoordRegex.Matches(m.Groups["coords"].Value);
+            if (coords.Count < 3) continue;
+
+            result.Add(new PlayerPosition
             {
-                Zone = m.Groups[1].Value.Trim(),
-                X = ConvertUnit(m.Groups[2].Value, m.Groups[3].Value),
-                Y = ConvertUnit(m.Groups[4].Value, m.Groups[5].Value),
-                Z = ConvertUnit(m.Groups[6].Value, m.Groups[7].Value),
+                Zone = zone,
+                X = ToMetres(coords[0]),
+                Y = ToMetres(coords[1]),
+                Z = ToMetres(coords[2]),
                 TsCapture = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0
-            };
-            parsedPositions.Add(pos);
+            });
         }
+        return result;
+    }
+
+    /// <summary>
+    /// Canonical zone name: lowercase, words joined by underscores. The overlay and OCR render underscores
+    /// as spaces inconsistently, and every client must send the same name for the same zone.
+    /// </summary>
+    internal static string NormalizeZone(string raw)
+    {
+        var parts = raw.Trim().Trim(':', ';', '.', '-', '_').ToLowerInvariant()
+            .Split(new[] { ' ', '_', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+        return string.Join('_', parts);
+    }
+
+    private static double ToMetres(Match m)
+    {
+        string number = m.Groups["int"].Value + (m.Groups["frac"].Success ? "." + m.Groups["frac"].Value : "");
+        if (!double.TryParse(number, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out double d)) return 0;
+        if (m.Groups["sign"].Success) d = -d;
+        return m.Groups["unit"].Value.ToLowerInvariant() == "m" ? d : d * 1000.0;
+    }
+
+    private PlayerPosition? TryParse(string text)
+    {
+        var parsedPositions = ParseOverlayLines(text);
 
         if (parsedPositions.Count == 0) return null;
 

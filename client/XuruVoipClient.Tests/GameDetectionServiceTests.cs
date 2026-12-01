@@ -32,7 +32,7 @@ public class GameDetectionServiceTests
 
         // THEN
         Assert.NotNull(parsedPos);
-        Assert.Equal("Stanton (Stanton)", parsedPos.Zone);
+        Assert.Equal("stanton_(stanton)", parsedPos.Zone);
         Assert.Equal(1000.5, parsedPos.X);
         Assert.Equal(-2000.25, parsedPos.Y);
         Assert.Equal(50.0, parsedPos.Z);
@@ -52,7 +52,7 @@ public class GameDetectionServiceTests
 
         // THEN
         Assert.NotNull(parsedPos);
-        Assert.Equal("MicroTech", parsedPos.Zone);
+        Assert.Equal("microtech", parsedPos.Zone);
         Assert.Equal(1500.0, parsedPos.X);
         Assert.Equal(-2000.0, parsedPos.Y);
         Assert.Equal(0.0, parsedPos.Z);

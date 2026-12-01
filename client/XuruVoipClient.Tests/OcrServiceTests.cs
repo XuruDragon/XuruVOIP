@@ -30,7 +30,7 @@ public class OcrServiceTests
 
         // THEN
         Assert.NotNull(pos);
-        Assert.Equal("Hangar XLTop Area18 854875740883", pos.Zone);
+        Assert.Equal("hangar_xltop_area18_854875740883", pos.Zone);
         Assert.Equal(-4.98, pos.X);
         Assert.Equal(-10.00, pos.Y);
         Assert.Equal(-114.03, pos.Z);
@@ -48,7 +48,7 @@ public class OcrServiceTests
 
         // THEN
         Assert.NotNull(pos);
-        Assert.Equal("Area18", pos.Zone);
+        Assert.Equal("area18", pos.Zone);
         Assert.Equal(12500.0, pos.X);
         Assert.Equal(0.0, pos.Y);
         Assert.Equal(-34780.0, pos.Z);
@@ -67,7 +67,7 @@ public class OcrServiceTests
 
         // THEN: Should select the second line because it is not "too specific"
         Assert.NotNull(pos);
-        Assert.Equal("Area18 Hangar 1", pos.Zone);
+        Assert.Equal("area18_hangar_1", pos.Zone);
         Assert.Equal(10.0, pos.X);
     }
 
@@ -84,7 +84,7 @@ public class OcrServiceTests
 
         // THEN: Should select the second line
         Assert.NotNull(pos);
-        Assert.Equal("Area18", pos.Zone);
+        Assert.Equal("area18", pos.Zone);
         Assert.Equal(10.0, pos.X);
     }
 
@@ -118,7 +118,7 @@ public class OcrServiceTests
 
         // THEN: Should select the first line
         Assert.NotNull(pos);
-        Assert.Equal("Stanton_SolarSystem", pos.Zone);
+        Assert.Equal("stanton_solarsystem", pos.Zone);
         Assert.Equal(1000.0, pos.X);
     }
 
