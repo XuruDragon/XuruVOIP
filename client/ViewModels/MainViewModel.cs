@@ -413,11 +413,34 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             string oldVal = _currentZone;
             if (Set(ref _currentZone, value))
             {
-                if (!string.IsNullOrEmpty(value) && oldVal != value && value != "Waiting for SC..." && value != "En attente de SC..." && value != "Warten auf SC..." && value != "Esperando SC...")
+                if (_hasPosition && !string.IsNullOrEmpty(value) && oldVal != value)
                 {
                     AddEventLog("GPS", $"Arrived at {value}");
                 }
             }
+        }
+    }
+
+    /// <summary>True once a position has been received; until then CurrentZone shows a waiting message.</summary>
+    private bool _hasPosition;
+
+    /// <summary>True when positions come from Game.log instead of OCR (drives the location panel title).</summary>
+    public bool UsesGameLogPosition => Config.Config.UseGrtpr;
+
+    /// <summary>Localized placeholder shown before the first position for the active source.</summary>
+    private string WaitingZoneText()
+    {
+        if (Application.Current == null) return "Waiting for SC...";
+        string key = Config.Config.UseGrtpr ? "GameLogNoPosition" : "OcrWaiting";
+        return Application.Current.TryFindResource(key) as string ?? "Waiting for SC...";
+    }
+
+    /// <summary>Refreshes the waiting placeholder after a language or source change.</summary>
+    private void RefreshWaitingZoneText()
+    {
+        if (!_hasPosition)
+        {
+            CurrentZone = WaitingZoneText();
         }
     }
 
@@ -598,7 +621,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         // Localize initial values if Application is running
         if (Application.Current != null)
         {
-            _currentZone = Application.Current.TryFindResource("OcrWaiting") as string ?? "Waiting for SC...";
+            _currentZone = WaitingZoneText();
             _statusMessage = Application.Current.TryFindResource("StatusDisconnected") as string ?? "Disconnected";
         }
         AddEventLog("SYSTEM", "XuruVoip client initialized.");
@@ -1875,7 +1898,19 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
         }
 
-        CurrentZone = pos.Zone;
+        bool firstPosition = !_hasPosition;
+        _hasPosition = true;
+        if (firstPosition)
+        {
+            // Replace the placeholder without logging an arrival from it
+            _currentZone = pos.Zone;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentZone)));
+            AddEventLog("GPS", $"Arrived at {pos.Zone}");
+        }
+        else
+        {
+            CurrentZone = pos.Zone;
+        }
         CurrentPos = $"{pos.X:F1}m  {pos.Y:F1}m  {pos.Z:F1}m";
 
         // Update playback service with current listener position
@@ -2039,6 +2074,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private void ApplyTrackingSource()
     {
         var cfg = Config.Config;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UsesGameLogPosition)));
+        RefreshWaitingZoneText();
         if (cfg.UseGrtpr)
         {
             LogService.Info("Position Tracking: Using Game.log Reader (GRTPR). Disabling OCR Engine.");
@@ -2199,11 +2236,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             StatusMessage = Application.Current.TryFindResource("StatusConnected") as string ?? "Connected";
         }
 
-        // Update CurrentZone if it is the default waiting message
-        if (CurrentZone == "Waiting for SC..." || CurrentZone == "En attente de SC..." || CurrentZone == "Warten auf SC..." || CurrentZone == "Esperando SC...")
-        {
-            CurrentZone = Application.Current.TryFindResource("OcrWaiting") as string ?? "Waiting for SC...";
-        }
+        // Update CurrentZone if it is still the waiting message
+        RefreshWaitingZoneText();
     }
 
     public string MicModeText

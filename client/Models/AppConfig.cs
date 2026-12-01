@@ -28,7 +28,14 @@ public class AppConfig
     public System.Collections.Generic.Dictionary<string, string> PinnedCertificates { get; set; } = new();
 
     // --- OCR ---
-    public bool UseGrtpr { get; set; } = true;
+    /// <summary>
+    /// Read positions from Game.log instead of OCR. Only works with Star Citizen 4.9 and earlier:
+    /// 4.10 no longer writes player coordinates to Game.log.
+    /// </summary>
+    public bool UseGrtpr { get; set; } = false;
+
+    /// <summary>Set once the 4.10 switch from the Game.log reader to OCR has been applied.</summary>
+    public bool PositionSourceMigrated410 { get; set; }
     public int OcrMonitorIndex { get; set; } = 0;
     public Rect OcrRegion { get; set; } = new Rect(0, 0, 900, 200);
     public int OcrIntervalMs { get; set; } = 500;
