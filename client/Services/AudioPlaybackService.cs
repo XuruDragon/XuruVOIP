@@ -329,11 +329,49 @@ public class AudioPlaybackService : IDisposable
 
     private System.Threading.CancellationTokenSource? _loopCts;
     private System.Threading.Tasks.Task? _loopTask;
+    private System.Threading.Timer? _stallWatchdog;
+
+    /// <summary>Total output latency requested from the device (all WaveOut buffers together).</summary>
+    internal const int OutputLatencyMs = 100;
+
+    /// <summary>Time without a device read after which the watchdog advances playback state itself.</summary>
+    internal const int DeviceStallThresholdMs = 500;
+    private const int StallWatchdogPeriodMs = 250;
+    private const int MaxStallCatchUpMs = 1000;
+
+    /// <summary>
+    /// True (default): the output device demand drives decoding through <see cref="PlaybackPullSampleProvider"/>.
+    /// False: legacy mode, a 20 ms software timer pushes decoded frames into the track buffers.
+    /// Read by <see cref="Start"/>.
+    /// </summary>
+    internal bool UseDevicePullClock { get; set; } = true;
 
     public void Start(int deviceIndex, double outputGainPercent)
     {
         Stop();
         _outputGainLinear = outputGainPercent / 100.0;
+
+        if (UseDevicePullClock)
+        {
+            var pull = CreatePullPipeline();
+
+            // One WaveOut buffer per 20 ms frame: the device asks for one frame at a time, at the
+            // packet cadence, while the total output latency stays at OutputLatencyMs.
+            _waveOut = new WaveOutEvent
+            {
+                DeviceNumber = deviceIndex,
+                DesiredLatency = OutputLatencyMs,
+                NumberOfBuffers = OutputLatencyMs / FrameSizeMs
+            };
+            // The sum of several speakers can exceed full scale: limit it instead of hard clipping
+            _waveOut.Init(new SoftLimiterSampleProvider(pull));
+            _waveOut.Play();
+
+            // Housekeeping only: audio production never depends on this timer
+            _stallWatchdog = new System.Threading.Timer(
+                _ => RunStallWatchdog(pull), null, StallWatchdogPeriodMs, StallWatchdogPeriodMs);
+            return;
+        }
 
         // Mixer is stereo
         var mixer = new MixingSampleProvider(_stereoFormat) { ReadFully = true };
@@ -342,14 +380,53 @@ public class AudioPlaybackService : IDisposable
             _mixer = mixer;
         }
 
-        _waveOut = new WaveOutEvent { DeviceNumber = deviceIndex, DesiredLatency = 100 };
+        _waveOut = new WaveOutEvent { DeviceNumber = deviceIndex, DesiredLatency = OutputLatencyMs };
         // The sum of several speakers can exceed full scale: limit it instead of hard clipping
         _waveOut.Init(new SoftLimiterSampleProvider(mixer));
         _waveOut.Play();
 
-        // Start high-precision playback tick loop (20ms interval)
+        // Legacy playback tick loop (20ms interval)
         _loopCts = new System.Threading.CancellationTokenSource();
         _loopTask = System.Threading.Tasks.Task.Run(() => PlaybackLoopAsync(_loopCts.Token));
+    }
+
+    /// <summary>
+    /// Creates the stereo track mixer and the provider that produces one 20 ms frame per track
+    /// (<see cref="TickPlayback"/>) each time the reader needs more audio. Does not open a device.
+    /// </summary>
+    internal PlaybackPullSampleProvider CreatePullPipeline(Func<long>? clockMs = null)
+    {
+        var mixer = new MixingSampleProvider(_stereoFormat) { ReadFully = true };
+        lock (_lock)
+        {
+            _mixer = mixer;
+        }
+        return new PlaybackPullSampleProvider(mixer, FrameSamples, ProducePlaybackFrame, clockMs);
+    }
+
+    private void ProducePlaybackFrame()
+    {
+        try
+        {
+            TickPlayback();
+        }
+        catch (Exception ex)
+        {
+            // Never let a single faulty frame stop the output device
+            LogPlaybackErrorThrottled("Exception in TickPlayback", ex);
+        }
+    }
+
+    private void RunStallWatchdog(PlaybackPullSampleProvider pull)
+    {
+        try
+        {
+            pull.CatchUpIfStalled(DeviceStallThresholdMs, MaxStallCatchUpMs);
+        }
+        catch (Exception ex)
+        {
+            LogPlaybackErrorThrottled("Exception in playback stall watchdog", ex);
+        }
     }
 
     public static double GetAtmosphereDistanceMultiplier(string zone)
@@ -497,7 +574,23 @@ public class AudioPlaybackService : IDisposable
         }
     }
 
+    /// <summary>
+    /// Produces one 20 ms frame for every track: releases delayed packets, dequeues from the
+    /// jitter buffers, updates transmission state (chimes, transcription flush, intercom
+    /// ducking) and decodes into the track buffers. Called from the output device thread by
+    /// <see cref="PlaybackPullSampleProvider"/> (or by the legacy timer loop). Transcription
+    /// chunks produced by the frame are raised afterwards, in order, outside _lock.
+    /// </summary>
     private void TickPlayback()
+    {
+        lock (_sttRaiseLock)
+        {
+            TickPlaybackCore();
+            RaisePendingSttChunks();
+        }
+    }
+
+    private void TickPlaybackCore()
     {
         lock (_lock)
         {
@@ -690,6 +783,9 @@ public class AudioPlaybackService : IDisposable
                     DecodeAndWriteToBuffer(track, null, track.LastApplyRadioEffect, track.LastSpeakerZone, track.LastListenerZone, track.LastMetadata);
                 }
             }
+
+            // Hand the transcription chunks of this frame to RaisePendingSttChunks (empty list swapped in)
+            (_raisingSttChunks, _pendingSttChunks) = (_pendingSttChunks, _raisingSttChunks);
         }
     }
 
@@ -706,8 +802,48 @@ public class AudioPlaybackService : IDisposable
         }
         if (samples != null && samples.Length > 8000) // Minimum 0.5s of audio to trigger transcription
         {
-            SttAudioChunkReady?.Invoke(track.PlayerName, samples, audioType);
+            QueueSttChunkLocked(track.PlayerName, samples, audioType);
         }
+    }
+
+    private readonly record struct PendingSttChunk(string PlayerName, float[] Samples, byte AudioType);
+
+    // Chunks produced during a tick (under _lock), raised in production order once _lock is
+    // released. The two lists are swapped and reused so a tick does not allocate.
+    private List<PendingSttChunk> _pendingSttChunks = new();
+    private List<PendingSttChunk> _raisingSttChunks = new();
+    private readonly object _sttRaiseLock = new();
+
+    /// <summary>Queues a transcription chunk for <see cref="RaisePendingSttChunks"/>. Caller holds _lock.</summary>
+    private void QueueSttChunkLocked(string playerName, float[] samples, byte audioType)
+    {
+        _pendingSttChunks.Add(new PendingSttChunk(playerName, samples, audioType));
+    }
+
+    /// <summary>
+    /// Raises <see cref="SttAudioChunkReady"/> for the chunks queued by the last tick, in order,
+    /// on the calling thread (the output device thread) and outside _lock. Subscribers must not
+    /// block: the application handler only posts the chunk to the bounded transcription queue.
+    /// Caller holds _sttRaiseLock and not _lock.
+    /// </summary>
+    private void RaisePendingSttChunks()
+    {
+        var chunks = _raisingSttChunks;
+        if (chunks.Count == 0) return;
+        var handler = SttAudioChunkReady;
+        foreach (var chunk in chunks)
+        {
+            if (handler == null) break;
+            try
+            {
+                handler(chunk.PlayerName, chunk.Samples, chunk.AudioType);
+            }
+            catch (Exception ex)
+            {
+                LogPlaybackErrorThrottled("Exception in SttAudioChunkReady handler", ex);
+            }
+        }
+        chunks.Clear();
     }
 
     private DateTime _lastPlaybackErrorLog = DateTime.MinValue;
@@ -750,7 +886,7 @@ public class AudioPlaybackService : IDisposable
 
         if (decoded <= 0) return;
 
-        // Decoding runs only on the playback tick (under _lock): the per-track scratch buffer is reused.
+        // Decoding runs only in TickPlayback (under _lock): the per-track scratch buffer is reused.
         // Its length always equals the decoded count so the filters see the same array shape as before.
         var floatBuf = track.GetFloatScratch(decoded);
         for (int i = 0; i < decoded; i++)
@@ -823,7 +959,7 @@ public class AudioPlaybackService : IDisposable
                 {
                     var chunk = track.SttSampleBuffer.ToArray();
                     track.SttSampleBuffer.Clear();
-                    SttAudioChunkReady?.Invoke(track.PlayerName, chunk, track.LastAudioType);
+                    QueueSttChunkLocked(track.PlayerName, chunk, track.LastAudioType);
                 }
             }
         }
@@ -1092,6 +1228,9 @@ public class AudioPlaybackService : IDisposable
 
     public void Stop()
     {
+        _stallWatchdog?.Dispose();
+        _stallWatchdog = null;
+
         _loopCts?.Cancel();
         try
         {
@@ -1406,21 +1545,24 @@ public class AudioPlaybackService : IDisposable
         private readonly float[] _fftReal = new float[64];
         private readonly float[] _fftImag = new float[64];
 
+        // FFT bins grouped into the 8 spectrogram bands. Static: this runs on the output device thread.
+        private static readonly int[][] SpectralBinGroups = [
+            [1],
+            [2, 3],
+            [4, 5],
+            [6, 7, 8],
+            [9, 10, 11, 12],
+            [13, 14, 15, 16, 17],
+            [18, 19, 20, 21, 22, 23, 24],
+            [25, 26, 27, 28, 29, 30, 31]
+        ];
+
         public void UpdateSpectralBands()
         {
             try
             {
                 FftAnalysis.ComputeFft(Last64Samples, _fftReal, _fftImag);
-                int[][] binGroups = [
-                    [1],
-                    [2, 3],
-                    [4, 5],
-                    [6, 7, 8],
-                    [9, 10, 11, 12],
-                    [13, 14, 15, 16, 17],
-                    [18, 19, 20, 21, 22, 23, 24],
-                    [25, 26, 27, 28, 29, 30, 31]
-                ];
+                int[][] binGroups = SpectralBinGroups;
                 for (int b = 0; b < 8; b++)
                 {
                     float sum = 0;
