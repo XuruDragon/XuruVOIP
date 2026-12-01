@@ -39,6 +39,16 @@ func sameOrigin(r *http.Request) bool {
 //go:embed logo.png
 var logoFS embed.FS
 
+// loginHTML is the html/template source of the admin login page.
+//
+//go:embed web/login.html
+var loginHTML string
+
+// dashboardHTML is the html/template source of the admin dashboard page.
+//
+//go:embed web/dashboard.html
+var dashboardHTML string
+
 // sessionCookie is the name of the admin session cookie.
 const sessionCookie = "xuruvoip_session"
 
