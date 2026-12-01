@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using NAudio.Wave;
+using XuruVoipClient.Controllers;
 using XuruVoipClient.Models;
 using XuruVoipClient.Services;
 
@@ -15,93 +16,11 @@ namespace XuruVoipClient.ViewModels;
 
 public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 {
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern short GetKeyState(int nVirtKey);
-
-    private static (Key MainKey, bool Ctrl, bool Alt, bool Shift) ParseHotkey(string hotkeyStr)
-    {
-        if (string.IsNullOrWhiteSpace(hotkeyStr) || hotkeyStr.Equals("None", StringComparison.OrdinalIgnoreCase))
-        {
-            return (Key.None, false, false, false);
-        }
-
-        var parts = hotkeyStr.Split('+').Select(p => p.Trim()).ToList();
-        bool ctrl = false;
-        bool alt = false;
-        bool shift = false;
-        Key mainKey = Key.None;
-
-        foreach (var part in parts)
-        {
-            if (part.Equals("Ctrl", StringComparison.OrdinalIgnoreCase) || part.Equals("Control", StringComparison.OrdinalIgnoreCase))
-                ctrl = true;
-            else if (part.Equals("Alt", StringComparison.OrdinalIgnoreCase))
-                alt = true;
-            else if (part.Equals("Shift", StringComparison.OrdinalIgnoreCase))
-                shift = true;
-            else
-            {
-                if (Enum.TryParse<Key>(part, true, out var key))
-                {
-                    mainKey = key;
-                }
-                else
-                {
-                    string sanitized = part.Replace(" ", "");
-                    if (Enum.TryParse<Key>(sanitized, true, out key))
-                    {
-                        mainKey = key;
-                    }
-                }
-            }
-        }
-
-        return (mainKey, ctrl, alt, shift);
-    }
-
-    private bool IsHotkeyTriggered(string hotkeyString, Key pressedKey)
-    {
-        if (string.IsNullOrEmpty(hotkeyString) || hotkeyString.Equals("None", StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        var (mainKey, ctrl, alt, shift) = ParseHotkey(hotkeyString);
-        if (pressedKey != mainKey) return false;
-
-        bool ctrlDown = _keyHook.MockCtrlPressed || (GetKeyState(0x11) & 0x8000) != 0;
-        bool altDown = _keyHook.MockAltPressed || (GetKeyState(0x12) & 0x8000) != 0;
-        bool shiftDown = _keyHook.MockShiftPressed || (GetKeyState(0x10) & 0x8000) != 0;
-
-        return (ctrl == ctrlDown) && (alt == altDown) && (shift == shiftDown);
-    }
-
-    private bool IsHotkeyMainKey(string hotkeyString, Key pressedKey)
-    {
-        if (string.IsNullOrEmpty(hotkeyString) || hotkeyString.Equals("None", StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        var (mainKey, _, _, _) = ParseHotkey(hotkeyString);
-        return pressedKey == mainKey;
-    }
-
     /// <summary>Tells whether the Star Citizen window is in the foreground. Replaceable for tests.</summary>
-    internal Func<bool> GameForegroundProbe { get; set; }
-
-    /// <summary>
-    /// Toggle and action hotkeys (everything except push-to-talk) only fire while the game is focused
-    /// when <see cref="AppConfig.HotkeysOnlyWhenGameFocused"/> is enabled.
-    /// </summary>
-    private bool AreActionHotkeysAllowed(AppConfig cfg)
+    internal Func<bool> GameForegroundProbe
     {
-        if (!cfg.HotkeysOnlyWhenGameFocused) return true;
-        try
-        {
-            return GameForegroundProbe();
-        }
-        catch (Exception ex)
-        {
-            LogService.Error("Game focus check failed", ex);
-            return false;
-        }
+        get => _hotkeys.GameForegroundProbe;
+        set => _hotkeys.GameForegroundProbe = value;
     }
 
     // ─── Services ────────────────────────────────────────────────────────────
@@ -117,7 +36,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private readonly DiscordRpcService _discordRpc = new();
     private readonly GlobalKeyHook _keyHook = new();
     public GlobalKeyHook KeyHook => _keyHook;
-    private readonly DispatcherTimer _ocrTimer = new();
+    private readonly HotkeyController _hotkeys;
     private readonly DispatcherTimer _diagnosticsTimer = new();
     private readonly GameDetectionService _gameDetector = new();
     public GameDetectionService GameDetector => _gameDetector;
@@ -186,8 +105,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         }
     }
 
-    public PlayerPosition LastSentPos => _lastSentPos;
-    public System.Collections.Concurrent.ConcurrentDictionary<string, PlayerPosition> RemotePositions => _remotePositions;
+    public PlayerPosition LastSentPos => _positionTracking.LastSentPos;
+    public IReadOnlyDictionary<string, PlayerPosition> RemotePositions => _remotePlayers.Positions;
 
     private bool _isManualDisconnect = true;
     private bool _isReconnecting = false;
@@ -214,23 +133,20 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     /// <summary>Single reusable UI-thread timer hiding the voice command panel (ticks on the dispatcher).</summary>
     private readonly DispatcherTimer _voiceCommandResetTimer = new();
 
-    // ─── Observable state ────────────────────────────────────────────────────
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _remoteHelmets = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PlayerPosition> _remotePositions = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _remoteLanguages = new();
-    public System.Collections.Concurrent.ConcurrentDictionary<string, string> RemoteLanguages => _remoteLanguages;
+    // ─── Controllers ─────────────────────────────────────────────────────────
+    private readonly IUiDispatcher _ui;
+    private readonly RemotePlayersStore _remotePlayers;
+    /// <summary>Remote player state (positions, helmets, channels, repeaters, languages).</summary>
+    internal RemotePlayersStore RemotePlayers => _remotePlayers;
+    public IReadOnlyDictionary<string, string> RemoteLanguages => _remotePlayers.Languages;
 
-    private HailState _hailState = HailState.Idle;
-    public HailState CurrentHailState { get => _hailState; set => Set(ref _hailState, value); }
+    private readonly HailController _hail;
+    public HailState CurrentHailState { get => _hail.State; set => _hail.State = value; }
+    public string HailPeerName { get => _hail.PeerName; set => _hail.PeerName = value; }
 
-    private string _hailPeerName = "";
-    public string HailPeerName { get => _hailPeerName; set => Set(ref _hailPeerName, value); }
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _remoteChannels = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _remoteRepeaters = new();
+    private readonly RadioController _radio;
     private bool _wasRadioTransmitting = false;
-    private readonly List<string> _availableChannels = [];
-    public IReadOnlyList<string> AvailableChannels => _availableChannels;
-    private string _activeChannel = "";
+    public IReadOnlyList<string> AvailableChannels => _radio.AvailableChannels;
 
     private bool _posConnected;
     public bool PosConnected { get => _posConnected; set => Set(ref _posConnected, value); }
@@ -280,9 +196,6 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     private bool _isSpatialAudioSupportedByServer = true; // default to true so it is editable offline
     public bool IsSpatialAudioSupportedByServer { get => _isSpatialAudioSupportedByServer; set => Set(ref _isSpatialAudioSupportedByServer, value); }
-
-    private double _listenerHeadingX = 0.0;
-    private double _listenerHeadingY = 1.0; // Default facing North / +Y
 
     private bool _audioConnected;
     public bool AudioConnected { get => _audioConnected; set => Set(ref _audioConnected, value); }
@@ -413,16 +326,13 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             string oldVal = _currentZone;
             if (Set(ref _currentZone, value))
             {
-                if (_hasPosition && !string.IsNullOrEmpty(value) && oldVal != value)
+                if (_positionTracking.HasPosition && !string.IsNullOrEmpty(value) && oldVal != value)
                 {
                     AddEventLog("GPS", $"Arrived at {value}");
                 }
             }
         }
     }
-
-    /// <summary>True once a position has been received; until then CurrentZone shows a waiting message.</summary>
-    private bool _hasPosition;
 
     /// <summary>True when positions come from Game.log instead of OCR (drives the location panel title).</summary>
     public bool UsesGameLogPosition => Config.Config.UseGrtpr;
@@ -438,7 +348,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     /// <summary>Refreshes the waiting placeholder after a language or source change.</summary>
     private void RefreshWaitingZoneText()
     {
-        if (!_hasPosition)
+        if (!_positionTracking.HasPosition)
         {
             CurrentZone = WaitingZoneText();
         }
@@ -447,11 +357,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private string _currentPos = "";
     public string CurrentPos { get => _currentPos; set => Set(ref _currentPos, value); }
 
-    /// <summary>Shard read from Game.log (empty when unknown). Only used while log confirmation is enabled.</summary>
-    private string _gameLogShard = "";
-
     /// <summary>Shard sent with the position: empty when log confirmation is disabled or the shard is unknown.</summary>
-    private string EffectiveShard => Config.Config.UseGameLogConfirmation ? _gameLogShard : "";
+    private string EffectiveShard => _positionTracking.EffectiveShard;
 
     private string _shardText = "";
     /// <summary>Localized shard line of the location panel; empty (hidden) when the shard is unknown.</summary>
@@ -469,9 +376,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         ShardText = string.Format(format, shard);
     }
 
-    /// <summary>Clears the position when Game.log reports a session change and no new position follows.</summary>
-    private readonly StalePositionGuard _stalePositionGuard = new();
-    private readonly DispatcherTimer _stalePositionTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly PositionTrackingController _positionTracking;
+    /// <summary>Local position tracking (OCR, Game.log, change detection, stale position clearing).</summary>
+    internal PositionTrackingController PositionTracking => _positionTracking;
 
     private string _statusMessage = "Disconnected";
     public string StatusMessage
@@ -541,11 +448,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private string _activeChannelName = "None";
     public string ActiveChannelName { get => _activeChannelName; set => Set(ref _activeChannelName, value); }
 
-    private bool _isPttProximityDown = false;
-    private bool _isPttRadioDown = false;
-    private bool _isPttProfileDown = false;
-    private bool _isPttPaDown = false;
-    public bool IsPttPaDown => _isPttPaDown;
+    public bool IsPttPaDown => _hotkeys.IsPttPaDown;
 
 
     private bool _micProximityMuted = false;
@@ -633,14 +536,38 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private int _helmetScanVotes = 0;
     private int _helmetScanTotal = 0;
 
-    private PlayerPosition _lastSentPos = new();
-
     public MainViewModel()
     {
-        GameForegroundProbe = _gameDetector.IsGameWindowForeground;
+        _ui = new WpfUiDispatcher();
+        _remotePlayers = new RemotePlayersStore(IsLocalPlayer);
+        _remotePlayers.PlayerLeft += name => _playback.RemovePlayer(name);
+        _radio = new RadioController(Config, _remotePlayers, _posWs, () => LastSentPos, () => LocalPlayerName);
+        _radio.ActiveChannelNameChanged += name => ActiveChannelName = name;
+        _radio.ChannelsChanged += () => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvailableChannels)));
+        _positionTracking = new PositionTrackingController(
+            Config, _ocr, _gameDetector, _posWs, _ui,
+            new DispatcherUiTimer(),
+            new DispatcherUiTimer { Interval = TimeSpan.FromSeconds(1) },
+            () => PosConnected);
+        _positionTracking.ContainerChanged += (oldId, newId) => _radio.UpdateIntercomChannels(oldId, newId);
+        _positionTracking.PositionDisplayed += OnPositionDisplayed;
+        _positionTracking.ListenerMoved += OnListenerMoved;
+        _positionTracking.ZoneSent += UpdateDiscordPresence;
+        _positionTracking.PositionCleared += OnLocalPositionCleared;
+        _positionTracking.ShardChanged += RefreshShardText;
+        _positionTracking.GpsEvent += message => AddEventLog("GPS", message);
+        _positionTracking.OcrInitializationFailed += ex => StatusMessage = $"OCR init failed: {ex.Message}";
+        _hotkeys = new HotkeyController(_keyHook, Config, () => _stt.IsModelReady, _gameDetector.IsGameWindowForeground);
+        _hotkeys.VoiceCommandHotkey += HandleVoiceCommandHotkey;
+        _hotkeys.PttStateChanged += UpdatePttState;
+        _hotkeys.ActionTriggered += OnHotkeyAction;
         _voiceCommandResetTimer.Tick += OnVoiceCommandResetTimerTick;
         Config.Load();
         _tts = new TtsService(Config);
+        _hail = new HailController(_posWs, new HailFeedback(_tts, _playback), _remotePlayers, () => LastSentPos);
+        _hail.StateChanged += () => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentHailState)));
+        _hail.PeerNameChanged += () => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HailPeerName)));
+        _hail.StatusMessage += message => StatusMessage = message;
         _whisperModeActive = Config.Config.WhisperModeActive;
         InitializeServicesAsync();
 
@@ -665,146 +592,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         ApplyTrackingSource();
 
         // Hotkeys configuration
-        _keyHook.IgnoreInjectedKeys = !Config.Config.AllowInjectedHotkeys;
-        _keyHook.KeyEvent += (key, isDown) =>
-        {
-            var cfg = Config.Config;
-
-            if (cfg.EnableVoiceCommands)
-            {
-                if (isDown && IsHotkeyTriggered(cfg.VoiceCommandHotkey, key))
-                {
-                    if (_stt.IsModelReady && AreActionHotkeysAllowed(cfg))
-                    {
-                        HandleVoiceCommandHotkey(true);
-                    }
-                    return;
-                }
-                else if (!isDown && IsHotkeyMainKey(cfg.VoiceCommandHotkey, key))
-                {
-                    if (_stt.IsModelReady)
-                    {
-                        HandleVoiceCommandHotkey(false);
-                    }
-                    return;
-                }
-            }
-
-            if (isDown)
-            {
-                if (IsHotkeyTriggered(cfg.PttProximityKey, key))
-                {
-                    _isPttProximityDown = cfg.EnablePttLatch ? !_isPttProximityDown : true;
-                    UpdatePttState();
-                }
-                else if (IsHotkeyTriggered(cfg.PttRadioKey, key))
-                {
-                    _isPttRadioDown = cfg.EnablePttLatch ? !_isPttRadioDown : true;
-                    UpdatePttState();
-                }
-                else if (IsHotkeyTriggered(cfg.PttProfileKey, key))
-                {
-                    _isPttProfileDown = cfg.EnablePttLatch ? !_isPttProfileDown : true;
-                    UpdatePttState();
-                }
-                else if (IsHotkeyTriggered(cfg.PttPaKey, key))
-                {
-                    _isPttPaDown = cfg.EnablePttLatch ? !_isPttPaDown : true;
-                    UpdatePttState();
-                }
-                else if (!AreActionHotkeysAllowed(cfg))
-                {
-                    // Toggle and action hotkeys are ignored while another application is in the foreground.
-                }
-                else if (IsHotkeyTriggered(cfg.InitiateHailKey, key))
-                {
-                    InitiateHailCall();
-                }
-                else if (IsHotkeyTriggered(cfg.AcceptHailKey, key))
-                {
-                    AcceptHailCall();
-                }
-                else if (IsHotkeyTriggered(cfg.DeclineHailKey, key))
-                {
-                    DeclineHailCall();
-                }
-                else if (IsHotkeyTriggered(cfg.HelmetToggleKey, key))
-                {
-                    ToggleHelmet();
-                }
-                else if (IsHotkeyTriggered(cfg.RadioCycleKey, key))
-                {
-                    CycleRadioChannel();
-                }
-                else if (IsHotkeyTriggered(cfg.WhisperModeHotkey, key))
-                {
-                    WhisperModeActive = !WhisperModeActive;
-                }
-                else if (IsHotkeyTriggered(cfg.MuteProximityKey, key))
-                {
-                    MicProximityMuted = !MicProximityMuted;
-                    string msgKey = MicProximityMuted ? "MsgMicProximityMuted" : "MsgMicProximityUnmuted";
-                    StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Microphone Proximity: {(MicProximityMuted ? "MUTED" : "UNMUTED")}";
-                }
-                else if (IsHotkeyTriggered(cfg.MuteRadioKey, key))
-                {
-                    MicRadioMuted = !MicRadioMuted;
-                    string msgKey = MicRadioMuted ? "MsgMicRadioMuted" : "MsgMicRadioUnmuted";
-                    StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Microphone Radio: {(MicRadioMuted ? "MUTED" : "UNMUTED")}";
-                }
-                else if (IsHotkeyTriggered(cfg.MuteProfileKey, key))
-                {
-                    MicProfileMuted = !MicProfileMuted;
-                    string msgKey = MicProfileMuted ? "MsgMicProfileMuted" : "MsgMicProfileUnmuted";
-                    StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Microphone Profile: {(MicProfileMuted ? "MUTED" : "UNMUTED")}";
-                }
-                else if (IsHotkeyTriggered(cfg.MuteAudioProximityKey, key))
-                {
-                    AudioProximityMuted = !AudioProximityMuted;
-                    string msgKey = AudioProximityMuted ? "MsgAudioProximityMuted" : "MsgAudioProximityUnmuted";
-                    StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Proximity audio: {(AudioProximityMuted ? "MUTED" : "UNMUTED")}";
-                }
-                else if (IsHotkeyTriggered(cfg.MuteAudioRadioKey, key))
-                {
-                    AudioRadioMuted = !AudioRadioMuted;
-                    string msgKey = AudioRadioMuted ? "MsgAudioRadioMuted" : "MsgAudioRadioUnmuted";
-                    StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Radio audio: {(AudioRadioMuted ? "MUTED" : "UNMUTED")}";
-                }
-                else if (IsHotkeyTriggered(cfg.MuteAudioProfileKey, key))
-                {
-                    AudioProfileMuted = !AudioProfileMuted;
-                    string msgKey = AudioProfileMuted ? "MsgAudioProfileMuted" : "MsgAudioProfileUnmuted";
-                    StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Profile audio: {(AudioProfileMuted ? "MUTED" : "UNMUTED")}";
-                }
-            }
-            else
-            {
-                if (!cfg.EnablePttLatch)
-                {
-                    if (IsHotkeyMainKey(cfg.PttProximityKey, key))
-                    {
-                        _isPttProximityDown = false;
-                        UpdatePttState();
-                    }
-                    if (IsHotkeyMainKey(cfg.PttRadioKey, key))
-                    {
-                        _isPttRadioDown = false;
-                        UpdatePttState();
-                    }
-                    if (IsHotkeyMainKey(cfg.PttProfileKey, key))
-                    {
-                        _isPttProfileDown = false;
-                        UpdatePttState();
-                    }
-                    if (IsHotkeyMainKey(cfg.PttPaKey, key))
-                    {
-                        _isPttPaDown = false;
-                        UpdatePttState();
-                    }
-                }
-            }
-        };
-        _keyHook.Install();
+        _hotkeys.Start();
 
         // Game watcher (events are raised on a background thread)
         _gameDetector.HelmetStateChanged += helmetOn => RunOnUi(() =>
@@ -826,10 +614,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 }
             }
         }, "game focus change");
-        _gameDetector.PositionReceived += OnGrtprPositionReceived;
-        _gameDetector.GameLogSessionChanged += session => RunOnUi(() => OnGameLogSessionChanged(session), "Game.log session");
-        _stalePositionTimer.Tick += (_, _) => CheckStalePosition();
-        _stalePositionTimer.Start();
+        _positionTracking.Start();
         // G-force and stamina are no longer written to Game.log since Star Citizen 4.10: GForce and Exertion are
         // only set by the companion app and Stream Deck until another source is available.
         _gameDetector.IntercomStateChanged += state => RunOnUi(() =>
@@ -854,7 +639,6 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         }
 
         // Position tracking setup
-        _ocrTimer.Tick += OnOcrTick;
         ApplyTrackingSource();
 
         // VU meter and transmitting indicator refresh
@@ -864,7 +648,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             var cfg = Config.Config;
             if (cfg.AudioMode == AudioMode.PTT)
             {
-                bool anyPttPressed = _isPttProximityDown || _isPttRadioDown || _isPttProfileDown || _isVoiceCommandListening || IsCalibrationListening;
+                bool anyPttPressed = _hotkeys.IsPttProximityDown || _hotkeys.IsPttRadioDown || _hotkeys.IsPttProfileDown || _isVoiceCommandListening || IsCalibrationListening;
                 InputLevel = anyPttPressed ? _capture.InputLevel : 0f;
             }
             else // VAD mode
@@ -901,12 +685,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         }, "position server disconnected");
         _posWs.WelcomeReceived += (channels, activeChan) => RunOnUi(() =>
         {
-            _availableChannels.Clear();
-            _availableChannels.AddRange(channels);
-            _activeChannel = activeChan;
-            ActiveChannelName = string.IsNullOrEmpty(activeChan) ? "General" : activeChan;
+            _radio.ApplyWelcome(channels, activeChan);
             UpdateDiscordPresence();
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvailableChannels)));
 
             IsSpatialAudioSupportedByServer = _posWs.IsSpatialAudioSupportedByServer;
             if (!IsSpatialAudioSupportedByServer)
@@ -925,220 +705,11 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 if (!doc.RootElement.TryGetProperty("type", out var typeEl)) return;
                 string type = typeEl.GetString() ?? "";
 
-                if (type == "welcome")
-                {
-                    if (doc.RootElement.TryGetProperty("players", out var playersEl) && playersEl.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var player in playersEl.EnumerateArray())
-                        {
-                            string name = player.GetProperty("name").GetString() ?? "";
-                            if (IsLocalPlayer(name)) continue;
+                _remotePlayers.Apply(type, doc.RootElement);
 
-                            if (player.TryGetProperty("pos", out var posEl) && posEl.ValueKind == JsonValueKind.Object)
-                            {
-                                _remotePositions[name] = ProximityFrame.ParseServerPosition(posEl);
-                            }
-
-                            if (player.TryGetProperty("helmet_on", out var helmEl))
-                            {
-                                _remoteHelmets[name] = helmEl.GetBoolean();
-                            }
-
-                            if (player.TryGetProperty("active_channel", out var chanEl))
-                            {
-                                _remoteChannels[name] = chanEl.GetString() ?? "";
-                            }
-
-                            if (player.TryGetProperty("is_radio_repeater", out var repEl))
-                            {
-                                _remoteRepeaters[name] = repEl.GetBoolean();
-                            }
-
-                            if (player.TryGetProperty("language", out var langEl))
-                            {
-                                _remoteLanguages[name] = langEl.GetString() ?? "en";
-                            }
-                        }
-                    }
-                }
-                else if (type == "join")
+                if (!_hail.Apply(type, doc.RootElement))
                 {
-                    if (doc.RootElement.TryGetProperty("name", out var nameEl))
-                    {
-                        string remoteName = nameEl.GetString() ?? "";
-                        if (doc.RootElement.TryGetProperty("active_channel", out var chanEl))
-                        {
-                            _remoteChannels[remoteName] = chanEl.GetString() ?? "";
-                        }
-                        if (doc.RootElement.TryGetProperty("is_radio_repeater", out var repEl))
-                        {
-                            _remoteRepeaters[remoteName] = repEl.GetBoolean();
-                        }
-                        if (doc.RootElement.TryGetProperty("language", out var langEl))
-                        {
-                            _remoteLanguages[remoteName] = langEl.GetString() ?? "en";
-                        }
-                    }
-                }
-                else if (type == "player_repeater")
-                {
-                    if (doc.RootElement.TryGetProperty("name", out var nameEl) &&
-                        doc.RootElement.TryGetProperty("active", out var actEl))
-                    {
-                        string remoteName = nameEl.GetString() ?? "";
-                        _remoteRepeaters[remoteName] = actEl.GetBoolean();
-                    }
-                }
-                else if (type == "helmet")
-                {
-                    if (doc.RootElement.TryGetProperty("name", out var nameEl) &&
-                        doc.RootElement.TryGetProperty("helmet_on", out var helmEl))
-                    {
-                        string remoteName = nameEl.GetString() ?? "";
-                        bool remoteHelmet = helmEl.GetBoolean();
-                        _remoteHelmets[remoteName] = remoteHelmet;
-                    }
-                }
-                else if (type == "pos")
-                {
-                    if (doc.RootElement.TryGetProperty("name", out var nameEl) &&
-                        doc.RootElement.TryGetProperty("pos", out var posEl))
-                    {
-                        string remoteName = nameEl.GetString() ?? "";
-                        if (posEl.ValueKind == JsonValueKind.Object)
-                        {
-                            _remotePositions[remoteName] = ProximityFrame.ParseServerPosition(posEl);
-                        }
-                    }
-                }
-                else if (type == "position_clear")
-                {
-                    if (doc.RootElement.TryGetProperty("name", out var nameEl))
-                    {
-                        _remotePositions.TryRemove(nameEl.GetString() ?? "", out _);
-                    }
-                }
-                else if (type == "leave")
-                {
-                    if (doc.RootElement.TryGetProperty("name", out var nameEl))
-                    {
-                        string remoteName = nameEl.GetString() ?? "";
-                        _remoteHelmets.TryRemove(remoteName, out _);
-                        _remotePositions.TryRemove(remoteName, out _);
-                        _remoteChannels.TryRemove(remoteName, out _);
-                        _remoteRepeaters.TryRemove(remoteName, out _);
-                        _remoteLanguages.TryRemove(remoteName, out _);
-                        _playback.RemovePlayer(remoteName);
-                    }
-                }
-                else if (type == "hail_ringing")
-                {
-                    if (doc.RootElement.TryGetProperty("peer", out var peerEl))
-                    {
-                        string peer = peerEl.GetString() ?? "";
-                        CurrentHailState = HailState.Outgoing;
-                        HailPeerName = peer;
-                        StatusMessage = $"Hailing {peer}...";
-                        _tts.Speak($"Hailing {peer}");
-                        StartHailChimeLoop(HailState.Outgoing);
-                    }
-                }
-                else if (type == "hail_incoming")
-                {
-                    if (doc.RootElement.TryGetProperty("peer", out var peerEl))
-                    {
-                        string peer = peerEl.GetString() ?? "";
-                        CurrentHailState = HailState.Incoming;
-                        HailPeerName = peer;
-                        StatusMessage = $"Incoming hail from {peer}";
-                        _tts.Speak($"Incoming call from {peer}");
-                        StartHailChimeLoop(HailState.Incoming);
-                    }
-                }
-                else if (type == "hail_connected")
-                {
-                    if (doc.RootElement.TryGetProperty("peer", out var peerEl))
-                    {
-                        string peer = peerEl.GetString() ?? "";
-                        CurrentHailState = HailState.Connected;
-                        HailPeerName = peer;
-                        StatusMessage = $"Hail connected to {peer}";
-                        _tts.Speak($"Call connected to {peer}");
-                        StopHailChimeLoop();
-                        _playback.PlayHailConnectedFeedback();
-                    }
-                }
-                else if (type == "hail_disconnected")
-                {
-                    var prev = CurrentHailState;
-                    CurrentHailState = HailState.Idle;
-                    HailPeerName = "";
-                    StatusMessage = "Hail disconnected.";
-                    _tts.Speak("Call disconnected");
-                    StopHailChimeLoop();
-                    if (prev != HailState.Idle)
-                    {
-                        _playback.PlayHailDisconnectedFeedback();
-                    }
-                }
-                else if (type == "hail_error")
-                {
-                    if (doc.RootElement.TryGetProperty("reason", out var reasonEl))
-                    {
-                        string reason = reasonEl.GetString() ?? "";
-                        string friendlyReason = reason switch
-                        {
-                            "target_offline" => "Target player is offline.",
-                            "out_of_range" => "Target is out of hailing range (5,000m).",
-                            "busy" => "Target line is busy.",
-                            _ => $"Call failed: {reason}"
-                        };
-                        StatusMessage = friendlyReason;
-                        _tts.Speak(friendlyReason);
-                    }
-                    var prev = CurrentHailState;
-                    CurrentHailState = HailState.Idle;
-                    HailPeerName = "";
-                    StopHailChimeLoop();
-                    if (prev != HailState.Idle)
-                    {
-                        _playback.PlayHailDisconnectedFeedback();
-                    }
-                }
-                else if (type == "player_channel")
-                {
-                    if (doc.RootElement.TryGetProperty("name", out var nameEl) &&
-                        doc.RootElement.TryGetProperty("channel", out var chanEl))
-                    {
-                        string name = nameEl.GetString() ?? "";
-                        string channel = chanEl.GetString() ?? "";
-                        _remoteChannels[name] = channel;
-                        if (IsLocalPlayer(name))
-                        {
-                            _activeChannel = channel;
-                            ActiveChannelName = string.IsNullOrEmpty(channel) ? "General" : channel;
-                            LogService.Info($"Active channel updated by server: {ActiveChannelName}");
-                        }
-                    }
-                }
-                else if (type == "channels_list")
-                {
-                    if (doc.RootElement.TryGetProperty("channels", out var chanEl) && chanEl.ValueKind == JsonValueKind.Array)
-                    {
-                        _availableChannels.Clear();
-                        foreach (var item in chanEl.EnumerateArray())
-                        {
-                            var s = item.GetString();
-                            if (s != null) _availableChannels.Add(s);
-                        }
-                        if (!_availableChannels.Contains(_activeChannel))
-                        {
-                            _activeChannel = _availableChannels.Contains("General") ? "General" : (_availableChannels.Count > 0 ? _availableChannels[0] : "");
-                            ActiveChannelName = string.IsNullOrEmpty(_activeChannel) ? "General" : _activeChannel;
-                        }
-                        LogService.Info($"Available channels list updated by server. Count: {_availableChannels.Count}");
-                        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvailableChannels)));
-                    }
+                    _radio.Apply(type, doc.RootElement, IsLocalPlayer);
                 }
             }
             catch (Exception ex)
@@ -1168,30 +739,30 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _audioWs.AudioPacketReceived += (name, type, opus, metadata, seq) =>
         {
             bool localHelmet = IsHelmetOn;
-            _remoteHelmets.TryGetValue(name, out bool remoteHelmet);
+            _remotePlayers.Helmets.TryGetValue(name, out bool remoteHelmet);
             bool applyRadio = (type == 0x01 || type == 0x02) || (type == 0x00 && (localHelmet || remoteHelmet));
 
             // Calculate distance for radio degradation if it is a Radio packet (type 0x01)
             double distance = -1.0;
             if (type == 0x01)
             {
-                if (_remotePositions.TryGetValue(name, out var remotePos))
+                if (_remotePlayers.Positions.TryGetValue(name, out var remotePos))
                 {
                     distance = CalculateEffectiveRadioDistance(name, remotePos);
                 }
             }
 
             string speakerZone = "";
-            if (_remotePositions.TryGetValue(name, out var remotePos2))
+            if (_remotePlayers.Positions.TryGetValue(name, out var remotePos2))
             {
                 speakerZone = remotePos2.Zone ?? "";
             }
-            string listenerZone = _lastSentPos.Zone ?? "";
+            string listenerZone = _positionTracking.LastSentPos.Zone ?? "";
 
             bool isIntercom = false;
             if (type == 0x01)
             {
-                _remoteChannels.TryGetValue(name, out var remoteChan);
+                _remotePlayers.Channels.TryGetValue(name, out var remoteChan);
                 if (remoteChan != null && remoteChan.StartsWith("Intercom_"))
                 {
                     isIntercom = true;
@@ -1208,7 +779,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
             if (wantsStt || wantsTranslation)
             {
-                _remoteLanguages.TryGetValue(name, out var remoteLang);
+                _remotePlayers.Languages.TryGetValue(name, out var remoteLang);
                 if (string.IsNullOrEmpty(remoteLang))
                 {
                     remoteLang = "en";
@@ -1380,31 +951,99 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         IsHelmetOn = false;
     }
 
+    /// <summary>Executes a toggle or action hotkey.</summary>
+    private void OnHotkeyAction(HotkeyAction action)
+    {
+        switch (action)
+        {
+            case HotkeyAction.InitiateHail:
+                InitiateHailCall();
+                break;
+            case HotkeyAction.AcceptHail:
+                AcceptHailCall();
+                break;
+            case HotkeyAction.DeclineHail:
+                DeclineHailCall();
+                break;
+            case HotkeyAction.ToggleHelmet:
+                ToggleHelmet();
+                break;
+            case HotkeyAction.CycleRadioChannel:
+                CycleRadioChannel();
+                break;
+            case HotkeyAction.ToggleWhisperMode:
+                WhisperModeActive = !WhisperModeActive;
+                break;
+            case HotkeyAction.ToggleMicProximityMute:
+            {
+                MicProximityMuted = !MicProximityMuted;
+                string msgKey = MicProximityMuted ? "MsgMicProximityMuted" : "MsgMicProximityUnmuted";
+                StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Microphone Proximity: {(MicProximityMuted ? "MUTED" : "UNMUTED")}";
+                break;
+            }
+            case HotkeyAction.ToggleMicRadioMute:
+            {
+                MicRadioMuted = !MicRadioMuted;
+                string msgKey = MicRadioMuted ? "MsgMicRadioMuted" : "MsgMicRadioUnmuted";
+                StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Microphone Radio: {(MicRadioMuted ? "MUTED" : "UNMUTED")}";
+                break;
+            }
+            case HotkeyAction.ToggleMicProfileMute:
+            {
+                MicProfileMuted = !MicProfileMuted;
+                string msgKey = MicProfileMuted ? "MsgMicProfileMuted" : "MsgMicProfileUnmuted";
+                StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Microphone Profile: {(MicProfileMuted ? "MUTED" : "UNMUTED")}";
+                break;
+            }
+            case HotkeyAction.ToggleAudioProximityMute:
+            {
+                AudioProximityMuted = !AudioProximityMuted;
+                string msgKey = AudioProximityMuted ? "MsgAudioProximityMuted" : "MsgAudioProximityUnmuted";
+                StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Proximity audio: {(AudioProximityMuted ? "MUTED" : "UNMUTED")}";
+                break;
+            }
+            case HotkeyAction.ToggleAudioRadioMute:
+            {
+                AudioRadioMuted = !AudioRadioMuted;
+                string msgKey = AudioRadioMuted ? "MsgAudioRadioMuted" : "MsgAudioRadioUnmuted";
+                StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Radio audio: {(AudioRadioMuted ? "MUTED" : "UNMUTED")}";
+                break;
+            }
+            case HotkeyAction.ToggleAudioProfileMute:
+            {
+                AudioProfileMuted = !AudioProfileMuted;
+                string msgKey = AudioProfileMuted ? "MsgAudioProfileMuted" : "MsgAudioProfileUnmuted";
+                StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Profile audio: {(AudioProfileMuted ? "MUTED" : "UNMUTED")}";
+                break;
+            }
+        }
+    }
+
     private void UpdatePttState()
     {
-        bool isRadioTransmitting = _isPttRadioDown && !MicRadioMuted;
+        bool isRadioTransmitting = _hotkeys.IsPttRadioDown && !MicRadioMuted;
         if (isRadioTransmitting != _wasRadioTransmitting)
         {
             _playback.PlayLocalPttChime(isRadioTransmitting);
             _wasRadioTransmitting = isRadioTransmitting;
         }
 
-        if (_isPttPaDown && Config.Config.EnableShipPa)
+        if (_hotkeys.IsPttPaDown && Config.Config.EnableShipPa)
         {
             _capture.SetPttState(true, 0x03);
             IsTalking = true;
         }
-        else if (_isPttProfileDown)
+        else if (_hotkeys.IsPttProfileDown)
         {
             _capture.SetPttState(true, 0x02);
             IsTalking = !MicProfileMuted;
         }
-        else if (_isPttRadioDown)
+        else if (_hotkeys.IsPttRadioDown)
         {
             _capture.SetPttState(true, 0x01);
             IsTalking = !MicRadioMuted;
         }
-        else if (_isPttProximityDown && Config.Config.AudioMode == AudioMode.PTT)
+        else if (_hotkeys.IsPttProximityDown && Config.Config.AudioMode == AudioMode.PTT)
         {
             _capture.SetPttState(true, 0x00);
             IsTalking = !MicProximityMuted;
@@ -1533,23 +1172,13 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     public async Task CycleRadioChannelAsync()
     {
-        if (_availableChannels.Count == 0) return;
-        int idx = _availableChannels.IndexOf(_activeChannel);
-        int nextIdx = (idx + 1) % _availableChannels.Count;
-        _activeChannel = _availableChannels[nextIdx];
-        ActiveChannelName = _activeChannel;
-
-        await _posWs.SetChannelAsync(_activeChannel);
+        if (!await _radio.CycleAsync()) return;
         UpdateDiscordPresence();
     }
 
     public async Task ChangeRadioChannelAsync(string channel)
     {
-        if (!_availableChannels.Contains(channel)) return;
-        _activeChannel = channel;
-        ActiveChannelName = channel;
-
-        await _posWs.SetChannelAsync(channel);
+        if (!await _radio.ChangeAsync(channel)) return;
         UpdateDiscordPresence();
     }
 
@@ -1736,226 +1365,15 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _capture.Start(cfg.InputDeviceIndex, cfg.InputGainDb, cfg.VadSensitivity, cfg.AudioMode);
     }
 
-    private void OnGrtprPositionReceived(PlayerPosition pos)
+    /// <summary>Runs <paramref name="action"/> on the UI thread (see <see cref="IUiDispatcher.Run"/>).</summary>
+    private void RunOnUi(Action action, string context) => _ui.Run(action, context);
+
+    /// <summary>Runs <paramref name="action"/> on the UI thread (see <see cref="IUiDispatcher.RunAsync"/>).</summary>
+    private void RunOnUiAsync(Func<Task> action, string context) => _ui.RunAsync(action, context);
+
+    /// <summary>Shows an accepted position in the location panel.</summary>
+    private void OnPositionDisplayed(PlayerPosition pos, bool firstPosition)
     {
-        if (!Config.Config.UseGrtpr) return;
-        RunOnUiAsync(() => ProcessNewPositionAsync(pos), "Game.log position");
-    }
-
-    /// <summary>True while an OCR capture runs on the thread pool; further timer ticks are skipped meanwhile.</summary>
-    private bool _ocrCaptureInProgress;
-
-    private async void OnOcrTick(object? sender, EventArgs e)
-    {
-        if (Config.Config.UseGrtpr) return;
-        if (_ocrCaptureInProgress) return;
-        if (!_gameDetector.CheckIfGameFocused()) return;
-
-        _ocrCaptureInProgress = true;
-        try
-        {
-            var cfg = Config.Config;
-            var gameRect = _gameDetector.GetGameClientRectInScreenCoords();
-            var capturedAtUtc = DateTime.UtcNow;
-            var pos = await Task.Run(() =>
-                _ocr.Capture(cfg.OcrMonitorIndex, cfg.OcrRegion, gameRect));
-
-            if (pos == null) return;
-
-            // Quantum travel starts are detected from the OCR speed (Game.log only reports the arrival)
-            _gameDetector.ReportPosition(pos);
-            await ProcessNewPositionAsync(pos, capturedAtUtc);
-        }
-        catch (Exception ex)
-        {
-            LogService.Error("OCR capture failed", ex);
-        }
-        finally
-        {
-            _ocrCaptureInProgress = false;
-        }
-    }
-
-    /// <summary>
-    /// Runs <paramref name="action"/> on the UI thread. Called from the UI thread it runs inline; from any other
-    /// thread it is queued without blocking the caller (unlike Dispatcher.Invoke) and exceptions are logged.
-    /// </summary>
-    private void RunOnUi(Action action, string context)
-    {
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher == null || dispatcher.CheckAccess())
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception ex)
-            {
-                LogService.Error($"UI handler failed ({context})", ex);
-            }
-            return;
-        }
-
-        if (dispatcher.HasShutdownStarted) return;
-        var operation = dispatcher.InvokeAsync(action);
-        operation.Task.ContinueWith(
-            t => LogService.Error($"UI handler failed ({context})", t.Exception?.GetBaseException()),
-            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-    }
-
-    /// <summary>
-    /// Asynchronous variant of <see cref="RunOnUi"/>: the returned task is always observed so exceptions thrown
-    /// after an await are logged instead of being lost (as they were with Dispatcher.Invoke(async () => ...)).
-    /// </summary>
-    private void RunOnUiAsync(Func<Task> action, string context)
-    {
-        var dispatcher = Application.Current?.Dispatcher;
-        Task task;
-        try
-        {
-            if (dispatcher == null || dispatcher.CheckAccess())
-            {
-                task = action();
-            }
-            else
-            {
-                if (dispatcher.HasShutdownStarted) return;
-                task = dispatcher.InvokeAsync(action).Task.Unwrap();
-            }
-        }
-        catch (Exception ex)
-        {
-            LogService.Error($"UI handler failed ({context})", ex);
-            return;
-        }
-
-        task.ContinueWith(
-            t => LogService.Error($"UI handler failed ({context})", t.Exception?.GetBaseException()),
-            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-    }
-
-    /// <summary>
-    /// Handles a Game.log session change: updates the shard and, on join or leave, starts the delayed
-    /// invalidation of the current position. Ignored while log confirmation is disabled.
-    /// </summary>
-    private void OnGameLogSessionChanged(GameLogSessionSnapshot session)
-    {
-        _gameLogShard = session.Shard;
-        RefreshShardText();
-        if (!Config.Config.UseGameLogConfirmation) return;
-
-        switch (session.Kind)
-        {
-            case GameLogSessionEvent.JoinedWorld:
-                AddEventLog("GPS", string.IsNullOrEmpty(session.Shard) ? "Joined a game server" : $"Joined shard {session.Shard}");
-                _stalePositionGuard.Arm(DateTime.UtcNow);
-                break;
-            case GameLogSessionEvent.LeftWorld:
-                AddEventLog("GPS", "Left the game world");
-                _stalePositionGuard.Arm(DateTime.UtcNow);
-                break;
-            case GameLogSessionEvent.Recovered:
-                // The log shows that the last session already ended: a position still shown is stale
-                // unless a new one is captured
-                if (session.SessionEnded && _hasPosition)
-                {
-                    _stalePositionGuard.Arm(DateTime.UtcNow);
-                }
-                break;
-        }
-    }
-
-    private void CheckStalePosition()
-    {
-        if (!Config.Config.UseGameLogConfirmation)
-        {
-            _stalePositionGuard.Disarm();
-            return;
-        }
-        if (_stalePositionGuard.ShouldClear(DateTime.UtcNow))
-        {
-            RunOnUiAsync(ClearLocalPositionAsync, "stale position");
-        }
-    }
-
-    /// <summary>
-    /// Forgets the local position (left the game world): the server removes the player from proximity and the
-    /// location panel shows its waiting text again. A new valid position restores everything.
-    /// </summary>
-    private async Task ClearLocalPositionAsync()
-    {
-        if (!_hasPosition) return;
-        LogService.Info("No new position after the Game.log session event: clearing the local position.");
-
-        _hasPosition = false;
-        UpdateIntercomChannels(_lastSentPos.ContainerID, "");
-        _lastSentPos = new PlayerPosition();
-        CurrentZone = WaitingZoneText();
-        CurrentPos = "";
-        AddEventLog("GPS", "Position cleared (no position since leaving the game world)");
-        UpdateDiscordPresence();
-
-        if (PosConnected)
-        {
-            await _posWs.SendPositionClearAsync();
-        }
-    }
-
-    /// <summary>Updates the local intercom channel list when the container changes.</summary>
-    private void UpdateIntercomChannels(string oldContainerID, string newContainerID)
-    {
-        if (oldContainerID == newContainerID) return;
-
-        if (!string.IsNullOrEmpty(oldContainerID))
-        {
-            string oldIntercom = "Intercom_" + oldContainerID;
-            if (_availableChannels.Contains(oldIntercom))
-            {
-                _availableChannels.Remove(oldIntercom);
-                if (_activeChannel == oldIntercom)
-                {
-                    _activeChannel = "General";
-                    ActiveChannelName = "General";
-                }
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvailableChannels)));
-            }
-        }
-        if (!string.IsNullOrEmpty(newContainerID))
-        {
-            string newIntercom = "Intercom_" + newContainerID;
-            if (!_availableChannels.Contains(newIntercom))
-            {
-                _availableChannels.Add(newIntercom);
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvailableChannels)));
-            }
-        }
-    }
-
-    private async Task ProcessNewPositionAsync(PlayerPosition pos, DateTime? capturedAtUtc = null)
-    {
-        _stalePositionGuard.OnPosition(capturedAtUtc ?? DateTime.UtcNow);
-        pos.Shard = EffectiveShard;
-
-        // Parse ContainerID and ContainerName from Zone if inside a vehicle
-        string zone = pos.Zone;
-        if (!string.IsNullOrEmpty(zone))
-        {
-            int lastSep = Math.Max(zone.LastIndexOf('_'), zone.LastIndexOf(' '));
-            if (lastSep > 0)
-            {
-                string lastPart = zone.Substring(lastSep + 1);
-                if (int.TryParse(lastPart, out _))
-                {
-                    pos.ContainerName = zone.Substring(0, lastSep);
-                    pos.ContainerID = zone.Replace(' ', '_');
-                }
-            }
-        }
-
-        UpdateIntercomChannels(_lastSentPos.ContainerID, pos.ContainerID);
-
-        bool firstPosition = !_hasPosition;
-        _hasPosition = true;
         if (firstPosition)
         {
             // Replace the placeholder without logging an arrival from it
@@ -1968,50 +1386,25 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             CurrentZone = pos.Zone;
         }
         CurrentPos = $"{pos.X:F1}m  {pos.Y:F1}m  {pos.Z:F1}m";
+    }
 
-        // Update playback service with current listener position
+    /// <summary>Updates the playback service with the current listener position and heading.</summary>
+    private void OnListenerMoved(PlayerPosition pos, double headingX, double headingY)
+    {
         _playback.ListenerX = pos.X;
         _playback.ListenerY = pos.Y;
         _playback.ListenerZ = pos.Z;
+        _playback.ListenerHeadingX = headingX;
+        _playback.ListenerHeadingY = headingY;
+    }
 
-        // Estimate heading if moved significantly and it's not the initial frame
-        if (_lastSentPos.X != 0 || _lastSentPos.Y != 0)
-        {
-            double dx = pos.X - _lastSentPos.X;
-            double dy = pos.Y - _lastSentPos.Y;
-            double distMoved = Math.Sqrt(dx * dx + dy * dy);
-            if (distMoved > 0.5)
-            {
-                _listenerHeadingX = dx / distMoved;
-                _listenerHeadingY = dy / distMoved;
-            }
-        }
-
-        _playback.ListenerHeadingX = _listenerHeadingX;
-        _playback.ListenerHeadingY = _listenerHeadingY;
-
-        // Send only if changed significantly (1m threshold)
-        bool changed =
-            Math.Abs(pos.X - _lastSentPos.X) > 1 ||
-            Math.Abs(pos.Y - _lastSentPos.Y) > 1 ||
-            Math.Abs(pos.Z - _lastSentPos.Z) > 1 ||
-            pos.Zone != _lastSentPos.Zone ||
-            pos.ParentZone != _lastSentPos.ParentZone ||
-            Math.Abs(pos.ParentX - _lastSentPos.ParentX) > 1 ||
-            Math.Abs(pos.ParentY - _lastSentPos.ParentY) > 1 ||
-            Math.Abs(pos.ParentZ - _lastSentPos.ParentZ) > 1 ||
-            pos.Shard != _lastSentPos.Shard;
-
-        if (changed && PosConnected)
-        {
-            bool zoneChanged = pos.Zone != _lastSentPos.Zone || string.IsNullOrEmpty(_lastSentPos.Zone);
-            await _posWs.SendPositionAsync(pos);
-            _lastSentPos = pos;
-            if (zoneChanged)
-            {
-                UpdateDiscordPresence();
-            }
-        }
+    /// <summary>Shows the waiting text again after the local position was cleared.</summary>
+    private void OnLocalPositionCleared()
+    {
+        CurrentZone = WaitingZoneText();
+        CurrentPos = "";
+        AddEventLog("GPS", "Position cleared (no position since leaving the game world)");
+        UpdateDiscordPresence();
     }
 
     public void Disconnect()
@@ -2134,39 +1527,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     private void ApplyTrackingSource()
     {
-        var cfg = Config.Config;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UsesGameLogPosition)));
         RefreshWaitingZoneText();
-        if (cfg.UseGrtpr)
-        {
-            LogService.Info("Position Tracking: Using Game.log Reader (GRTPR). Disabling OCR Engine.");
-            _ocrTimer.Stop();
-            if (_ocr.IsInitialized)
-            {
-                _ocr.ReleaseEngine();
-            }
-        }
-        else
-        {
-            LogService.Info("Position Tracking: Using OCR Screen Scanner. Initializing Tesseract Engine.");
-            try
-            {
-                var tessDir = ConfigService.EnsureTessdata();
-                // No-op when the engine already exists for this data folder (settings re-applied).
-                _ocr.Initialize(tessDir);
-            }
-            catch (Exception ex)
-            {
-                StatusMessage = $"OCR init failed: {ex.Message}";
-                LogService.Error("OCR initialization failed", ex);
-            }
-
-            _ocrTimer.Interval = TimeSpan.FromMilliseconds(cfg.OcrIntervalMs);
-            if (!_ocrTimer.IsEnabled)
-            {
-                _ocrTimer.Start();
-            }
-        }
+        _positionTracking.ApplyTrackingSource();
     }
 
     public void ApplySettings()
@@ -2174,7 +1537,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         LogService.Info("ApplySettings: Applying settings update...");
         // Update general logging switch instantly
         LogService.EnableGeneralLogs = Config.Config.EnableGeneralLogs;
-        _keyHook.IgnoreInjectedKeys = !Config.Config.AllowInjectedHotkeys;
+        _hotkeys.ApplySettings();
 
         if (Application.Current != null)
         {
@@ -2184,10 +1547,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }));
         }
         _gameDetector.CustomGameLogPath = Config.Config.CustomGameLogPath;
-        if (!Config.Config.UseGameLogConfirmation)
-        {
-            _stalePositionGuard.Disarm();
-        }
+        _positionTracking.ApplyConfirmationSetting();
         RefreshShardText();
         _playback.EnableSpatialAudio = Config.Config.EnableSpatialAudio; // Sync spatial audio setting
         _playback.EnableHrtfBinaural = Config.Config.EnableHrtf;
@@ -2312,19 +1672,19 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         get
         {
             var cfg = Config.Config;
-            if (_isPttProfileDown)
+            if (_hotkeys.IsPttProfileDown)
             {
                 return MicProfileMuted 
                     ? (Application.Current?.TryFindResource("MicProfilePttMuted") as string ?? "Profile PTT (Muted)")
                     : (Application.Current?.TryFindResource("MicProfilePttOn") as string ?? "Profile PTT (ON)");
             }
-            else if (_isPttRadioDown)
+            else if (_hotkeys.IsPttRadioDown)
             {
                 return MicRadioMuted 
                     ? (Application.Current?.TryFindResource("MicRadioPttMuted") as string ?? "Radio Channel PTT (Muted)")
                     : (Application.Current?.TryFindResource("MicRadioPttOn") as string ?? "Radio Channel PTT (ON)");
             }
-            else if (_isPttProximityDown && cfg.AudioMode == AudioMode.PTT)
+            else if (_hotkeys.IsPttProximityDown && cfg.AudioMode == AudioMode.PTT)
             {
                 return MicProximityMuted 
                     ? (Application.Current?.TryFindResource("MicProximityPttMuted") as string ?? "Proximity PTT (Muted)")
@@ -2366,9 +1726,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
             else
             {
-                bool activePtt = (_isPttProfileDown && !MicProfileMuted) || 
-                                 (_isPttRadioDown && !MicRadioMuted) || 
-                                 (_isPttProximityDown && !MicProximityMuted);
+                bool activePtt = (_hotkeys.IsPttProfileDown && !MicProfileMuted) || 
+                                 (_hotkeys.IsPttRadioDown && !MicRadioMuted) || 
+                                 (_hotkeys.IsPttProximityDown && !MicProximityMuted);
                 return activePtt ? BrushGreen : BrushOrange;
             }
         }
@@ -2395,7 +1755,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _diagnosticsTimer.Stop();
         _voiceCommandResetTimer.Stop();
         _voiceCommandResetTimer.Tick -= OnVoiceCommandResetTimerTick;
-        _ocrTimer.Stop();
+        _positionTracking.StopOcr();
         _keyHook.Dispose();
         _gameDetector.Dispose();
         _capture.Dispose();
@@ -2410,125 +1770,14 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         await _audioWs.DisposeAsync();
     }
 
-    public double CalculateEffectiveRadioDistance(string senderName, PlayerPosition senderPos)
-    {
-        // 1. If radio repeaters are disabled globally or on client, or if sender/receiver in different zones, return direct distance or infinity
-        if (!Config.Config.EnableRadioRepeaters || senderPos.Zone != _lastSentPos.Zone)
-        {
-            if (senderPos.Zone != _lastSentPos.Zone) return 99999.0;
-            double dx = senderPos.X - _lastSentPos.X;
-            double dy = senderPos.Y - _lastSentPos.Y;
-            double dz = senderPos.Z - _lastSentPos.Z;
-            return Math.Sqrt(dx * dx + dy * dy + dz * dz);
-        }
-
-        // 2. Identify all possible node positions in the same zone
-        var nodes = new List<(string Name, PlayerPosition Pos)>();
-        nodes.Add((senderName, senderPos));
-        
-        foreach (var kvp in _remotePositions)
-        {
-            string name = kvp.Key;
-            PlayerPosition pos = kvp.Value;
-            if (name == senderName) continue;
-            
-            // Check if this player is a repeater in the same zone
-            _remoteRepeaters.TryGetValue(name, out bool isRep);
-            if (isRep && pos.Zone == senderPos.Zone)
-            {
-                nodes.Add((name, pos));
-            }
-        }
-        
-        // Add local player (destination)
-        string localName = LocalPlayerName;
-        nodes.Add((localName, _lastSentPos));
-
-        int n = nodes.Count;
-        
-        // Find a path from sender (index 0) to local player (index n-1)
-        // that minimizes the maximum hop distance along the path.
-        double[] maxHopDist = new double[n];
-        int[] parent = new int[n];
-        for (int i = 0; i < n; i++)
-        {
-            maxHopDist[i] = double.MaxValue;
-            parent[i] = -1;
-        }
-        maxHopDist[0] = 0;
-
-        bool[] visited = new bool[n];
-
-        for (int step = 0; step < n; step++)
-        {
-            // Find unvisited node with minimum maxHopDist
-            int u = -1;
-            double minDist = double.MaxValue;
-            for (int i = 0; i < n; i++)
-            {
-                if (!visited[i] && maxHopDist[i] < minDist)
-                {
-                    minDist = maxHopDist[i];
-                    u = i;
-                }
-            }
-
-            if (u == -1) break;
-            visited[u] = true;
-
-            if (u == n - 1) break;
-
-            // Relax neighbors
-            for (int v = 0; v < n; v++)
-            {
-                if (visited[v]) continue;
-
-                double dx = nodes[u].Pos.X - nodes[v].Pos.X;
-                double dy = nodes[u].Pos.Y - nodes[v].Pos.Y;
-                double dz = nodes[u].Pos.Z - nodes[v].Pos.Z;
-                double edgeDist = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-
-                // Hops must be under 8000m
-                if (edgeDist <= 8000.0)
-                {
-                    double currentMaxHop = Math.Max(maxHopDist[u], edgeDist);
-                    if (currentMaxHop < maxHopDist[v])
-                    {
-                        maxHopDist[v] = currentMaxHop;
-                        parent[v] = u;
-                    }
-                }
-            }
-        }
-
-        double routedMaxHop = maxHopDist[n - 1];
-        if (routedMaxHop > 8000.0)
-        {
-            // No path under 8000m exists
-            double directDx = senderPos.X - _lastSentPos.X;
-            double directDy = senderPos.Y - _lastSentPos.Y;
-            double directDz = senderPos.Z - _lastSentPos.Z;
-            return Math.Sqrt(directDx * directDx + directDy * directDy + directDz * directDz);
-        }
-
-        // Trace path to count hops
-        int hops = 0;
-        int curr = n - 1;
-        while (curr != 0 && parent[curr] != -1)
-        {
-            hops++;
-            curr = parent[curr];
-        }
-
-        double penalty = hops > 1 ? 650.0 * (hops - 1) : 0.0;
-        return routedMaxHop + penalty;
-    }
+    public double CalculateEffectiveRadioDistance(string senderName, PlayerPosition senderPos) =>
+        _radio.CalculateEffectiveRadioDistance(senderName, senderPos);
 
     public void SetMockPttPaState(bool isDown)
     {
         Application.Current?.Dispatcher.Invoke(() =>
         {
-            _isPttPaDown = isDown;
+            _hotkeys.IsPttPaDown = isDown;
             UpdatePttState();
         });
     }
@@ -2544,9 +1793,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         string details = $"At {CurrentZone}";
         string state = "In Proximity";
 
-        if (!string.IsNullOrEmpty(_activeChannel))
+        if (!string.IsNullOrEmpty(_radio.ActiveChannel))
         {
-            state = $"On Radio: {_activeChannel}";
+            state = $"On Radio: {_radio.ActiveChannel}";
         }
 
         if (IsHelmetOn)
@@ -2601,7 +1850,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     public void ProcessVoiceCommand(string text)
     {
-        var result = _voiceCommand.ParseAndExecute(text, Config.Config.Language, _availableChannels, Config.Config.VoiceCommandConfidence, Config.Config.VoiceMacros);
+        var result = _voiceCommand.ParseAndExecute(text, Config.Config.Language, _radio.AvailableChannels, Config.Config.VoiceCommandConfidence, Config.Config.VoiceMacros);
         
         if (IsCalibrationActive)
         {
@@ -2835,119 +2084,21 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         });
     }
 
-    private CancellationTokenSource? _hailChimeCts;
-
-    private void StartHailChimeLoop(HailState state)
-    {
-        _hailChimeCts?.Cancel();
-        _hailChimeCts = new CancellationTokenSource();
-        var ct = _hailChimeCts.Token;
-
-        Task.Run(async () =>
-        {
-            try
-            {
-                while (!ct.IsCancellationRequested)
-                {
-                    if (state == HailState.Outgoing && CurrentHailState == HailState.Outgoing)
-                    {
-                        _playback.PlayOutgoingHailFeedback();
-                        await Task.Delay(2000, ct);
-                    }
-                    else if (state == HailState.Incoming && CurrentHailState == HailState.Incoming)
-                    {
-                        _playback.PlayIncomingHailFeedback();
-                        await Task.Delay(1500, ct);
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception ex)
-            {
-                LogService.Error("Error in HailChimeLoop", ex);
-            }
-        }, ct);
-    }
-
-    private void StopHailChimeLoop()
-    {
-        _hailChimeCts?.Cancel();
-        _hailChimeCts = null;
-    }
-
-    public async Task InitiateHailCallAsync()
-    {
-        if (!_posWs.IsConnected)
-        {
-            StatusMessage = "Cannot initiate call: Disconnected from position server.";
-            return;
-        }
-
-        if (CurrentHailState != HailState.Idle)
-        {
-            StatusMessage = "Cannot initiate call: Already in a calling state.";
-            return;
-        }
-
-        var localPos = LastSentPos;
-        if (localPos == null || localPos.IsEmpty)
-        {
-            StatusMessage = "Cannot initiate call: Your location is unknown.";
-            return;
-        }
-
-        string? closestPlayerName = null;
-        double minDistance = double.MaxValue;
-
-        foreach (var kvp in _remotePositions)
-        {
-            if (!ProximityFrame.TryGetOffset(kvp.Value, localPos, out double dx, out double dy, out double dz)) continue;
-            double dist = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-
-            if (dist <= 5000.0 && dist < minDistance)
-            {
-                minDistance = dist;
-                closestPlayerName = kvp.Key;
-            }
-        }
-
-        if (closestPlayerName == null)
-        {
-            StatusMessage = "No cockpit targets found within 5,000m.";
-            return;
-        }
-
-        StatusMessage = $"Initiating private calling link to {closestPlayerName}...";
-        await _posWs.SendHailRequestAsync(closestPlayerName);
-    }
+    public Task InitiateHailCallAsync() => _hail.InitiateAsync();
 
     public void InitiateHailCall()
     {
         _ = InitiateHailCallAsync();
     }
 
-    public async Task AcceptHailCallAsync()
-    {
-        if (CurrentHailState != HailState.Incoming) return;
-        StatusMessage = "Accepting incoming call...";
-        await _posWs.SendHailAcceptAsync();
-    }
+    public Task AcceptHailCallAsync() => _hail.AcceptAsync();
 
     public void AcceptHailCall()
     {
         _ = AcceptHailCallAsync();
     }
 
-    public async Task DeclineHailCallAsync()
-    {
-        if (CurrentHailState == HailState.Idle) return;
-        StatusMessage = "Ending call...";
-        await _posWs.SendHailDeclineAsync();
-    }
+    public Task DeclineHailCallAsync() => _hail.DeclineAsync();
 
     public void DeclineHailCall()
     {

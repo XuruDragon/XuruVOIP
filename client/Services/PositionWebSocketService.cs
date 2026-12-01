@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using XuruVoipClient.Controllers;
 using XuruVoipClient.Models;
 
 namespace XuruVoipClient.Services;
@@ -47,7 +48,7 @@ file record MsgBase([property: JsonPropertyName("type")] string Type);
 /// Manages the WebSocket connection to the position server (port 8888).
 /// Handles authentication, audio ticket retrieval and continuous position sending.
 /// </summary>
-public class PositionWebSocketService : IAsyncDisposable
+public class PositionWebSocketService : IAsyncDisposable, IPositionSender, IHailSignaling, IRadioChannelSender
 {
     private ClientWebSocket? _ws;
     private CancellationTokenSource? _cts;
