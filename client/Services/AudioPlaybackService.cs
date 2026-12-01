@@ -84,8 +84,17 @@ public class AudioPlaybackService : IDisposable
         HailDisconnectedChime = GenerateHailDisconnectedChime();
     }
 
-    public AudioPlaybackService()
+    /// <summary>Configuration read when chimes are regenerated; null means the built-in defaults.</summary>
+    private readonly ConfigService? _config;
+
+    /// <param name="config">
+    /// Configuration read by chime generation (chime type, custom chimes, hail ringtone). The chimes are
+    /// generated from it right away, so the saved hail ringtone and PTT chime settings apply from startup;
+    /// null uses the built-in defaults.
+    /// </param>
+    public AudioPlaybackService(ConfigService? config = null)
     {
+        _config = config;
         RegeneratePttChimes();
         RegenerateHailChimes();
     }
@@ -110,19 +119,19 @@ public class AudioPlaybackService : IDisposable
                     KeyUpChime = GenerateVintageKeyUpChime();
                     break;
                 case "custom":
-                    var customCfg = App.ViewModel?.Config?.Config;
+                    var customCfg = _config?.Config;
                     string customWaveform = customCfg?.CustomChimeWaveform ?? "Sine";
                     int customStartFreq = customCfg?.CustomChimeStartFreq ?? 800;
                     int customEndFreq = customCfg?.CustomChimeEndFreq ?? 1000;
                     int customAttack = customCfg?.CustomChimeAttackMs ?? 50;
                     int customDecay = customCfg?.CustomChimeDecayMs ?? 150;
                     KeyDownChime = GenerateCustomChime(customWaveform, customStartFreq, customEndFreq, customAttack, customDecay);
-                    KeyUpChime = GenerateKeyUpChime();
+                    KeyUpChime = GenerateKeyUpChime(_config?.Config);
                     break;
                 case "military":
                 default:
-                    KeyDownChime = GenerateKeyDownChime();
-                    KeyUpChime = GenerateKeyUpChime();
+                    KeyDownChime = GenerateKeyDownChime(_config?.Config);
+                    KeyUpChime = GenerateKeyUpChime(_config?.Config);
                     break;
             }
 
@@ -218,9 +227,8 @@ public class AudioPlaybackService : IDisposable
     public double ListenerHeadingX { get; set; } = 0.0;
     public double ListenerHeadingY { get; set; } = 1.0; // Default facing North (+Y)
 
-    private static float[] GenerateKeyDownChime()
+    private static float[] GenerateKeyDownChime(AppConfig? cfg)
     {
-        var cfg = App.ViewModel?.Config?.Config;
         int freqVal = (cfg != null) ? cfg.ChimeFrequency : 900;
         int durationMs = (cfg != null) ? cfg.ChimeDuration : 50;
 
@@ -251,9 +259,8 @@ public class AudioPlaybackService : IDisposable
         return buffer;
     }
 
-    private static float[] GenerateKeyUpChime()
+    private static float[] GenerateKeyUpChime(AppConfig? cfg)
     {
-        var cfg = App.ViewModel?.Config?.Config;
         int durationMs = (cfg != null) ? cfg.SquelchDuration : 180;
 
         // durationMs white noise at 48000Hz
@@ -1795,9 +1802,9 @@ public class AudioPlaybackService : IDisposable
         lock (_lock)
         {
             string profile = _hailRingtoneProfile;
-            if (App.ViewModel?.Config?.Config != null)
+            if (_config != null)
             {
-                profile = App.ViewModel.Config.Config.HailRingtoneProfile;
+                profile = _config.Config.HailRingtoneProfile;
             }
 
             switch (profile?.ToLowerInvariant())
