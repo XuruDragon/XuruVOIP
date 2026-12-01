@@ -596,65 +596,19 @@ Stellen Sie sicher, dass die in Ihrer „.env“-Datei definierten eingehenden P
 
 #### 2. Linux-Bereitstellung (systemd)
 
-Befolgen Sie diese Schritte, um den Go-Server als systemd-Dienst bereitzustellen:
+Das Repository enthält eine gehärtete Unit-Datei, `server/xuruvoip.service`. Sie führt den Server als eigenen, unprivilegierten Benutzer `xuruvoip` aus und speichert alle Daten (`.env`, Datenbank, Zertifikat, Aufnahmen) in `/var/lib/xuruvoip`.
 
-##### Schritt A: Verzeichnis und Berechtigungen einrichten
-Erstellen Sie einen dedizierten Systembenutzer und ein Arbeitsverzeichnis zur Sicherheitsisolierung:```bash
-# Create a system user without login privileges
-sudo useradd -r -s /bin/false xuruvoip
-
-# Create installation directory and copy the binary
-sudo mkdir -p /opt/xuruvoip
-sudo cp xuruvoip-server-linux-x64 /opt/xuruvoip/xuruvoip-server
-sudo chmod +x /opt/xuruvoip/xuruvoip-server
-
-# Set ownership to the system user
-sudo chown -R xuruvoip:xuruvoip /opt/xuruvoip
-```
-##### Schritt B: „.env“ generieren und konfigurieren
-Führen Sie den Server einmal unter dem Systembenutzer aus, um die Standardkonfigurationsdatei und -datenbank „.env“ zu generieren:```bash
-sudo -u xuruvoip /opt/xuruvoip/xuruvoip-server -port 8888 -audio-port 8889
-```
-*Drücken Sie „Strg+C“, nachdem die Konsole die generierten Passwörter gedruckt hat.* Bearbeiten Sie dann die generierte „.env“-Datei, um Einstellungen anzupassen (z. B. Passwörter, Bindungs-IP, räumliche Audioumschaltung):```bash
-sudo nano /opt/xuruvoip/.env
-```
-##### Schritt C: Erstellen Sie die systemd-Dienstdatei
-Kopieren Sie die Dienstdatei aus dem Repo „server/xuruvoip.service“ nach „/etc/systemd/system/xuruvoip-server.service“ oder erstellen Sie eine neue Dienstkonfigurationsdatei „/etc/systemd/system/xuruvoip-server.service“ mit folgendem Inhalt:```ini
-[Unit]
-Description=XuruVoip Star Citizen Spatial VOIP Server
-After=network.target
-
-[Service]
-Type=simple
-User=xuruvoip
-Group=xuruvoip
-WorkingDirectory=/opt/xuruvoip
-ExecStart=/opt/xuruvoip/xuruvoip-server
-Restart=always
-RestartSec=5
-LimitNOFILE=65536
-
-[Install]
-WantedBy=multi-user.target
-```
-##### Schritt D: Aktivieren und starten Sie den Dienst```bash
-# Reload systemd daemon to pick up the new unit file
+```bash
+sudo useradd --system --no-create-home --home-dir /var/lib/xuruvoip --shell /usr/sbin/nologin xuruvoip
+sudo install -D -o root -g root -m 0755 xuruvoip-server-linux-x64 /opt/xuruvoip/xuruvoip-server-linux-x64
+sudo install -o root -g root -m 0644 server/xuruvoip.service /etc/systemd/system/xuruvoip.service
 sudo systemctl daemon-reload
-
-# Enable the service to run on startup
-sudo systemctl enable xuruvoip-server
-
-# Start the service immediately
-sudo systemctl start xuruvoip-server
+sudo systemctl enable --now xuruvoip
+journalctl -u xuruvoip -f
 ```
-##### Schritt E: Überwachen und Protokollieren
-So überprüfen Sie den Dienststatus und die Stream-Protokolle:```bash
-# Check status
-sudo systemctl status xuruvoip-server
 
-# Stream log files in real-time
-journalctl -u xuruvoip-server -f -n 100
-```
+Die Einstellungen liegen in `/var/lib/xuruvoip/.env` (nach Änderungen mit `sudo systemctl restart xuruvoip` neu starten). Updates, Ports unter 1024 und die Migration einer älteren Root-Installation sind im [Server-Konfigurationsleitfaden](../doc/server_guide.md#running-as-a-linux-service-systemd) beschrieben.
+
 ---
 
 #### 3. Windows-Bereitstellung (NSSM)

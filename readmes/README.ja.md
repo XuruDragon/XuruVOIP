@@ -599,65 +599,19 @@ go run .
 
 #### 2. Linux デプロイメント (systemd)
 
-Go サーバーを systemd サービスとしてデプロイするには、次の手順に従います。
+リポジトリには強化された unit ファイル `server/xuruvoip.service` が含まれています。サーバーは権限のない専用ユーザー `xuruvoip` で実行され、すべてのデータ（`.env`、データベース、証明書、録音）は `/var/lib/xuruvoip` に保存されます。
 
-##### ステップ A: ディレクトリと権限のセットアップ
-セキュリティを分離するための専用のシステム ユーザーと作業ディレクトリを作成します。```bash
-# Create a system user without login privileges
-sudo useradd -r -s /bin/false xuruvoip
-
-# Create installation directory and copy the binary
-sudo mkdir -p /opt/xuruvoip
-sudo cp xuruvoip-server-linux-x64 /opt/xuruvoip/xuruvoip-server
-sudo chmod +x /opt/xuruvoip/xuruvoip-server
-
-# Set ownership to the system user
-sudo chown -R xuruvoip:xuruvoip /opt/xuruvoip
-```
-##### ステップ B: `.env` の生成と構成
-システム ユーザーでサーバーを 1 回実行して、デフォルトの `.env` 設定ファイルとデータベースを生成します。```bash
-sudo -u xuruvoip /opt/xuruvoip/xuruvoip-server -port 8888 -audio-port 8889
-```
-*コンソールが生成されたパスワードを出力した後、`Ctrl+C` を押します。* 次に、生成された `.env` ファイルを編集して設定 (パスワード、バインド IP、空間オーディオの切り替えなど) をカスタマイズします。```bash
-sudo nano /opt/xuruvoip/.env
-```
-##### ステップ C: systemd サービス ファイルを作成する
-サービス ファイルをリポジトリ `server/xuruvoip.service` から `/etc/systemd/system/xuruvoip-server.service` にコピーするか、次の内容で新しいサービス構成ファイル `/etc/systemd/system/xuruvoip-server.service` を作成します。```ini
-[Unit]
-Description=XuruVoip Star Citizen Spatial VOIP Server
-After=network.target
-
-[Service]
-Type=simple
-User=xuruvoip
-Group=xuruvoip
-WorkingDirectory=/opt/xuruvoip
-ExecStart=/opt/xuruvoip/xuruvoip-server
-Restart=always
-RestartSec=5
-LimitNOFILE=65536
-
-[Install]
-WantedBy=multi-user.target
-```
-##### ステップ D: サービスを有効にして開始する```bash
-# Reload systemd daemon to pick up the new unit file
+```bash
+sudo useradd --system --no-create-home --home-dir /var/lib/xuruvoip --shell /usr/sbin/nologin xuruvoip
+sudo install -D -o root -g root -m 0755 xuruvoip-server-linux-x64 /opt/xuruvoip/xuruvoip-server-linux-x64
+sudo install -o root -g root -m 0644 server/xuruvoip.service /etc/systemd/system/xuruvoip.service
 sudo systemctl daemon-reload
-
-# Enable the service to run on startup
-sudo systemctl enable xuruvoip-server
-
-# Start the service immediately
-sudo systemctl start xuruvoip-server
+sudo systemctl enable --now xuruvoip
+journalctl -u xuruvoip -f
 ```
-##### ステップ E: 監視とログ
-サービスのステータスを確認し、ログをストリーミングするには:```bash
-# Check status
-sudo systemctl status xuruvoip-server
 
-# Stream log files in real-time
-journalctl -u xuruvoip-server -f -n 100
-```
+設定は `/var/lib/xuruvoip/.env` にあります（編集後は `sudo systemctl restart xuruvoip` で再起動してください）。アップデート、1024 未満のポート、root で動かしていた旧インストールからの移行については[サーバー設定ガイド](../doc/server_guide.md#running-as-a-linux-service-systemd)を参照してください。
+
 ---
 
 #### 3. Windows 導入 (NSSM)
