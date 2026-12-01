@@ -855,13 +855,13 @@ Lets players test their microphone level, noise gate and voice changer before ta
 ### How It Works
 * **Local Recording:** Records 5 seconds of the local microphone after the input gain, the Whisper Mode boost and the noise gate are applied.
 * **No Transmission:** While the test records, voice frames are not transmitted, even if a push-to-talk key is held or voice activation triggers.
-* **DSP Playback:** The recording is then played back through the output device with the current voice changer (preset or custom modulator).
+* **DSP Playback:** The recording is then played back through the output device with the current voice changer (preset or custom modulator), plus the radio filter or the PA megaphone filter when **Play back as** is set to Radio or PA.
 * **Requirement:** The microphone is only open while the client is connected to a server. Without a connection, the test reports that you must connect first.
 
 ### How to Use
 1. Connect to a server.
 2. Open Settings > **Devices & Levels**. Changes to the input gain apply to the microphone after you **Save** the settings.
-3. Under **Microphone Test**, click **Test microphone (5 s)** and speak for 5 seconds.
+3. Under **Microphone Test**, choose **Play back as** (Proximity, Radio or PA), click **Test microphone (5 s)** and speak for 5 seconds.
 4. Listen to the playback, adjust **Input Gain** (or the noise gate in **Comms & Acoustics**, or the voice changer in **Voice Modulation**), save, and test again.
 
 ### Why It's Good to Have

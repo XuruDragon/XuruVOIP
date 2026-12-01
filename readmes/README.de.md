@@ -390,7 +390,7 @@ Der [Ausführliche Funktionsleitfaden](../doc/functionnalities.md) beschreibt je
 * **Klangwelten der Hersteller:** Synthetisierte Ruf-Klingeltöne im Stil von Aegis, Anvil, Drake, Origin und RSI.
 
 ### 38. Interaktiver Audio-Kalibrierungsassistent
-* **5-Sekunden-Mikrofontest:** In **Geräte & Pegel** nimmt **Mikrofon testen (5 s)** Ihr Mikrofon auf (Verstärkung und Noise Gate angewendet, nichts wird übertragen) und spielt die Aufnahme lokal über Ihren Stimmverzerrer ab. Erfordert eine Serververbindung.
+* **5-Sekunden-Mikrofontest:** In **Geräte & Pegel** nimmt **Mikrofon testen (5 s)** Ihr Mikrofon auf (Verstärkung und Noise Gate angewendet, nichts wird übertragen) und spielt die Aufnahme lokal über Ihren Stimmverzerrer ab, wahlweise als Nähe, Funk oder Durchsage. Erfordert eine Serververbindung.
 
 ### 39. Netzwerkdiagramm der Companion App
 * **Netzwerkdiagnose:** Stellt Latenz, Jitter, Paketverlust und eine geschätzte Signalstärke aus dem letzten Diagnoselauf dar, mit einer Schaltfläche zum Starten eines neuen Laufs.

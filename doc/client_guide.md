@@ -326,10 +326,10 @@ XuruVOIP includes special features that make voice communication match your game
 * **How to configure it:** Select it in **Hailing Ringtone Profile** in **Comms & Acoustics** (default Aegis). The list works whether or not the TTS relay is enabled; the Companion App also offers the selection.
 
 ### 🎙️ 30. Interactive Audio Calibration Wizard
-* **What it does:** Records 5 seconds of your microphone (input gain, Whisper Mode boost and noise gate applied) and plays it back locally through your current voice changer. Nothing is transmitted while the test records.
+* **What it does:** Records 5 seconds of your microphone (input gain, Whisper Mode boost and noise gate applied) and plays it back locally through your current voice changer, as heard in proximity, on the radio or over the PA (megaphone). Nothing is transmitted while the test records.
 * **How to configure it:**
   1. Connect to a server (the microphone is only open while connected).
-  2. In **Devices & Levels**, click **Test microphone (5 s)** under **Microphone Test** and speak until the playback starts.
+  2. In **Devices & Levels**, under **Microphone Test**, choose **Play back as** (Proximity, Radio or PA), click **Test microphone (5 s)** and speak until the playback starts.
   3. Adjust **Input Gain**, the noise gate or the voice changer, click **Save** (gain changes apply to the microphone on save), and test again.
 
 ### 📊 31. Companion App Network Graph

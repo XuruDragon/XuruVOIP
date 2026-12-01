@@ -390,7 +390,7 @@ La [Guía detallada de funciones](../doc/functionnalities.md) describe cada func
 * **Ambientes sonoros corporativos:** tonos de llamada sintetizados al estilo de Aegis, Anvil, Drake, Origin y RSI.
 
 ### 38. Asistente interactivo de calibración de audio
-* **Prueba de micrófono de 5 segundos:** en **Dispositivos y Niveles**, **Probar micrófono (5 s)** graba su micrófono (con ganancia y puerta de ruido aplicadas, sin transmitir nada) y lo reproduce localmente con su modulador de voz. Requiere conexión al servidor.
+* **Prueba de micrófono de 5 segundos:** en **Dispositivos y Niveles**, **Probar micrófono (5 s)** graba su micrófono (con ganancia y puerta de ruido aplicadas, sin transmitir nada) y lo reproduce localmente con su modulador de voz, como proximidad, radio o megafonía. Requiere conexión al servidor.
 
 ### 39. Gráfico de red de la Companion App
 * **Diagnóstico de red:** representa la latencia, el jitter, la pérdida de paquetes y una intensidad de señal estimada del último diagnóstico, con un botón para iniciar uno nuevo.
