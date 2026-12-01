@@ -32,7 +32,7 @@ public class OcrScreenshotSampleTests
         using var crop = full.Clone(rect, full.PixelFormat);
 
         if (int.TryParse(Environment.GetEnvironmentVariable("XURUVOIP_OCR_SCALE"), out int sc)) OcrService.UpscaleFactor = sc;
-        if (int.TryParse(Environment.GetEnvironmentVariable("XURUVOIP_OCR_THR"), out int th)) OcrService.TextLuminanceThreshold = th;
+        if (int.TryParse(Environment.GetEnvironmentVariable("XURUVOIP_OCR_THR"), out int th)) { OcrService.TextLuminanceThreshold = th; OcrService.CandidateThresholds = new[] { th }; }
         using var ocr = new OcrService();
         ocr.Initialize(tessDataDir);
         var pos = ocr.Recognize(crop);
