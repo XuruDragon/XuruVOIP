@@ -1,20 +1,43 @@
-#server data files
+# Server runtime data (logs, database, recordings, certificates, secrets)
 *.db
+*.db-shm
+*.db-wal
 *.log
 *.pem
-*.exe
 .env
+server/recordings/
 
+# Server binaries
+*.exe
+server/server
+server/xuruvoip-server-*
+build-artifacts/
+release-binaries/
 
+# Client build outputs and installers
+*.msi
+*.wixpdb
+*.wixobj
+*.user
+*.assets.cache
+
+# Signing material
+*.pfx
+*.p12
+*.snk
+
+# Removed MSIX packaging project (local leftovers only)
+XuruVoipClient.Package/
+
+# Editor and agent files
 *.code-workspace
-
-XuruVoipClient.Package/cert.pfx
-XuruVoipClient.Package/cert.ps1
-XuruVoipClient.Package/pfx-encoded-bytes2.txt
-XuruVoipClient.Package/obj/
-
 .agents
+.vs/
+
+# Node
 node_modules/
 
-# Stream Deck plugin build output (built by CI)
+# Stream Deck plugin build output (built by CI) and packaged artifacts
 streamdeck/com.xurudragon.xuruvoip.sdPlugin/bin/
+*.streamDeckPlugin
+*.streamDeckProfile
