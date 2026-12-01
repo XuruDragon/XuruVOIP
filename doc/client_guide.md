@@ -72,13 +72,14 @@ XuruVOIP includes special features that make voice communication match your game
   * If using automated logging, the app will read Star Citizen's game log to detect when you equip or remove your helmet and toggle the effect automatically!
 
 ### 🤢 2. G-Force & Physical Exertion voice distortion
+> **Unavailable since Star Citizen 4.10:** the game no longer writes G-force or stamina values to `Game.log`, so this option is greyed out in Settings ("Unavailable since Star Citizen 4.10"). The voice effect is kept: it still reacts to the manual G-force/exertion values of the Companion App sliders and the Stream Deck dial, and will be wired again if another source becomes available.
+
 * **What it does:** Simulates physical strain on your character's voice.
   * **Tremolo:** If your character experiences high G-forces (e.g., during sharp turns in a spacecraft), your voice will shake/tremble.
   * **Pitch Shift:** High G-forces will make your voice sound deeper.
   * **Exertion Gasping:** If your character runs out of stamina (sprinted too much), the app automatically overlays heavy breathing/panting sounds over your microphone feed.
 * **How to configure it:**
-  * Go to **Settings** and check **Enable G-Force & Exertion Voice Distortion**.
-  * Make sure your Star Citizen directory configuration is correct so the app can read your character's stamina status in real-time.
+  * With Star Citizen 4.9 and earlier, the option was enabled in **Settings** (**Enable G-Force & Exertion Voice Distortion**) and the values were read from `Game.log`. Since 4.10 the checkbox is disabled; a value already saved in `config.json` is kept and can still be toggled from the Companion App.
 
 ### 📢 3. Ship Public Address (PA) System
 * **What it does:** Allows ship captains or crew members to broadcast a ship-wide message to everyone inside the same spaceship.
@@ -106,6 +107,9 @@ XuruVOIP includes special features that make voice communication match your game
   * Check the global option **Enable Intercom Degradation (Ship Damage)** (disabled by default).
   * Under it, you can toggle the individual sub-effects (**Shield Hits**, **Critical Power**, **Quantum Travel**) depending on your preferences.
   * When active, warning messages like `⚡ INTERCOM: POWER LOSS` or `⚡ INTERCOM: QUANTUM WAVE` will display on your HUD overlay.
+* **How it is detected (Star Citizen 4.10):**
+  * **Quantum Travel:** `Game.log` only records the arrival of a jump. The start is detected from the OCR position: when the speed in the planet or star system frame (the `ooc_...` or `solarsystem...` overlay line) exceeds 5,000 km/s on two consecutive captures, quantum travel begins. It ends on the `Quantum Drive Arrived` line of `Game.log`, or when the speed stays below 1,000 km/s on two consecutive captures, after a 10-minute safety timeout, or when you leave the game world. Without the OCR source (or when the overlay shows no planet/system line) no quantum start is detected.
+  * **Shield Hits / Critical Power:** these effects still rely on `Game.log` patterns that are **not verified on Star Citizen 4.10** (no 4.10 log with combat or power loss has been checked yet).
 
 ### 🎙️ 6. Offline Voice Commands (Hands-Free PTT)
 * **What it does:** Allows you to hold a dedicated key to speak commands directly to your ship's onboard computer (like lowering/raising your helmet visor, muting/unmuting your microphone, changing radio channels, or switching voice changer profiles) without other players hearing you.
@@ -264,7 +268,8 @@ XuruVOIP includes special features that make voice communication match your game
 * **Macro and joystick tools:** Keys sent by tools such as AutoHotkey, Joystick Gremlin or VoiceAttack trigger hotkeys. To ignore them, set `"AllowInjectedHotkeys": false` in `config.json`. Keys sent by XuruVOIP itself (voice commands) never trigger its own hotkeys.
 
 ### 🗣️ 27. Text-To-Speech (TTS) Accessibility Relay
-* **What it does:** Plays incoming text captions, subtitles, notifications, and game chat exchanges locally to only the player using Windows Speech Synthesis.
+* **What it does:** Plays incoming voice subtitles and call notifications locally to only the player using Windows Speech Synthesis.
+  * **Game chat:** no longer available since Star Citizen 4.10 (chat messages are not written to `Game.log`). The setting description in the client says so.
 * **How to configure it:**
   * Go to Settings -> **Audio** tab and check **Enable Text-to-Speech (TTS) Accessibility Relay**.
   * Configures local speech synthesis volume and settings directly within the desktop UI. Runs entirely locally for security and privacy.
