@@ -42,7 +42,7 @@ public class TelemetryServiceTests
 
         try
         {
-            await using var vm = new MainViewModel();
+            await using var vm = TestComposition.CreateViewModel();
             Assert.Equal("TelemetryTester", vm.Config.Config.Username);
 
             // The TelemetryService is started inside vm.InitializeServicesAsync() if EnableTelemetry is true.

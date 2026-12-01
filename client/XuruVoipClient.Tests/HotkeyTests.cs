@@ -17,7 +17,7 @@ public class HotkeyTests
     public async Task Hotkey_ToggleHelmet_ShouldToggleHelmetState()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.PttProximityKey = "CapsLock";
         vm.Config.Config.PttRadioKey = "NumPad1";
@@ -46,7 +46,7 @@ public class HotkeyTests
     public async Task Hotkey_MuteMicProximity_ShouldMuteMicrophone()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.MuteProximityKey = "M";
         
@@ -69,7 +69,7 @@ public class HotkeyTests
     public async Task Hotkey_MuteAudioProximity_ShouldMutePlayback()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.MuteAudioProximityKey = "K";
         Assert.False(vm.AudioProximityMuted);
@@ -93,7 +93,7 @@ public class HotkeyTests
     public async Task Hotkey_MuteAudioRadio_ShouldMutePlayback()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.MuteAudioRadioKey = "L";
         Assert.False(vm.AudioRadioMuted);
@@ -117,7 +117,7 @@ public class HotkeyTests
     public async Task Hotkey_MuteAudioProfile_ShouldMutePlayback()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.MuteAudioProfileKey = "U";
         Assert.False(vm.AudioProfileMuted);
@@ -141,7 +141,7 @@ public class HotkeyTests
     public async Task MicModeText_ShouldChangeDynamically()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.AudioMode = AudioMode.PTT;
         vm.Config.Config.PttProximityKey = "Capital";
@@ -185,7 +185,7 @@ public class HotkeyTests
     public async Task Hotkey_HailingActions_ShouldTriggerHailingFlows()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.InitiateHailKey = "I";
         vm.Config.Config.AcceptHailKey = "O";
@@ -217,7 +217,7 @@ public class HotkeyTests
     public async Task Hotkey_WithModifiers_ShouldTriggerOnlyWithModifiersActive()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.Config.Config.HotkeysOnlyWhenGameFocused = false; // No game window in tests
         vm.Config.Config.HelmetToggleKey = "Ctrl + Alt + H";
         var initialState = vm.IsHelmetOn;

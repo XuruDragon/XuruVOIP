@@ -46,7 +46,7 @@ public class UiTests
     public async Task SettingsWindow_TabNavigation_ShouldSelectTab()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.DisableDispatcherRouting = true;
         var window = new SettingsWindow(vm);
 
@@ -70,7 +70,7 @@ public class UiTests
     public async Task SettingsWindow_ExertionDistortion_ShouldBeDisabledWithAnUnavailableNote()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.DisableDispatcherRouting = true;
         var window = new SettingsWindow(vm);
 
@@ -99,7 +99,7 @@ public class UiTests
     public async Task ConnectionDiagnostics_ShouldShowPlaceholdersWhenDisconnected_AndValuesWhenConnected()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.DisableDispatcherRouting = true;
 
         // THEN (Disconnected by default)
@@ -172,7 +172,7 @@ public class UiTests
     public async Task MainViewModel_SubtitleLogs_ShouldPopulateCorrectly()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.DisableDispatcherRouting = true;
 
         // WHEN
@@ -199,7 +199,7 @@ public class UiTests
     public async Task MainViewModel_CalibrationMode_ShouldPopulateCalibrationProperties_AndSuppressSimulation()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.DisableDispatcherRouting = true;
         vm.IsCalibrationActive = true;
 

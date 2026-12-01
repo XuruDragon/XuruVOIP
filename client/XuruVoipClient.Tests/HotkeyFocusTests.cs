@@ -16,7 +16,7 @@ public class HotkeyFocusTests
     [StaFact]
     public async Task ToggleHotkeys_ShouldBeIgnoredWhenGameIsNotFocused()
     {
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.Config.Config.HotkeysOnlyWhenGameFocused = true;
         vm.Config.Config.HelmetToggleKey = "H";
         vm.Config.Config.MuteProximityKey = "M";
@@ -41,7 +41,7 @@ public class HotkeyFocusTests
     [StaFact]
     public async Task PushToTalk_ShouldWorkEvenWhenGameIsNotFocused()
     {
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.Config.Config.HotkeysOnlyWhenGameFocused = true;
         vm.Config.Config.AudioMode = AudioMode.PTT;
         vm.Config.Config.EnablePttLatch = false;
@@ -58,7 +58,7 @@ public class HotkeyFocusTests
     [StaFact]
     public async Task ToggleHotkeys_ShouldFireEverywhereWhenOptionIsDisabled()
     {
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.Config.Config.HotkeysOnlyWhenGameFocused = false;
         vm.Config.Config.MuteProximityKey = "M";
         vm.GameForegroundProbe = () => false;

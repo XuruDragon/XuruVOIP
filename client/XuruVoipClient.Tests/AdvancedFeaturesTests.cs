@@ -21,10 +21,9 @@ public class AdvancedFeaturesTests
     public async Task AudioCaptureService_NoiseGate_ShouldFilterSilentAudio()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
-        using var appViewModel = TestEnvironment.UseAppViewModel(vm);
+        await using var vm = TestComposition.CreateViewModel();
 
-        using var capture = new AudioCaptureService();
+        using var capture = new AudioCaptureService { Context = vm };
         var recordingField = typeof(AudioCaptureService).GetField("_isRecording", BindingFlags.NonPublic | BindingFlags.Instance);
         recordingField!.SetValue(capture, true);
 
@@ -89,7 +88,7 @@ public class AdvancedFeaturesTests
     public async Task MainViewModel_PttLatchMode_ShouldTogglePTTState()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         vm.Config.Config.AudioMode = AudioMode.PTT;
         vm.Config.Config.EnablePttLatch = true;
         vm.Config.Config.PttProximityKey = "CapsLock";

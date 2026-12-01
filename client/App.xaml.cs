@@ -3,14 +3,15 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
+using XuruVoipClient.Composition;
 using XuruVoipClient.Services;
-using XuruVoipClient.ViewModels;
 
 namespace XuruVoipClient;
 
 public partial class App : Application
 {
-    public static MainViewModel ViewModel { get; private set; } = null!;
+    /// <summary>Object graph of the running application (null until startup builds it).</summary>
+    private AppComposition? _composition;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -129,23 +130,24 @@ public partial class App : Application
         {
             base.OnStartup(e);
 
-            // Initialize ViewModel (loads configurations and initializes services)
-            ViewModel = new MainViewModel();
-            LogService.EnableGeneralLogs = ViewModel.Config.Config.EnableGeneralLogs;
+            // Build the object graph (loads the configuration, creates and starts the services)
+            _composition = AppComposition.Create();
+            var viewModel = _composition.ViewModel;
+            LogService.EnableGeneralLogs = viewModel.Config.Config.EnableGeneralLogs;
 
             // Initialize theme colors globally in WPF Client
-            ThemeManager.ApplyTheme(ViewModel.Config.Config.HudTheme);
+            ThemeManager.ApplyTheme(viewModel.Config.Config.HudTheme);
 
             // Load and apply language
-            string lang = ViewModel.Config.Config.Language;
+            string lang = viewModel.Config.Config.Language;
             if (string.IsNullOrEmpty(lang))
             {
                 lang = GetSystemLanguage();
-                ViewModel.Config.Config.Language = lang;
-                ViewModel.SaveConfig();
+                viewModel.Config.Config.Language = lang;
+                viewModel.SaveConfig();
             }
             SetLanguage(lang);
-            ViewModel.RefreshLocalizedStrings();
+            viewModel.RefreshLocalizedStrings();
 
             LogService.Info("Application startup sequence initiated.");
 
@@ -157,7 +159,7 @@ public partial class App : Application
             await Task.Delay(5000);
 
             // Show MainWindow
-            var main = new MainWindow();
+            var main = new MainWindow(viewModel);
             Application.Current.MainWindow = main;
             main.Show();
 
@@ -267,20 +269,12 @@ public partial class App : Application
         Environment.Exit(1);
     }
 
-    /// <summary>Upper bound for disposing the view model when the application exits.</summary>
-    private static readonly TimeSpan ExitDisposeTimeout = TimeSpan.FromSeconds(3);
-
     protected override void OnExit(ExitEventArgs e)
     {
         try
         {
             LogService.Info("Application exiting.");
-            if (ViewModel != null)
-            {
-                ViewModel.Disconnect();
-                ViewModel.SaveConfig();
-                DisposeViewModelBounded(ViewModel, ExitDisposeTimeout);
-            }
+            _composition?.Shutdown(AppComposition.ExitDisposeTimeout);
         }
         catch (Exception ex)
         {
@@ -288,40 +282,5 @@ public partial class App : Application
         }
         LogService.Flush(TimeSpan.FromSeconds(1));
         base.OnExit(e);
-    }
-
-    /// <summary>
-    /// Disposes the view model synchronously with an upper bound. OnExit cannot be async: the process may end
-    /// before any continuation runs. The synchronous part of DisposeAsync (timers, keyboard hook) still runs on the
-    /// UI thread, while continuations are forced onto the thread pool (no synchronization context) so waiting here
-    /// cannot deadlock against the blocked dispatcher.
-    /// </summary>
-    internal static bool DisposeViewModelBounded(IAsyncDisposable disposable, TimeSpan timeout)
-    {
-        var previousContext = SynchronizationContext.Current;
-        Task task;
-        try
-        {
-            SynchronizationContext.SetSynchronizationContext(null);
-            task = disposable.DisposeAsync().AsTask();
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(previousContext);
-        }
-
-        try
-        {
-            if (task.Wait(timeout))
-            {
-                return true;
-            }
-            LogService.Error($"View model disposal did not complete within {timeout.TotalSeconds:F0} s; exiting anyway.");
-        }
-        catch (Exception ex)
-        {
-            LogService.Error("Error while disposing the view model on exit", ex);
-        }
-        return false;
     }
 }

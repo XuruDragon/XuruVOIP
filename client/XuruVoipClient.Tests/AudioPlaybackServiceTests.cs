@@ -15,15 +15,14 @@ public class AudioPlaybackServiceTests
     public void GenerateKeyDownChime_ShouldCreateSinePitchSweep()
     {
         // GIVEN
-        // No view model config, so the built-in chime defaults apply
-        using var noAppViewModel = TestEnvironment.UseAppViewModel(null);
+        // No configuration, so the built-in chime defaults apply
         var method = typeof(AudioPlaybackService).GetMethod(
             "GenerateKeyDownChime",
             BindingFlags.NonPublic | BindingFlags.Static)
             ?? throw new InvalidOperationException("GenerateKeyDownChime method not found");
 
         // WHEN
-        float[] chime = (float[])method.Invoke(null, null)!;
+        float[] chime = (float[])method.Invoke(null, new object?[] { null })!;
 
         // THEN: Ensure length is 50ms at 48000Hz = 2400 samples
         Assert.NotNull(chime);
@@ -43,15 +42,14 @@ public class AudioPlaybackServiceTests
     public void GenerateKeyUpChime_ShouldCreateBandpassNoiseSquelch()
     {
         // GIVEN
-        // No view model config, so the built-in chime defaults apply
-        using var noAppViewModel = TestEnvironment.UseAppViewModel(null);
+        // No configuration, so the built-in chime defaults apply
         var method = typeof(AudioPlaybackService).GetMethod(
             "GenerateKeyUpChime",
             BindingFlags.NonPublic | BindingFlags.Static)
             ?? throw new InvalidOperationException("GenerateKeyUpChime method not found");
 
         // WHEN
-        float[] chime = (float[])method.Invoke(null, null)!;
+        float[] chime = (float[])method.Invoke(null, new object?[] { null })!;
 
         // THEN: Ensure length is 180ms at 48000Hz = 8640 samples
         Assert.NotNull(chime);

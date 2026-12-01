@@ -21,10 +21,11 @@ public partial class MainWindow : Window
     private static readonly SolidColorBrush BrushGreen = new(Color.FromRgb(0x3D, 0xDB, 0x85));
     private static readonly SolidColorBrush BrushRed   = new(Color.FromRgb(0xFF, 0x4E, 0x6A));
 
-    public MainWindow()
+    public MainWindow(MainViewModel vm)
     {
+        ArgumentNullException.ThrowIfNull(vm);
         InitializeComponent();
-        _vm = App.ViewModel;
+        _vm = vm;
         DataContext = _vm;
 
         // Initialize Overlay HUD Window
