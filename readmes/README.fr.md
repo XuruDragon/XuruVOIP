@@ -1,4 +1,4 @@
-#XuruVoip
+# XuruVoip
 
 <p align="center">
   <a href="https://github.com/XuruDragon/XuruVOIP/actions/workflows/tests.yml">
@@ -25,81 +25,98 @@
   <img src="../logo.png" alt="XuruVoip Logo" width="400" height="400" />
 </p>
 
-XuruVoip est une suite de **communication vocale 3D (VoIP)** hautes performances, sécurisée et spatialisée de manière dynamique, conçue spécifiquement pour les intégrations de jeux personnalisées avec **Star Citizen**. Il se compose d'un serveur backend basé sur Go et d'un client C# WPF moderne avec une application Companion intégrée (interface Web) et une intégration Elgato Stream Deck.
+XuruVoip est une **suite de communication vocale 3D (VoIP)** sécurisée et spatialisée, conçue spécifiquement pour **Star Citizen**. Elle se compose d'un serveur Go et d'un client Windows (WPF) doté d'une application Companion intégrée (interface web locale), ainsi que d'un plugin Elgato Stream Deck.
 
 ### 🎯 Objectif du projet
-L'objectif de XuruVoip est de fournir aux événements de jeu Star Citizen, aux organisations de jeu de rôle et aux équipes tactiques un **niveau sans précédent d'immersion audio et de commodité opérationnelle**. En lisant en temps réel les coordonnées, la visière et l'état du véhicule à partir du client du jeu, XuruVoip façonne dynamiquement les voix des joueurs dans l'espace 3D, simule les atmosphères planétaires/vide et achemine automatiquement les communications tactiques sans nécessiter de configuration manuelle du client.
+L'objectif de XuruVoip est d'offrir aux événements Star Citizen, aux organisations de jeu de rôle et aux escouades tactiques un **niveau inédit d'immersion sonore et de confort opérationnel**. Le client lit votre position dans l'overlay de débogage affiché à l'écran par le jeu (OCR[^ocr]) et confirme votre session, votre casque et les événements quantiques à partir de `Game.log`. XuruVoip place ensuite les voix des joueurs dans l'espace 3D, simule les atmosphères planétaires et le vide spatial, et achemine automatiquement les communications de vaisseau et tactiques.
 
 ---
 
-### 🗺️ Annuaire de navigation
+### 🗺️ Sommaire
 
-| Rubrique | Descriptif |
+| Section | Description |
 | :--- | :--- |
-| [📖 Guide détaillé des fonctionnalités](../doc/functionnalities.md) | Explication technique et utilisateur de l'ensemble des 40+ fonctionnalités implémentées. |
-| [📖 Guides de l'utilisateur non techniques](#-guides-dutilisation-non-techniques) | Guides étape par étape faciles à comprendre pour le client, le serveur et Stream Deck. |
-| [📸 Captures d'écran et interface utilisateur](#-captures-décran-et-interface-utilisateur) | Vitrine visuelle des écrans clients, du portail d'administration et des paramètres. |
-| [🗂️ Structure du projet](#️-project-structure) | Disposition du référentiel et répartition des dossiers. |
-| [⚙️Architecture système](#️-system-architecture) | Le diagramme de flux de travail complet du client WPF, du serveur Go et des périphériques externes. |
-| [💡 Aperçu des fonctionnalités principales](#-aperçu-des-fonctionnalités-principales) | Répartition détaillée des 40+ fonctionnalités spatiales et de réseau mises en œuvre. |
-| [🖥️ Go Serveur (Go)](#️-xuruvoip-server-go) | Instructions de création, d'exécution, de déploiement et de configuration du serveur. |
-| [🎛️ Pont vocal Discord](#️-discord-voice-bridge-setup-guide) | Connexion des chaînes radio du serveur Go à une chaîne vocale Discord. |
-| [📱 Application compagnon et Stream Deck](#-intégration-de-lapplication-companion-et-du-stream-deck) | Contrôle des appareils à distance et configuration des touches physiques du Stream Deck. |
-| [🛠️Client WPF (C#)](#-building--running-the-client) | Exigences du client, compilation et guides d'installation MSI/Portable. |
+| [📖 Guide détaillé des fonctionnalités](../doc/functionnalities.md) | Explication technique et utilisateur des 40 fonctionnalités implémentées. |
+| [📖 Guides utilisateur non techniques](#-guides-utilisateur-non-techniques) | Guides pas à pas pour le client, le serveur et le Stream Deck, et référence du protocole. |
+| [🔄 Compatibilité et mise à niveau](#-compatibilité-et-mise-à-niveau-depuis-la-100-rc1) | Ce qui change lors d'une mise à niveau depuis la 1.0.0-RC1. |
+| [📸 Captures d'écran et interface](#-captures-décran-et-interface) | Écrans du client, portail d'administration et paramètres. |
+| [🗂️ Structure du projet](#️-structure-du-projet) | Organisation du dépôt et rôle des dossiers. |
+| [⚙️ Architecture du système](#️-architecture-du-système) | Comment le client, le serveur et les périphériques externes communiquent. |
+| [💡 Aperçu des fonctionnalités principales](#-aperçu-des-fonctionnalités-principales) | Résumé des 40 fonctionnalités spatiales, radio et d'intégration. |
+| [🛠️ Installer le client](#️-installer-le-client) | Installation via winget, MSI et ZIP portable. |
+| [🖥️ Serveur XuruVoip (Go)](#️-serveur-xuruvoip-go) | Démarrage rapide du serveur, ports et liens vers le guide d'hébergement. |
+| [📱 Application Companion et Stream Deck](#-intégration-de-lapplication-companion-et-du-stream-deck) | Tableau de bord pour téléphone et plugin Stream Deck. |
 
 ---
 
-## 📖 Guides d'utilisation non techniques
+## 📖 Guides utilisateur non techniques
 
-Si vous n'avez pas de formation en informatique, nous avons rédigé des guides simples, étape par étape, pour vous aider à tout configurer et à tout faire fonctionner facilement :
+Si vous n'avez pas de formation en informatique, ces guides vous expliquent tout pas à pas :
 
-* 📖 **[Guide détaillé des fonctionnalités](../doc/functionnalities.md)** : Explications approfondies de chaque fonctionnalité, de leur fonctionnement, de leur utilisation et de leur utilité.
-* 🎮 **[Guide de l'utilisateur client](doc/client_guide.md)** : guide convivial sur le choix des microphones/haut-parleurs, la configuration de Push-to-Talk, l'utilisation de casques de combinaison spatiale et l'activation des effets vocaux d'effort.
-* 🖥️ **[Guide de configuration du serveur](doc/server_guide.md)** : Explique comment héberger un serveur, ajuster les mots de passe/paramètres dans le fichier de paramètres `.env` et configurer le Discord Voice Bridge.
-* 🎛️ **[Stream Deck Plugin Guide](doc/streamdeck_guide.md)** : Procédure pas à pas sur l'installation de boutons physiques pour la mise en sourdine, le basculement de la visière et l'affichage des canaux radio actifs.
+* 📖 **[Guide détaillé des fonctionnalités](../doc/functionnalities.md)** : le fonctionnement de chaque fonctionnalité, comment l'utiliser et à quoi elle sert.
+* 🎮 **[Guide utilisateur du client](../doc/client_guide.md)** : installation du client, suivi de position sur Star Citizen 4.10, périphériques audio, push-to-talk, onglets des paramètres, application Companion et dépannage.
+* 🖥️ **[Guide de configuration du serveur](../doc/server_guide.md)** : hébergement d'un serveur, ports du pare-feu, services Linux et Windows, fichier de paramètres `.env`, pont vocal Discord et portail d'administration.
+* 🎛️ **[Guide du plugin Stream Deck](../doc/streamdeck_guide.md)** : installation du plugin, les 32 actions et les profils prêts à l'emploi.
+* 🔌 **[Protocole réseau](../doc/protocol.md)** : format des échanges entre le client et le serveur (WebSocket de position, paquets audio UDP, négociation de version, confiance dans le certificat) et l'API Companion locale.
 
 ---
 
-## 📸 Captures d'écran et interface utilisateur
+## 🔄 Compatibilité et mise à niveau depuis la 1.0.0-RC1
+
+La version 1.0.0-RC2 et les suivantes utilisent le **protocole réseau v2**, incompatible avec la 1.0.0-RC1 :
+
+* **Mettez à jour le serveur, tous les clients et le plugin Stream Deck en même temps.** Un serveur refuse les clients utilisant une autre version du protocole (`unsupported_version`), et un client signale `server_outdated` lorsque le serveur est plus ancien. Le plugin Stream Deck de la RC1 est refusé par les clients plus récents.
+* **Les préversions ne sont pas disponibles sur winget.** Installez la 1.0.0-RC2 et les autres préversions depuis la [page des versions][releases] (MSI ou ZIP).
+* **Les paramètres du client sont migrés automatiquement :** les mots de passe et le jeton Companion sont chiffrés avec Windows DPAPI[^dpapi], la source de position passe une fois pour toutes en OCR (Star Citizen 4.10 n'écrit plus les coordonnées dans `Game.log`), et les téléphones doivent réactiver l'accès depuis le réseau local puis scanner le nouveau QR code.
+* **Les données du serveur sont conservées** (`.env`, base de données, certificat, enregistrements). Le service Linux s'exécute désormais sous un utilisateur dédié avec ses données dans `/var/lib/xuruvoip`, et l'audio utilise l'UDP `8889` (le TCP `8889` n'est plus utilisé).
+* **Les noms de joueur** doivent comporter de 3 à 32 caractères : lettres, chiffres, `_` et `-`.
+
+Détails : [Guide du client](../doc/client_guide.md#-compatibility-and-upgrading-from-100-rc1), [Guide du serveur](../doc/server_guide.md#-compatibility-and-upgrading-from-100-rc1), [Guide du Stream Deck](../doc/streamdeck_guide.md#-compatibility-and-upgrading-from-100-rc1).
+
+---
+
+## 📸 Captures d'écran et interface
+
+Les captures d'écran du client ont été prises avec une version antérieure : la fenêtre des paramètres actuelle compte dix onglets (voir le [Guide du client](../doc/client_guide.md#️-settings-window-overview)) et utilise par défaut la source de position OCR.
 
 <details>
-<summary>📸 Cliquez pour voir les captures d'écran</summary>
+<summary>📸 Cliquez pour afficher les captures d'écran</summary>
 
 ### 1. Fenêtre principale du client
-![Fenêtre principale du client](/screenshots/main.png)
+![Fenêtre principale du client](../screenshots/main.png)
 
-### 2. Onglet Paramètres audio (Contrôle audio spatial 3D)
-![Onglet Paramètres audio](/screenshots/audio.png)
+### 2. Onglet Audio (contrôle de l'audio spatial 3D)
+![Onglet Audio](../screenshots/audio.png)
 
-### 3. Onglet Paramètres généraux (sélection de la langue et du journal de jeu)
-![Onglet Paramètres généraux](/screenshots/general.png)
+### 3. Onglet Général (langue et sélection de Game.log)
+![Onglet Général](../screenshots/general.png)
 
-### 4. Onglet Paramètres de connexion
-![Onglet Paramètres de connexion](/screenshots/connection.png)
+### 4. Onglet Connexion
+![Onglet Connexion](../screenshots/connection.png)
 
-### 5. Onglet Paramètres des raccourcis clavier
-![Onglet Paramètres des raccourcis clavier](/screenshots/hotkeys.png)
+### 5. Onglet Raccourcis
+![Onglet Raccourcis](../screenshots/hotkeys.png)
 
-### 6. Onglet Paramètres de superposition (Vulkan et DirectX HUD)
-![Onglet Paramètres de superposition](/screenshots/overlay.png)
+### 6. Onglet Overlay (HUD Vulkan et DirectX)
+![Onglet Overlay](../screenshots/overlay.png)
 
-### 7. Onglet Paramètres OCR (Tesseract OCR)
-![Onglet Paramètres OCR](/screenshots/ocr.png)
+### 7. Onglet OCR (source de position ; affiché avec le lecteur Game.log, qui ne fonctionne que jusqu'à Star Citizen 4.9)
+![Onglet OCR](../screenshots/ocr.png)
 
-### 8. Page de connexion au portail Web d'administration
-![Page de connexion au portail Web d'administration](/screenshots/admin_login.png)
+### 8. Page de connexion du portail web d'administration
+![Page de connexion du portail web d'administration](../screenshots/admin_login.png)
 
-### 9. Tableau de bord du portail Web d'administration
-![Tableau de bord du portail Web d'administration](/screenshots/admin_dashboard.png)
+### 9. Tableau de bord du portail web d'administration
+![Tableau de bord du portail web d'administration](../screenshots/admin_dashboard.png)
 
-### 10. Lecteurs du portail Web d'administration
-![Joueurs du portail Web d'administration](/screenshots/admin_players_list.png)
+### 10. Joueurs du portail web d'administration
+![Joueurs du portail web d'administration](../screenshots/admin_players_list.png)
 
-### 11. Liste des administrateurs du portail Web d'administration
-![Liste des administrateurs du portail Web](/screenshots/admin_admin_list.png)
+### 11. Liste des administrateurs du portail web d'administration
+![Liste des administrateurs du portail web d'administration](../screenshots/admin_admin_list.png)
 
-### 12. Liste des interdictions du portail Web d'administration
-![Liste des interdictions du portail Web d'administration](/screenshots/admin_ban_list.png)
+### 12. Liste des bannissements du portail web d'administration
+![Liste des bannissements du portail web d'administration](../screenshots/admin_ban_list.png)
 
 </details>
 
@@ -107,655 +124,357 @@ Si vous n'avez pas de formation en informatique, nous avons rédigé des guides 
 
 ## 🗂️ Structure du projet
 
-- **/server** : Backend Go hautes performances hébergeant les services de position, d'audio et d'administration.
-- **/client** : client C# WPF moderne utilisant NAudio, WebRtcVad et Tesseract OCR ou Game.log tail pour le suivi automatisé de la localisation et l'analyse des journaux. L'application compagnon est également incluse dans ce projet.
-- **/streamdeck** : plugin Stream Deck pour le client XuruVoIP.
+- **/server** : serveur Go. `voip/core` (état, règle de proximité, configuration, sécurité), `voip/position` (WebSocket sécurisé pour les positions), `voip/audio` (relais audio UDP, pont Discord, enregistrements), `voip/admin` (portail d'administration ; ses pages dans `voip/admin/web` sont intégrées avec `go:embed`). `xuruvoip.service` est l'unité systemd durcie.
+- **/client** : client Windows WPF (.NET 9). `Composition/AppComposition.cs` est la racine de composition qui construit les services et les contrôleurs ; `Controllers/` contient le suivi de position, les raccourcis, les appels (hails), la radio et l'état des joueurs distants ; `Services/` contient l'audio, l'OCR, le réseau, le serveur Companion et les autres services ; `Resources/Companion/dashboard.html` est le tableau de bord Companion, intégré à l'exécutable.
+- **/streamdeck** : plugin Stream Deck (TypeScript) et générateur de profils.
+- **/doc** : guides utilisateur et référence du protocole.
 
 ---
 
-## ⚙️Architecture système
+## ⚙️ Architecture du système
 
-Vous trouverez ci-dessous l'architecture réelle complète du système XuruVoip, illustrant les boucles de capture, de positionnement, de lecture et de rendu HUD à l'intérieur du client WPF, des hubs Websocket du serveur Go et des intégrations externes :```mermaid
+Le client envoie les positions via un WebSocket sécurisé et la voix en UDP. Le plugin Stream Deck et le tableau de bord pour téléphone ne communiquent qu'avec le serveur HTTP local du client.
+
+```mermaid
 graph TB
-    subgraph STIM ["Environnement de jeu (Star Citizen)"]
-        SC["Client citoyen étoile"]
-        LOGS["Game.log (fichier journal)"]
-        SCREEN["Sortie graphique (Vulkan/DX)"]
+    subgraph GAME ["Star Citizen (même PC)"]
+        OVL["Overlay de débogage r_DisplayInfo"]
+        LOG["Game.log"]
     end
 
-    subgraph WPF ["Client WPF XuruVOIP"]
+    subgraph CLIENT ["Client WPF XuruVoip"]
         direction TB
-        subgraph CAPT ["Capture de microphone et DSP"]
-            MIC["Entrée micro"] --> VAD["WebRTC VAD"]
-            VAD -->|Speech Detected| VC["Changeur de voix (Alien/Cyborg/Robot)"]
-            VC -->|Modulated PCM| GF_FIL["G-Force Pitch & Tremolo / Injection d'haleine d'effort"]
-            GF_FIL --> HELM_OSC["Respiration du casque et superposition de bourdonnement d'aération"]
-            HELM_OSC --> OPUS_ENC["Encodeur Opus"]
+        subgraph POS ["Suivi de position"]
+            OCR["OCR Tesseract, multi-passes"]
+            GLC["Confirmation Game.log : shard, sortie du jeu, casque, arrivée quantique"]
+            QT["Détecteur de voyage quantique"]
+            PTC["Contrôleur de suivi de position"]
         end
-
-        subgraph POS_TRACK ["Positionnement et suivi de l'état"]
-            LOGS -->|Tail Scanner| LOG_PAR["Analyseur Game.log"]
-            SCREEN -->|showlocations Capture| OCR["Moteur OCR Tesseract"]
-            LOG_PAR -->|Equip/Visor Events| HELM_DET["Synchronisation automatique de l'état de la visière"]
-            GF_DET["Suivi de la force G et de l'effort"]
-            OCR -->|Parent-Frame Speed| QT_DET["Détecteur de voyage quantique"]
-            LOG_PAR -->|Quantum Drive Arrived| QT_DET
-            OCR -->|Coords| POS_SEL{"Sélecteur de source"}
-            LOG_PAR -->|Coords & ContainerID| POS_SEL
+        subgraph CAP ["Capture"]
+            MIC["Microphone"] --> VAD["PTT ou VAD WebRTC avec maintien"]
+            VAD --> FX["Noise gate, changeur de voix, filtres casque et chuchotement"]
+            FX --> ENC["Encodeur Opus"]
         end
-
-        subgraph PLAY ["Lecture spatiale et DSP"]
-            OPUS_DEC["Décodeur d'opus"] --> PKT_TYPE{"Type de paquet ?"}
-            PKT_TYPE -->|PA 0x03| PA_FIL["Megaphone DSP (HP/LP, distorsion tanh, réverbération navale)"]
-            PKT_TYPE -->|Proximity/Radio| OCC_FIL["Occlusion du pont et de la pièce de Carrack/Hercules"]
-            OCC_FIL --> REV_FIL["Réverbération géolocalisée (grottes/bunkers/hangars)"]
-            REV_FIL --> RAD_FIL["Passe-bande radio et routage multi-sauts longue portée (Dijkstra)"]
-            RAD_FIL --> CHIMES["Générateur de gazouillis de micro PTT et de queue de silencieux"]
-            CHIMES --> PAN["Mathématiques de panoramique spatial 3D"]
-            PAN --> VOL["Atténuation de la distance spatiale"]
-            VOL --> MIXER["NMixeur audio"]
-            PA_FIL --> MIXER
-            MIXER --> SPK["Périphériques de sortie audio"]
+        subgraph PLAY ["Lecture"]
+            JB["Tampon de gigue et décodeur Opus"] --> DSP["Effets radio, occlusion, réverbération, PA et interphone"]
+            DSP --> SPA["Panoramique 3D ou HRTF, atténuation avec la distance"]
+            SPA --> MIX["Mixeur et limiteur"]
+            MIX --> OUT["Périphérique de sortie"]
         end
-
-        subgraph HUD ["Superposition HUD (clic Win32)"]
-            T_RAD["Mini-radar tactique 2D"]
-            STT["Parole en texte Whisper.net"]
-            OPUS_DEC -.->|Incoming Voice| STT
-            STT -->|Subtitles| SUB["Sous-titres HUD en temps réel"]
-        end
-
-        subgraph COMP ["Serveur Web compagnon"]
-            HTTP_SRV["Écouteur HTTP local (port personnalisé)"]
-            DASH["Tableau de bord HTML/JS Glassmorphic"]
-        end
-
-        POS_SEL -->|Coordinates & Zone| POS_WS["Positionner le client WS"]
-        HELM_DET -->|Visor State| POS_WS
-        GF_DET -->|G-Force / Exertion| GF_FIL
-        DASH -.->|Manual G-Force / Exertion| GF_DET
-        OPUS_ENC -->|Audio Packets| AUD_WS["Client UDP audio"]
+        HUD["Overlay HUD : radar, sous-titres, transcription Whisper"]
+        COMP["Serveur HTTP Companion, 127.0.0.1:8891"]
+        TEL["Télémétrie UDP, 127.0.0.1:8895"]
+        WS["Client WebSocket de position"]
+        UDP["Client audio UDP"]
     end
 
-    subgraph SERVER ["Serveur XuruVOIP Go"]
-        direction TB
-        WS_HUB["Hub de connexion Websocket"]
-        POS_HUB["Positionnement spatial et hub de zones"]
-        DB["Base de données SQLite et canaux persistants"]
-        DISC_BRIDGE["Pont vocal Discord"]
-        ADM_PORT["Portail Web d'administration (Canvas Live Radar)"]
-
-        WS_HUB <--> POS_HUB
-        POS_HUB <--> DB
-        DISC_BRIDGE <--> WS_HUB
+    subgraph SERVER ["Serveur Go XuruVoip"]
+        HUB["Hub de position : authentification, règle de proximité, appels, interphones"]
+        AUD["Relais audio UDP"]
+        DB["Base de données SQLite"]
+        ADM["Portail web d'administration /admin"]
+        DBR["Pont vocal Discord"]
     end
 
-    subgraph EXT ["Interfaces externes"]
-        DISC["Chaîne vocale Discord"] <-->|Bidirectional Voice Bridge| DISC_BRIDGE
-        SD["Application Stream Deck"] <-->|HTTP Polling / Port Setting| HTTP_SRV
-        MOB["Contrôleur mobile"] <-->|REST API Status & Toggles| HTTP_SRV
-    end
-
-    POS_WS <-->|WS Port 8888| WS_HUB
-    AUD_WS <-->|UDP Port 8889| WS_HUB
+    OVL -->|"capture d'écran"| OCR
+    LOG -->|"lecture du journal"| GLC
+    OCR --> PTC
+    OCR --> QT
+    GLC --> PTC
+    GLC --> QT
+    PTC --> WS
+    ENC --> UDP
+    UDP --> JB
+    JB -.-> HUD
+    WS <-->|"wss, TCP 8888"| HUB
+    UDP <-->|"UDP 8889"| AUD
+    HUB --- AUD
+    HUB --- DB
+    ADM --- HUB
+    DBR <--> AUD
+    DISC["Salon vocal Discord"] <--> DBR
+    SD["Plugin Stream Deck"] -->|"interrogation HTTP chaque seconde"| COMP
+    PHONE["Navigateur du téléphone"] -->|"HTTP avec jeton d'accès, sur activation"| COMP
+    BROWSER["Navigateur de l'administrateur"] -->|"HTTPS, TCP 8888"| ADM
+    TEL --> SIM["Matériel de sim-pit"]
 ```
+
+* **Source de position :** l'OCR de l'overlay `r_DisplayInfo` est la seule source de position sur Star Citizen 4.10. `Game.log` confirme la session (shard, sortie du monde du jeu) et fournit les événements de casque et d'arrivée quantique ; le lecteur de position Game.log ne fonctionne que jusqu'à Star Citizen 4.9.
+* **Règle de proximité :** le serveur compare les joueurs d'un même shard, dans la même zone ou dans le même référentiel planète/système ([référence du protocole](../doc/protocol.md#proximity-rule)). Le radar, la carte Companion et les cibles d'appel utilisent la même règle.
+* **Fonctionnement interne du client :** `AppComposition` crée chaque service et chaque contrôleur par injection via le constructeur ; le view model principal conserve l'état de l'interface et délègue aux contrôleurs.
+
 ---
 
 ## 💡 Aperçu des fonctionnalités principales
 
+Le [Guide détaillé des fonctionnalités](../doc/functionnalities.md) décrit chaque fonctionnalité ; le [Guide du client](../doc/client_guide.md) indique où l'activer.
+
 ### 1. Audio spatial 3D en temps réel
-* **Panoramique stéréo dynamique :** PROJETE les coordonnées du haut-parleur distant sur les vecteurs de direction avant et droit de l'auditeur pour calculer le panoramique gauche/droite exact à l'aide d'une formule à puissance constante.
-* **Résolution d'ambiguïté avant-arrière :** Atténue le volume audio de 25 % si un haut-parleur se tient derrière l'auditeur, résolvant ainsi les limitations standard de panoramique audio 2D.
-* **Distance Roll-Off :** Atténue les voix de proximité de manière linéaire en fonction de la distance, garantissant des niveaux sonores naturels (fondu complètement jusqu'à zéro à 50 mètres, ou 5 mètres pour les chuchotements).
+* **Panoramique stéréo dynamique :** projette les coordonnées de l'interlocuteur distant sur les vecteurs de direction Avant et Droite de l'auditeur pour calculer le panoramique gauche/droite avec une formule à puissance constante.
+* **Levée de l'ambiguïté avant/arrière :** atténue le volume de 25 % si l'interlocuteur se trouve derrière l'auditeur.
+* **Atténuation avec la distance :** les voix de proximité diminuent linéairement avec la distance (jusqu'à zéro à 50 mètres, ou 10 mètres en mode Chuchotement).
+* **Hiérarchie des zones et shards :** les joueurs situés dans des zones voisines d'une même planète ou d'un même système sont comparés dans ce référentiel commun ; des joueurs sur des shards de serveur de jeu différents ne sont jamais à proximité.
 
-### 2. Acoustique géolocalisée et occlusion de navire/bunker
-* **Occlusion des terrasses et des murs :** Détecte les limites internes à l'intérieur des espaces. Si les joueurs se trouvent sur différents ponts (par exemple Carrack, Hercules) ou salles (par exemple Bunkers), le filtrage passe-bas (fréquences de coupure de 300 Hz à 900 Hz) et l'amortissement du volume sont appliqués dynamiquement.
-* **Réverbération environnementale :** Lit la zone hiérarchique du lecteur et applique automatiquement les paramètres personnalisés de mixage humide, de délai et de réverbération de feedback pour **Caves**, **Bunkers** et **Hangars**.
+### 2. Acoustique selon le lieu et occlusion dans les vaisseaux et bunkers
+* **Occlusion par les ponts et les murs :** si les joueurs sont sur des ponts différents (par ex. Carrack, Hercules) ou dans des pièces différentes (par ex. bunkers), un filtre passe-bas (fréquences de coupure de 300 Hz à 900 Hz) et une atténuation du volume sont appliqués.
+* **Réverbération environnementale :** utilise des mots-clés du nom de la zone pour appliquer des réglages de réverbération pour les **grottes**, les **bunkers** et les **hangars**.
 
-### 3. Simulation atmosphérique casque et EVA
-* **EVA Muting :** Coupe automatiquement le son des communications vocales de proximité dans l'espace ou dans les zones de vide (EVA), obligeant les joueurs à utiliser les canaux radio pour communiquer.
-* **Superposition du respirateur à visière :** Simule la pression de l'air lorsque la visière est abaissée. Synthétise un sifflement respiratoire à basse fréquence et un bourdonnement de ventilateur de ventilation à double fréquence (50 Hz + 100 Hz) sur le flux du micro capturé.
-* **Synchronisation automatique de la visière :** Lit les journaux de pièces jointes dans `Game.log` pour détecter automatiquement lorsqu'un casque est équipé/retiré et met à jour l'état de la visière en temps réel. Un utilitaire de **détection automatique** dans les paramètres généraux résout automatiquement votre répertoire d'installation et de journal de Star Citizen.
+### 3. Simulation atmosphérique du casque et de l'EVA
+* **Coupure en EVA :** le serveur cesse de relayer la voix de proximité des joueurs dont la zone est détectée comme l'espace, ce qui oblige à utiliser les canaux radio.
+* **Respirateur de la visière :** simule la pressurisation lorsque la visière est baissée : un son de respiration basse fréquence et le bourdonnement du ventilateur de la combinaison sur deux fréquences (50 Hz + 100 Hz) sont ajoutés au signal du microphone.
+* **Synchronisation automatique de la visière :** lit les lignes de casque de `Game.log` (toujours écrites par Star Citizen 4.10) pour détecter quand un casque est mis ou retiré. Un bouton **Détecter** dans l'onglet **Général** trouve votre `Game.log` de Star Citizen (LIVE, puis PTU et EPTU).
 
-### 4. Changeur de voix et modulateurs de combinaison de science-fiction
-* **Filtres DSP en temps réel :** Changement de hauteur dans le domaine temporel, flanger, modulation en anneau, saturation soft-tanh et bitcrushing 8 bits.
-* **Préréglages atmosphériques :** Chargez instantanément des profils vocaux prédéfinis, notamment **Alien**, **Cyborg**, **Robotic** ou **Custom Pitch Shift** (0,5x à 2,0x).
-* **Curseurs de modulateur personnalisés :** Ajustez précisément la hauteur de ton, la fréquence/mixage de la modulation en anneau, la profondeur/taux/feedback du flanger, et le bitcrushing via les curseurs de paramètres.
+### 4. Changeur de voix science-fiction et modulateurs de combinaison
+* **Filtres DSP en temps réel :** décalage de hauteur dans le domaine temporel, flanger, modulation en anneau, saturation douce (tanh) et bitcrushing.
+* **Préréglages d'ambiance :** profils de voix **Alien**, **Cyborg**, **Robotic** ou **Pitch Shift** (0,5x à 2,0x).
+* **Curseurs de modulation personnalisés :** réglage fin de la hauteur, de la fréquence et du mélange de la modulation en anneau, de la profondeur, de la vitesse et du retour du flanger, et des paramètres de bitcrush.
 
-### 5. Dégradation radio immersive et carillons
-* **Filtrage passe-bande :** Modèles de filtres radio avec coupures basse/haute lors de l'utilisation de canaux radio ou lorsque les visières des combinaisons sont baissées.
-* **Dégradation du signal radio :** Bandes de coupure étroites et mélanges de bruit statique filtré passe-bande à mesure que la distance entre les joueurs s'approche de la limite de l'émetteur radio.
-* **Carillons radio acoustiques :** Joue des bips mécaniques à l'activation et à la désactivation lors de la transmission sur les canaux radio. Prend en charge quatre profils mathématiques distincts sélectionnables dans les paramètres ou l'application compagnon : Militaire (balayages sinusoïdaux), Industriel (cliquetis mécaniques), Extraterrestre (balayages modulés en anneau) et Vintage (cliquetis de relais analogiques).
-* **Délai radio basé sur la distance planétaire :** Simule le délai de propagation du signal en utilisant la vitesse de la lumière ($\approx 3,3\text{ ms}$ par kilomètre, jusqu'à 3000 ms maximum) pour un décalage de communication réaliste.
-* **Carillons PTT personnalisés :** Télécharge et rééchantillonne les fichiers WAV/MP3 personnalisés (`radio_key_down` et `radio_key_up`) depuis le dossier `Resources/` pour servir de carillons fournis par l'utilisateur.
+### 5. Dégradation radio immersive et bips
+* **Filtrage passe-bande :** modélise les filtres radio avec des coupures basse et haute sur les canaux radio ou lorsque la visière de la combinaison est baissée.
+* **Dégradation du signal radio :** rétrécit la bande et ajoute du bruit statique à mesure que la distance approche de la limite de portée radio.
+* **Bips radio sonores :** joue des bips d'ouverture et de fermeture lors des émissions sur les canaux radio, avec quatre profils (Military, Industrial, Alien, Vintage) et un concepteur personnalisé.
+* **Délai radio selon la distance planétaire :** simule le délai de propagation du signal ($\approx 3.3\text{ ms}$ par kilomètre, jusqu'à 3000 ms).
+* **Bips PTT personnalisés :** utilise vos propres fichiers WAV/MP3 (`radio_key_down` et `radio_key_up`) placés dans le dossier `Resources/`.
 
-### 6. Système d'interphone automatique pour navire
-* **Canaux d'interphone des véhicules :** Monter à bord d'un véhicule abonne automatiquement les joueurs à un canal radio dynamique « Intercom_<ContainerID> ».
-* **Pilote Priority Ducking :** Lorsqu'un joueur dans un cockpit ou un siège conducteur transmet sur l'interphone, l'audio de proximité de tous les autres joueurs est réduit de 85 % pour garantir la clarté des commandes de vol.
-* **Dégradation dynamique de l'interphone :** Les canaux d'interphone se dégradent automatiquement selon l'état du véhicule :
-  * **Impacts de bouclier (Shield Hits) :** Injecte temporairement des rafales de parasites et des craquements de volume (dure 2,5 secondes).
-  * **Alimentation critique (Critical Power) :** Bourdonnement électrique basse tension, distorsion de saturation et baisse de hauteur de ton par rééchantillonnage.
-  * **Voyage quantique (Quantum Travel) :** Balayage de filtre en peigne (flanger/phaser) et sifflement haute fréquence.
-  * *Tous ces sous-effets peuvent être activés/désactivés individuellement dans les paramètres généraux et sont désactivés par défaut.*
-  * *Star Citizen 4.10 : le voyage quantique démarre quand la vitesse mesurée par OCR dans le repère de la planète ou du système stellaire dépasse 5 000 km/s sur deux captures consécutives, et se termine sur la ligne `Quantum Drive Arrived` de Game.log (repli : vitesse repassée sous 1 000 km/s, délai de sécurité de 10 minutes, sortie du monde de jeu). Les motifs de log des impacts de bouclier et de l'alimentation critique ne sont pas vérifiés sur Star Citizen 4.10.*
-* **Cooldown de nettoyage :** compte à rebours 5 minutes après que le dernier joueur ait quitté le navire avant de supprimer le canal intercom, maximisant ainsi les performances du serveur.
+### 6. Interphone de vaisseau automatique
+* **Canaux d'interphone de véhicule :** monter à bord d'un véhicule abonne automatiquement les joueurs à un canal radio dynamique `Intercom_<ContainerID>`.
+* **Priorité au pilote (ducking) :** lorsqu'un joueur assis dans un cockpit ou au poste de conduite émet sur l'interphone, le reste de l'audio de proximité est atténué de 85 %.
+* **Dégradation dynamique de l'interphone :** les canaux d'interphone se dégradent selon l'état du véhicule (désactivé par défaut, chaque sous-effet peut être activé séparément) :
+  * **Impacts sur les boucliers :** salves de parasites et crépitements (2,5 secondes).
+  * **Énergie critique :** bourdonnement de basse tension, distorsion par écrêtage doux et hauteur abaissée.
+  * **Voyage quantique :** balayage flanger/phaser par filtre en peigne et sifflement aigu.
+  * *Star Citizen 4.10 : le voyage quantique commence lorsque la vitesse OCR dans le référentiel de la planète ou du système stellaire dépasse 5 000 km/s sur deux captures consécutives, et se termine sur la ligne `Quantum Drive Arrived` de Game.log (solutions de repli : vitesse repassée sous 1 000 km/s, délai de 10 minutes, sortie du monde du jeu). Les motifs de journal des impacts sur les boucliers et de l'énergie critique ne sont pas vérifiés sur Star Citizen 4.10.*
+* **Délai de nettoyage :** le serveur supprime un canal d'interphone 5 minutes après que le dernier joueur a quitté le vaisseau.
 
-### 7. Superposition HUD et radar tactique 2D compatibles Vulkan
-* **Superposition Click-Through Win32 :** Une superposition HUD sans bordure affichant les connexions VoIP, les fréquences et les états de parole. Compatible Vulkan et DirectX (fonctionnant en mode fenêtré sans bordure).
-* **Personnaliseur de HUD interactif :** Permet de personnaliser en temps réel le thème (Aegis, Anvil, Drake, RSI, Origin), le positionnement (coins/centre) et la visibilité des composants (mini-radar, liste des haut-parleurs, en-tête de connexion) via les paramètres ou l'application compagnon.
-* **Indicateur d'état de l'interphone :** Affiche des avertissements tels que `⚡ INTERCOM: DEGRADED` (avec détails du sous-état comme `[Power Loss]`, `[Quantum]` ou `[Static Pop]`) sur l'affichage tête haute (HUD) lorsque la dégradation de l'interphone est active.
-* **Mini-radar tactique :** Comprend un radar HUD 2D aligné sur le cap qui affiche les joueurs parlant de manière relative, dessinant des anneaux sonores pulsés autour d'eux.
-* **Indicateurs d'élévation 3D :** Ajoute des flèches de direction verticales et des écarts de hauteur de pont (ex: `Bob (▲ 12m)`) à côté des icônes du radar lorsque la séparation verticale dépasse 2 mètres.
-* **Sous-titres parole-texte :** transcrit l'audio de radio/proximité entrant en sous-titres HUD localisés à l'aide d'un modèle Whisper léger et hors ligne (`ggml-tiny.bin`).
+### 7. Overlay HUD compatible Vulkan et radar tactique 2D
+* **Overlay Win32 transparent aux clics :** un overlay HUD sans bordure affichant les connexions VoIP, les canaux et qui parle (Star Citizen en mode fenêtré sans bordure).
+* **Personnalisation interactive du HUD :** thème (Aegis, Anvil, Drake, RSI, Origin), position et éléments visibles (mini-radar, liste des interlocuteurs, en-tête de connexion) depuis les paramètres ou l'application Companion.
+* **Indicateur d'état de l'interphone :** affiche `⚡ INTERCOM: STATIC BURST`, `⚡ INTERCOM: POWER LOSS` ou `⚡ INTERCOM: QUANTUM WAVE` tant qu'un effet d'interphone est actif.
+* **Mini-radar tactique :** un radar orienté selon votre cap montrant les joueurs que vous entendez en proximité, avec des anneaux pulsants autour de ceux qui parlent.
+* **Indicateurs d'élévation 3D :** affiche des flèches de direction verticale et des écarts de hauteur (par ex. `Bob (▲ 12m)`) lorsque la séparation verticale atteint 2 mètres ou plus.
+* **Sous-titres par reconnaissance vocale :** transcrit l'audio reçu en sous-titres sur le HUD avec un modèle Whisper hors ligne (`ggml-tiny.bin`).
+
 ### 8. Commandes vocales PTT mains libres
+* **Appuyer pour commander :** maintenir la **Touche de commande vocale (PTT)** coupe votre voix sortante et enregistre la commande ; au relâchement, elle est transcrite localement avec le modèle Whisper.
+* **Commandes prises en charge :** visière/casque, coupures du microphone, choix du canal radio, préréglages du changeur de voix, 34 commandes de vaisseau simulées, capture d'écran et macros vocales. La liste complète se trouve dans la [référence des commandes vocales](../doc/functionnalities.md#voice-commands-reference).
+* **Reconnaissance de mots-clés multilingue :** anglais, français, allemand, espagnol, portugais, japonais et chinois.
+* **Filtre de seuil de confiance :** un curseur écarte les correspondances peu fiables.
+* *Désactivé par défaut ; l'activation télécharge le modèle Whisper hors ligne (environ 75 Mo), dont la taille et l'empreinte SHA-256 sont vérifiées avant utilisation.*
 
-* **Commandes vocales PTT mains libres :** Maintenir la touche dédiée aux commandes vocales désactive temporairement les flux vocaux de proximité/radio sortants et met en mémoire tampon l'audio du micro. Au relâchement, la voix est transcrite localement via le modèle Whisper pour déclencher des actions du vaisseau :
-  * **Commandes prises en charge :** Bascule visière/casque, sourdine micro (proximité/radio/profil/tout), sélection du canal radio actif et préréglages du changeur de voix.
-  * **Correspondance de mots-clés multilingue :** Prise en charge dans 8 langues (anglais, français, allemand, espagnol, portugais, japonais et chinois).
-  * **Filtre de seuil de confiance :** Un curseur configurable permet de filtrer les correspondances à faible confiance ou les bruits de fond.
-  * *Désactivé par défaut ; l'activer lancera le téléchargement en arrière-plan du modèle de transcription hors ligne Whisper (~140 Mo) s'il n'est pas déjà présent.*
-  * **Liste de référence des commandes vocales :**
-    Voici la liste de toutes les commandes vocales PTT mains libres prises en charge, divisée en contrôles de l'application XuruVOIP et raccourcis clavier associés à Star Citizen :
-    
-    #### Contrôles de l'application XuruVOIP (Exclusifs à XuruVOIP)
-    Ces commandes contrôlent directement dans XuruVOIP l'état de votre casque/visière, la sourdine des canaux, les fréquences radio ou les modulations de voix :
-    * **Basculer casque/visière :** `visiere`, `casque`, `basculer la visiere`, `basculer le casque`, `toggle visiere`
-    * **Sourdine canal de proximité :** `muet proximite`, `couper proximite`, `silencer proximite`
-    * **Activer canal de proximité :** `activer proximite`, `retablir proximite`, `unmute proximite`
-    * **Sourdine canal radio :** `muet radio`, `couper radio`, `silencer radio`
-    * **Activer canal radio :** `activer radio`, `retablir radio`, `unmute radio`
-    * **Sourdine canal de profil :** `muet profil`, `couper profil`, `silencer profil`
-    * **Activer canal de profil :** `activer profil`, `retablir profil`, `unmute profil`
-    * **Sourdine microphone (Global) :** `couper tout`, `muet tout`, `couper micro`, `muet micro`
-    * **Activer microphone (Global) :** `activer tout`, `retablir tout`, `activer micro`, `unmute micro`
-    * **Changer de canal radio :** `changer de canal`, `canal vers`, `basculer sur le canal`, `canal` suivi du nom du canal (ex: *"changer de canal Alpha"*)
-    * **Modifier le profil du changeur de voix :** `modificateur de voix`, `profil de voix`, `modifier voix`, `voix` suivi d'un profil : `alien` (ou `extraterrestre`), `cyborg`, `robotic` (ou `robot`, `robotique`), `pitchshift` (ou `pitch shift`, `hauteur`, `pitch`), `none` (ou `off`, `normal`, `desactive`, `aucun`)
-    
-    #### Contrôles de vaisseau simulés (Associés à Star Citizen)
-    Ces commandes simulent des pressions de touches physiques sur votre PC pour déclencher des contrôles de Star Citizen :
-    * **Basculer l'alimentation du vaisseau :** `alimentation`, `basculer alimentation`, `allumer systemes`, `eteindre systemes`, `demarrer systemes`, `couper systemes`
-    * **Basculer les moteurs du vaisseau :** `moteurs`, `basculer moteurs`, `moteurs on`, `moteurs off`
-    * **Basculer les armes :** `armes`, `basculer armes`, `activer armes`, `desactiver armes`
-    * **Basculer les boucliers (ON/OFF) :** `boucliers`, `basculer boucliers`
-    * **Réinitialiser/Équilibrer les boucliers :** `reinitialiser boucliers`, `boucliers reset`, `equilibrer boucliers`
-    * **Basculer le mode VTOL :** `vtol`, `basculer vtol`
-    * **Activer le moteur quantique (Quantum) :** `quantique`, `moteur quantique`, `voyage quantique`
-    * **Basculer le régulateur de vitesse (Cruise Control) :** `croisiere`, `vitesse de croisiere`, `regulateur de vitesse`, `basculer croisiere`
-    * **Demander l'atterrissage / Ouvrir le hangar :** `demande d'atterrissage`, `demande atterrissage`, `ouvrir hangar`, `demander hangar`, `appeler atc`
-    * **Basculer les portes/rampes du vaisseau :** `portes`, `exterieur`, `ouvrir portes`, `fermer portes`, `ouvrir exterieur`, `fermer exterieur`, `basculer portes`
-    * **Dévier les boucliers vers l'avant :** `boucliers`, `boucliers avant`, `devier boucliers`, `boucliers devant`
-    * **Basculer le train d'atterrissage :** `train d'atterrissage`, `deployer train`, `rentrer train`, `train atterrissage`
-    * **Mode de Vol (SCM/NAV) :** `mode de vol`, `mode vol`, `navigation`, `mode navigation`
-    * **Mode Scan :** `mode scan`, `mode scanneur`, `scanneur`, `activer le scanneur`
-    * **Mode Minage :** `mode minage`, `activer minage`, `commencer le minage`, `minage`
-    * **Mode Recyclage :** `mode recyclage`, `mode salvage`, `commencer le recyclage`, `recyclage`
-    * **Puissance Max Armes :** `puissance armes`, `max armes`, `armes au maximum`, `energie aux armes`
-    * **Puissance Max Boucliers :** `puissance boucliers`, `max boucliers`, `boucliers au maximum`, `energie aux boucliers`
-    * **Puissance Max Moteurs :** `puissance moteurs`, `max moteurs`, `moteurs au maximum`, `energie aux moteurs`
-    * **Équilibrer l'Énergie :** `reinitialiser puissance`, `equilibrer puissance`, `energie equilibree`
-    * **Lancer Leurre :** `leurre`, `lancer leurre`, `lancer un leurre`
-    * **Lancer Brouillage (Paillettes) :** `brouillage`, `lancer brouillage`, `paillettes`, `lancer paillettes`
-    * **Basculer les phares :** `phares`, `lumiere`, `allumer phares`, `eteindre phares`, `lumiere vaisseau`
-    * **Cibler hostile le plus proche :** `cible hostile`, `hostile le plus proche`, `verrouiller hostile`
-    * **Cibler sous-système :** `cibler sous systeme`, `sous systeme`, `cibler moteurs`, `cibler boucliers`, `cibler armes`
-    * **Basculer mode cardan :** `mode cardan`, `basculer cardan`, `gimbal`
-    * **Épingler cible :** `epingler cible`, `sauvegarder cible`
-    * **Basculer mode découplé :** `mode decouple`, `decouple`, `basculer couplage`
-    * **Basculer G-Safe :** `g safe`, `securite g`, `basculer gsafe`
-    * **Basculer limiteur de vitesse :** `limiteur de vitesse`, `basculer limiteur`, `limite vitesse`
-    * **Augmenter leurres :** `augmenter leurres`, `plus de leurres`
-    * **Réinitialiser leurres :** `reinitialiser leurres`, `remettre les leurres`
-    * **Essuyer visière :** `essuyer visiere`, `nettoyer visiere`, `essuyer le casque`
-    * **Appeler la cible :** `appeler la cible`, `appeler vaisseau`
-
-### 9. Application compagnon et API REST
-* **Serveur Web HTTP local :** Héberge un tableau de bord local sur un port configurable (par défaut : `8891`, désactivé par défaut).
-* **Contrôleur Glassmorphic :** Se connecte à partir de téléphones ou d'écrans secondaires pour activer les sourdines, les cycles de canaux, les casques ou les changeurs de voix.
-* **API REST :** Expose les points de terminaison `GET /api/status` et `POST /api/action` pour les intégrations externes (y compris l'état de l'interphone et la simulation des pannes).
+### 9. Application Companion et API REST
+* **Serveur web HTTP local :** sert le tableau de bord sur un port configurable (`8891` par défaut, désactivé par défaut), uniquement sur `127.0.0.1` sauf si l'accès depuis le réseau local est activé.
+* **Accès depuis un téléphone :** sur activation explicite ; les appareils du réseau local doivent présenter le jeton d'accès de l'installation, inclus dans le QR code affiché par le client.
+* **Tableau de bord :** onglets Contrôles, HUD, Carte et Réseau, pour activer ou couper les micros, changer de canal, gérer le casque, le changeur de voix et plus encore depuis un téléphone ou un second écran.
+* **API REST :** `GET /api/status` et `POST /api/action`, avec l'en-tête `X-XuruVoip-Client` sur chaque requête ([API Companion](../doc/protocol.md#4-companion-api-local-http)).
 
 ### 10. Plugin Stream Deck
-* **Stream Deck Action Pack :** Présente 32 actions pour contrôler la sourdine du microphone, la sourdine audio, les visières de casque et les cycles de fréquence radio.
-* **Icônes de touches dynamiques :** Le plugin interroge chaque seconde l'API HTTP locale Companion du client (`/api/status`) et met à jour les graphismes des boutons (cyan actif ou ambre muet) pour refléter l'état actuel du client.
-* **Titre de la fréquence en direct :** Affiche les noms des chaînes radio actives directement sur les boutons physiques du Stream Deck.
+* **Pack d'actions Stream Deck :** 32 actions (28 touches et 4 molettes Stream Deck +) pour les coupures du microphone et de l'audio, le casque, les canaux radio, le PA, les appels, les bascules et la télémétrie.
+* **Icônes de touches dynamiques :** le plugin interroge chaque seconde l'API HTTP Companion locale du client et met à jour l'état des touches ; il s'exécute sur le même PC et n'a pas besoin de jeton d'accès.
+* **Titre de fréquence en direct :** affiche le nom du canal radio actif sur la touche.
 
 ### 11. Pont vocal Discord
-* **Relais audio bidirectionnel :** Relaye les communications entre un canal radio du serveur Go et un canal vocal Discord.
-* **Mappage des surnoms :** capture le discours Discord et mappe les identifiants SSRC aux surnoms du serveur.
-* **Suivi dynamique de la fréquence :** Déplace automatiquement la connexion vocale du pont Discord pour suivre et refléter le canal actif des leaders configurés ou des profils Command/Leader.
+* **Relais audio bidirectionnel :** relaie les communications entre un canal radio du serveur et un salon vocal Discord.
+* **Correspondance des pseudonymes :** affiche en jeu les interlocuteurs Discord avec leur pseudonyme sur le serveur Discord.
+* **Suivi dynamique de fréquence :** peut suivre le canal actif d'un leader configuré ou des joueurs ayant le profil Command/Leader.
 
-### 12. Radar de sécurité, de rotation des journaux et de toile d'administration
-* **Rotation quotidienne des journaux :** L'archiveur de journaux de démarrage ne conserve que les 5 journaux les plus récents.
-* **Tableau de bord d'administration :** Panneau d'administration Web en temps réel avec sécurité de verrouillage, limitation de débit et carte interactive 2D HTML5 Canvas Live Radar permettant aux administrateurs de zoomer, de faire un panoramique et de tracer l'historique des traces des joueurs.
+### 12. Sécurité, rotation des journaux et radar canvas d'administration
+* **Durcissement du serveur :** limitation de débit, verrouillage après échecs de connexion, nombre maximal de joueurs, files d'écriture par connexion, reprise après plantage, validation des entrées, et sessions d'administration qui expirent après 2 heures et sont révoquées lorsqu'un administrateur est supprimé ou change de mot de passe.
+* **Connexions de confiance :** TLS avec épinglage du certificat à la première utilisation[^tofu] dans le client, et négociation de version avant l'authentification.
+* **Rotation quotidienne des journaux :** archivage des journaux au démarrage, en ne conservant que les 5 plus récents.
+* **Tableau de bord d'administration :** panneau web d'administration en temps réel avec une carte radar 2D interactive (zoom, déplacement, traces des joueurs).
 
-### 13. Distorsion vocale due à la force G et à l'effort physique
-* **Indisponible depuis Star Citizen 4.10 :** Game.log ne contient plus de valeurs de force G ni d'endurance, l'option est donc grisée dans le client. L'effet lui-même est conservé et réagit toujours aux valeurs manuelles de la Companion App et du bouton rotatif Stream Deck.
-* **Tremolo et Pitch Shifting :** Sous des forces G élevées, le son du microphone sortant est modulé dynamiquement avec un trémolo LFO (4-10 Hz, jusqu'à 40 % de profondeur) et diminué (facteur : 1,0 jusqu'à 0,85) pour simuler une contrainte physique, une panne d'électricité ou des états de redout.
-* **Superposition de respiration lourde :** Superpose automatiquement les bruits de respiration/halètement aléatoires, ajustant la vitesse du cycle de respiration en fonction des niveaux d'endurance du joueur analysés en temps réel à partir de « Game.log ».
-* **Contrôles manuels/API :** Basculable via les paramètres du client et les curseurs de l'interface utilisateur Web de l'application Companion pour le jeu de rôle ou les tests simulés.
+### 13. Distorsion de la voix due aux forces G et à l'effort physique
+* **Indisponible depuis Star Citizen 4.10 :** `Game.log` ne contient plus les valeurs de force G ni d'endurance, ce paramètre est donc grisé dans le client. L'effet lui-même est conservé et réagit toujours aux valeurs manuelles de l'application Companion et de la molette Stream Deck.
+* **Trémolo et décalage de hauteur :** sous de fortes forces G, l'audio sortant est modulé par un trémolo (4 à 10 Hz, jusqu'à 40 % de profondeur) et abaissé en hauteur (de 1,0 à 0,85).
+* **Respiration haletante :** superpose un bruit de halètement/respiration qui suit le niveau d'effort.
 
 ### 14. Relais radio tactique et balises répéteurs multi-sauts
-* **Routage du signal multi-sauts :** Les joueurs peuvent activer le « Mode balise » pour agir comme une balise de répéteur radio. Si deux joueurs sont hors de portée radio directe (au-delà de 1 500 m), le client récepteur exécute l'algorithme du chemin le plus court de Dijkstra sur tous les répéteurs actifs de la zone.
-* **Dégradation de la qualité du pire saut :** Si un chemin multi-sauts existe en dessous de la limite de 8 000 m pour un seul saut, le système achemine la communication et applique le facteur de dégradation du pire saut (qualité du signal) au lieu de la distance totale en ligne droite, permettant ainsi des réseaux radio planétaires/orbitaux à longue portée.
-* **État WebSocket dynamique :** Les états des répéteurs actifs sont synchronisés en temps réel via le canal de contrôle WebSocket du serveur.
+* **Routage du signal multi-sauts :** les joueurs peuvent activer le mode balise (**Agir comme une balise répéteur radio**) pour servir de répéteur radio. Si deux joueurs sont hors de portée radio directe (au-delà de 1500 m), le client récepteur applique l'algorithme du plus court chemin de Dijkstra sur les répéteurs actifs.
+* **Dégradation selon le pire saut :** une transmission relayée (jusqu'à 8000 m) est dégradée selon son plus mauvais saut plutôt que selon la distance en ligne droite.
+* **État dynamique :** l'état des répéteurs est synchronisé via le WebSocket de position du serveur.
 
-### 15. Expédier le système de diffusion de sonorisation publique (PA)
-* **Diffusion audio à l'échelle du navire :** Les pilotes ou capitaines de navires à équipage multiple peuvent diffuser des annonces vocales à tous les membres d'équipage partageant le même « ContainerID » (navire) dans la même zone.
-* **PA DSP et Klaxon Chime :** Les transmissions PA contournent la proximité locale et les sourdines de la radio (sauf le volume principal/la sourdine), jouent en mono avec panoramique central, ajoutent une alerte carillon/klaxon bicolore de science-fiction et appliquent un filtre passe-bande et de réverbération pour mégaphone simulant l'acoustique intérieure d'un navire creux.
+### 15. Système de diffusion générale (PA) du vaisseau
+* **Diffusion audio à tout le vaisseau :** diffuse des annonces vocales à tous les membres d'équipage du même véhicule (`ContainerID`) et du même shard.
+* **DSP du PA et sonnerie klaxon :** les transmissions PA ignorent la proximité locale et les coupures radio, sont jouées au centre, commencent par un carillon science-fiction et utilisent un filtre de mégaphone avec la réverbération du vaisseau.
 
-### 16. Télémétrie de matériel externe (Sim-Pit UDP Sync)
-* **Synchronisation UDP en temps réel :** Le client diffuse ses états de VoIP et de casque au format JSON vers `127.0.0.1:8895` toutes les 100 ms.
-* **Intégration matérielle :** Permet aux constructeurs de cockpits d'intégrer des LED physiques, des boutons ou des indicateurs réagissant aux communications.
+### 16. Télémétrie pour matériel externe (synchronisation UDP de sim-pit)
+* **Synchronisation UDP en temps réel :** lorsqu'elle est activée, le client diffuse toutes les 100 ms ses états VoIP et de casque en JSON vers `127.0.0.1:8895` (port configurable).
+* **Contenu de la télémétrie :** états d'émission (`IsTransmittingProximity`, `IsTransmittingRadio`), états de réception (`IsReceivingProximity`, `IsReceivingRadio`), état de la visière (`HelmetVisorDown`), canal actif et zone actuelle.
+* **Prêt pour l'intégration matérielle :** pour des LED Arduino, des voyants de sim-pit et d'autres matériels personnalisés.
 
-### 17. Simulation de densité de l'atmosphère planétaire
-* **Échelle de portée :** La portée des voix de proximité s'adapte à la densité atmosphérique de la planète ou lune (par exemple, atténuation 3,5x plus rapide sur Cellin).
-* **Mufflement :** Applique un filtre passe-bas aux voix à l'extérieur dans les atmosphères minces, contourné automatiquement dans les intérieurs pressurisés.
+### 17. Simulation de la densité de l'atmosphère planétaire
+* **Adaptation de la portée sonore :** les portées de proximité sont ajustées selon la densité de l'atmosphère planétaire (par ex. décroissance 3,5x plus rapide sur Cellin, 0,75x plus lente sur Crusader), d'après le nom de la zone.
+* **Étouffement en atmosphère ténue :** à l'extérieur, sur les lunes à atmosphère ténue, les voix sont étouffées par un filtre passe-bas (par ex. 800 Hz sur Cellin).
+* **Exception en intérieur pressurisé :** ignorée dans les cabines de vaisseau, les installations et les stations. Désactivé par défaut.
 
-### 18. Enregistreur vocal Post-Op & Portail AAR
-* **Conteneur Ogg/Opus sans surcharge :** Enregistre les paquets Opus directement dans des fichiers `.ogg` lisibles par le navigateur, sans transcodage serveur.
-* **Timeline Canvas interactive :** Permet aux administrateurs de visualiser, lire et supprimer les enregistrements vocaux des missions sur le portail d'administration.
+### 18. Enregistreur vocal post-opération et portail AAR
+* **Conteneur Ogg/Opus sans surcoût :** enregistre directement les paquets Opus dans des fichiers `.ogg` lisibles par un navigateur, sans transcodage côté serveur.
+* **Enregistrement ciblé par l'administrateur :** n'enregistre que les cibles de proximité, de canal radio ou de profil activées depuis le portail d'administration (nécessite `XURUVOIP_ENABLE_AAR_RECORDING=1`).
+* **Chronologie d'activité canvas :** affiche les périodes d'émission sur une chronologie ; les administrateurs peuvent écouter ou supprimer les extraits.
 
-### 19. Système d'appel et de hailing de vaisseau à vaisseau
-* **Appel de cockpit à cockpit :** Établit un canal vocal privé entre vaisseaux dans une limite de 5 000 m.
-* **Streaming mains libres :** Active automatiquement la transmission vocale VAD pendant l'appel, contournant les touches PTT standard.
-* **Carillons réalistes :** Synthétise des signaux de numérotation, de sonnerie et de connexion/déconnexion réalistes via NAudio.
+### 19. Système d'appel (hail) de vaisseau à vaisseau
+* **Appels privés :** appels privés directs entre joueurs situés à moins de 5 000 m (même shard, même zone ou même référentiel planète/système).
+* **Voix mains libres pendant l'appel :** la voix est envoyée automatiquement pendant les appels, sans push-to-talk.
+* **Tonalités d'appel :** tonalité de numérotation, sonnerie, tonalités de connexion et de déconnexion synthétisées.
 
-### 20. Traduction des sous-titres du HUD de la visière
-* **Traducteur dynamique :** Traduit les flux vocaux étrangers en temps réel en utilisant des dictionnaires militaires/de vol pour 7 langues.
-* **Préfixe HUD :** Affiche le texte traduit sur le HUD de la visière, préfixé par `[SOURCE -> CIBLE]`.
-* **Chargeur Whisper à la demande :** Télécharge automatiquement le modèle Whisper (~75 Mo) en arrière-plan lors de l'activation si nécessaire.
+### 20. Sous-titres traduits en temps réel sur le HUD de la visière
+* **Traducteur de phrases dynamique :** traduit entre 7 langues les phrases militaires et de vol courantes des voix reçues.
+* **Préfixe des sous-titres HUD :** affiche le texte traduit sur le HUD, précédé de `[FROM -> TO]`.
+* **Chargement de Whisper à la demande :** télécharge le modèle Whisper en arrière-plan si nécessaire.
 
-### 21. Audio spatial HRTF binaural
-* **Simulation d'oreille physique :** Simule la forme de l'oreille humaine et les effets d'ombre de la tête en utilisant l'ITD (Interaural Time Difference) et l'atténuation passe-bas ILD (Interaural Level Difference).
-* **Compatibilité stéréo :** Offre des repères audio 3D haute fidélité sur des écouteurs stéréo standard sans nécessiter de matériel de son surround.
+### 21. Audio spatial binaural HRTF
+* **Simulation physique des oreilles :** simule l'effet d'ombre de la tête à l'aide de l'ITD (différence interaurale de temps) et d'une atténuation passe-bas ILD (différence interaurale de niveau).
+* **Compatibilité stéréo :** indices audio 3D avec un casque stéréo standard.
 
-### 22. Spectrogramme 3D du HUD de la visière
-* **Superposition de télémétrie FFT :** Calcule des transformées de Fourier rapides (FFT) Radix-2 à 64 points en temps réel sur les flux vocaux des haut-parleurs entrants.
-* **Visualisation dynamique du HUD :** Regroupe les fréquences audio en 8 bandes spectrales à côté des haut-parleurs actifs sur le HUD Vulkan/DX, avec un déclin fluide.
+### 22. Spectrogramme 3D sur le HUD de la visière
+* **Télémétrie FFT en overlay :** calcule en temps réel des FFT sur 64 points des voix reçues.
+* **Visualisation dynamique sur le HUD :** affiche 8 bandes spectrales à côté des interlocuteurs actifs sur le HUD.
 
-### 23. Commandes de vaisseau activées par la voix
-* **Traduction de la parole en raccourcis clavier :** Écoute les commandes vocales (par exemple, "open doors") et les associe à des dictionnaires localisés dans 8 langues.
-* **Simulations de touches matérielles directes :** Simule des pressions physiques sur les touches avec l'API Win32 de bas niveau `keybd_event` (touches maintenues enfoncées pendant 50 ms pour une capture fiable du jeu, prenant en charge les modificateurs).
+### 23. Commandes de vaisseau à la voix
+* **Traduction de la parole en touches :** compare les commandes vocales (par ex. « open doors ») à des dictionnaires en 7 langues.
+* **Frappes directes :** simule des appuis de touches avec l'API Win32 `keybd_event` (maintenus 50 ms, avec modificateurs), en utilisant les touches définies dans l'onglet **Raccourcis**.
 
-### 24. Lecture AAR 3D côté serveur
-* **Journalisation des coordonnées :** Le serveur enregistre les coordonnées et les zones du joueur dans un fichier `<session_id>_positions.jsonl` toutes les 500 ms.
-* **Relecture WebGL 3D synchronisée :** Visualise la trajectoire 3D du joueur et les anneaux d'impulsion de parole sur une carte interactive Three.js WebGL 3D avec panoramique, zoom et rotation à la souris, entièrement synchronisée avec l'audio Ogg/Opus enregistré.
+### 24. Relecture 3D des AAR côté serveur
+* **Journalisation des coordonnées :** pendant l'enregistrement, le serveur consigne toutes les 500 ms les coordonnées et les zones des joueurs dans un fichier `<session_id>_positions.jsonl`.
+* **Relecture 3D WebGL synchronisée :** affiche le trajet 3D et les impulsions de parole dans une vue Three.js interactive, synchronisée avec l'audio enregistré.
 
-### 25. Visionneuse de journaux de sous-titres audio intégrée
-* **Console WPF TabControl :** Remplace le panneau de console d'application statique par un contrôle d'onglet élégant et de style science-fiction.
-* **Historique des sous-titres :** Affiche une liste chronologique des 30 derniers sous-titres de transcription vocale et commandes vocales hors ligne avec horodatage et métadonnées de l'expéditeur.
+### 25. Visionneuse intégrée de l'historique des sous-titres
+* **Onglet des sous-titres :** la console de la fenêtre principale comporte un onglet **SOUS-TITRES AUDIO** à côté de la console système.
+* **Historique des sous-titres :** liste jusqu'à 30 sous-titres et commandes vocales passés, avec leur horodatage et leur émetteur.
 
 ### 26. Assistant de calibration des commandes vocales Whisper
-* **Simulation supprimée :** L'activation du mode de calibration bloque les simulations de touches et les actions du ViewModel C#, vous permettant de tester les commandes vocales en toute sécurité.
-* **Correspondances en temps réel :** Affiche le texte transcrit, le pourcentage de confiance et l'action correspondante directement dans l'onglet des paramètres à mesure que vous parlez.
+* **Simulation neutralisée :** pendant la calibration, les frappes simulées et les actions du client sont bloquées, ce qui permet de tester les commandes sans risque.
+* **Correspondances en temps réel :** affiche le texte transcrit, le score de confiance et la commande reconnue dans la fenêtre des paramètres.
 
-### 27. Mode Chuchotement (Whisper Mode) avec limite de proximité de 10m
-* **Portée de proximité de 10m :** Limite dynamiquement la portée à 10,0m sur le client et le serveur pour chuchoter discrètement.
-* **DSP de chuchotement optimisé :** Force le VAD en mode de haute qualité (HighQuality), amplifie le gain de capture de +6dB (2,0x) et applique un filtre passe-haut de 400Hz pour éliminer les bruits de fond.
-* **Alerte HUD de visière :** Le statut affiche « (Chuchoter) » à côté de l'icône du micro sur l'overlay HUD lorsque le mode est actif. Activé via le raccourci Alt + W.
+### 27. Mode Chuchotement (communications furtives) limité à 10 m
+* **Portée de proximité de 10 m :** limite la portée de proximité à **10,0 m** côté client et côté serveur.
+* **DSP optimisé pour le chuchotement :** passe le VAD dans son mode haute qualité, augmente le gain de capture de **+6 dB (2,0x)** et applique un **filtre passe-haut à 400 Hz**.
+* **Activation :** raccourci global **Alt + W** (configurable), les paramètres, l'application Companion ou le Stream Deck ; le journal d'événements confirme le changement.
 
-### 28. Capture d'écran en jeu déclenchée par la voix
-* **Commande de capture mains libres :** Reconnaît les phrases clés localisées (ex: « capturer ecran ») pour déclencher la capture via le modèle Whisper hors ligne.
-* **Capture du client actif :** Détecte la fenêtre active de Star Citizen et effectue une capture à l'aide de GDI+ CopyFromScreen.
-* **Enregistrement et flash HUD :** Enregistre au format PNG dans le dossier local /Screenshots et fait clignoter une bordure verte à 2Hz pendant 3 secondes sur le HUD.
+### 28. Capture d'écran en jeu déclenchée à la voix
+* **Commande de capture mains libres :** reconnaît les commandes de capture d'écran localisées (par ex. en anglais `"take screenshot"`, en français `"capturer ecran"`).
+* **Capture de la fenêtre active :** capture la fenêtre de Star Citizen avec la méthode GDI+ `CopyFromScreen`.
+* **Enregistrement et flash HUD :** enregistre des fichiers PNG dans le dossier `Screenshots` situé à côté de l'exécutable du client et fait clignoter une bordure verte sur l'overlay HUD.
 
-### 29. Indicateur de saturation du microphone sur le HUD
-* **Contrôle de sur-gain en temps réel :** Surveille les échantillons du microphone avant tout traitement dans le thread audio.
-* **Alerte de maintien de crête de 800ms :** Reste actif pendant 800ms après la détection d'un échantillon atteignant les limites 16 bits (>32767 ou <-32768).
-* **Bannière d'alerte HUD :** Fait clignoter une bordure rouge avec le message « 🎙️ SATURATION / CLIPPING » à 2Hz sur le HUD de la visière.
+### 29. Indicateur de saturation du microphone sur le HUD de la visière
+* **Détection de surcharge en temps réel :** examine les échantillons capturés avant l'écrêtage.
+* **Maintien de 800 ms :** reste actif 800 ms après qu'un échantillon a atteint les limites 16 bits.
+* **Alerte sur l'overlay HUD :** affiche une bordure rouge autour de l'overlay HUD tant qu'il est actif (et `CLIP!` sur la touche de commande vocale du Stream Deck).
 
-### 30. Silencieux radio (Squelch) et générateur de tonalité personnalisés
-* **Menu déroulant restauré :** Restaure le choix des profils de carillon PTT (Militaire, Industriel, Extraterrestre, Vintage, Personnalisé) dans les paramètres.
-* **Paramètres de synthèse :** Ajoute des curseurs pour la fréquence, la durée et l'enveloppe avec un concepteur interactif (forme d'onde, canevas graphique et bouton d'aperçu de sifflet d'écoute).
+### 30. Squelch radio et générateur de tonalités personnalisés
+* **Profils de bips :** profils de bips radio Military, Industrial, Alien, Vintage et Custom.
+* **Paramètres synthétisés :** curseurs pour la fréquence de la tonalité, sa durée et la durée du squelch, ainsi qu'un concepteur de bips personnalisé (forme d'onde, balayage de fréquence, attaque/déclin).
 
-### 31. Mode de diagnostic par retour vocal local (Loopback)
-* **Test de latence :** Option permettant de renvoyer l'audio capturé du microphone vers le tampon de lecture.
-* **Délai d'insertion de 200ms :** Tamponne l'audio et applique un délai de 200ms pour simuler la latence réseau et éviter les retours Larsen.
+### 31. Mode de diagnostic par retour de voix local
+* **Mode de test de latence :** renvoie le son traité de votre microphone dans votre casque.
+* **Délai de 200 ms :** le rejoue avec un délai de 200 ms pour simuler la latence réseau et éviter l'effet Larsen.
 
-### 32. Thème OLED haute visibilité pour l'application compagnon
-* **Mode noir absolu :** Propose un thème noir pur (#000000) dans l'application compagnon pour économiser de la batterie et améliorer la lisibilité.
-* **Persistance du thème :** Enregistre la préférence dans le stockage local du navigateur (localStorage).
+### 32. Thème OLED à contraste élevé de l'application Companion
+* **Mode noir absolu :** fait passer le tableau de bord Companion sur un thème noir uni (`#000000`).
+* **Mémorisation du thème :** enregistre le choix dans le `localStorage` du navigateur.
 
----
+### 33. DSP de noise gate
+* **Seuil RMS :** rend silencieuses les trames audio capturées sous un seuil configurable (-45 dB par défaut) avant la transmission.
 
-### 33. DSP de suppression de bruit (Noise Gate)
-* **Seuil RMS de suppression :** Analyse l'amplitude Root-Mean-Square (RMS) des trames de capture audio. Supprime et met à zéro les trames inférieures à un seuil réglable (ex. -45 dB) avant transmission réseau pour éliminer les bruits de fond.
+### 34. Mode verrouillé du push-to-talk (PTT)
+* **Émission en bascule :** un appui sur la touche PTT ouvre l'émission jusqu'à ce que la même touche soit de nouveau pressée.
 
-### 34. Mode de verrouillage PTT (PTT Latch)
-* **Verrouillage d'émission :** Active la transmission vocale par simple pression sur la touche PTT et ignore le relâchement, gardant le canal ouvert jusqu'à une nouvelle pression.
+### 35. Relais d'accessibilité par synthèse vocale (TTS)
+* **Synthèse vocale locale :** lit à voix haute les sous-titres et les annonces d'appel, localement, avec la synthèse vocale de Windows.
+* **Chat du jeu :** n'est plus disponible depuis Star Citizen 4.10 (les messages de chat ne sont pas écrits dans Game.log).
 
-### 35. Relais d'accessibilité de synthèse vocale (TTS)
-* **Synthèse vocale locale :** Lit les sous-titres, alertes système et messages de chat en jeu localement à l'aide de l'API Windows Speech Synthesis, respectant la vie privée de l'utilisateur.
-* **Chat du jeu :** plus disponible depuis Star Citizen 4.10 (les messages de chat ne sont pas écrits dans Game.log). Les annonces d'appel et les sous-titres vocaux sont toujours lus à voix haute.
+### 36. Exécuteur de séquences de macros vocales
+* **Éditeur visuel de macros :** un onglet des paramètres (**Macros Vocales**) pour créer des macros, enregistrer des touches simulées, réordonner les étapes et définir les délais entre elles. Deux macros intégrées : « prepare for landing » et « prepare for combat ».
 
-### 36. Exécuteur de macros de commandes vocales
-* **Simulateur de touches complexes :** Créateur visuel de macros pour gérer les commandes vocales, réordonner les étapes, enregistrer interactivement des combinaisons de touches et définir des délais.
+### 37. Sonneries d'appel propres à chaque constructeur
+* **Ambiances sonores des constructeurs :** sonneries d'appel synthétisées dans le style d'Aegis, Anvil, Drake, Origin et RSI.
 
-### 37. Profils de sonnerie d'appel par constructeur
-* **Acoustique immersive :** Génère des sonneries de hailing cockpit personnalisées représentant les constructeurs de vaisseaux (Aegis, Anvil, Drake, Origin, RSI) par synthèse mathématique NAudio.
+### 38. Assistant interactif de calibration audio
+* **Non disponible dans l'interface actuelle du client :** les fonctions d'enregistrement et de lecture de 5 secondes existent dans le moteur audio, mais la fenêtre des paramètres ne comporte aucun bouton pour les lancer.
 
-### 38. Assistant de calibration audio interactif
-* **Enregistrement de test local :** Enregistre un tampon microphone de 5 secondes et le rejoue localement avec tous les effets de voix et filtres DSP appliqués pour le réglage.
+### 39. Graphique réseau de l'application Companion
+* **Diagnostic réseau :** trace la latence, la gigue, la perte de paquets et une estimation de la force du signal à partir du dernier diagnostic, avec un bouton pour en lancer un nouveau.
 
-### 39. Graphique RSSI de l'application compagnon
-* **Diagnostics en temps réel :** Hub de diagnostics actifs traçant la latence, la gigue, les pertes de paquets et le RSSI avec un bouton de test qui dessine des lignes de balayage sur le graphique web.
-
-### 40. Moteur de commande vocale par mot d'activation
-* **Déclenchement mains libres :** Utilise Whisper en mode local pour transcrire et exécuter automatiquement des commandes vocales après détection d'un mot d'activation (ex. « computer »).
+### 40. Moteur de mot d'activation vocal
+* **Activation mains libres :** exécute une commande vocale lorsque votre parole transcrite commence par un mot d'activation (`aegis`, `computer`, `ordinateur` ou `computadora`).
 
 ---
 
-## 🎮 Répartition de l'onglet Paramètres du client XuruVoip
+## 🛠️ Installer le client
 
-La fenêtre des paramètres WPF est structurée en six catégories de configuration :
-1. **Général** : configurez les langues, suivez les fichiers `Game.log`, activez/configurez la journalisation générale des fichiers et activez/configurez le **serveur HTTP et le port de l'application Companion** locaux.
-2. **Connexion** : modifiez l'adresse IP du serveur cible, la position et les ports audio, le nom d'utilisateur, le mot de passe utilisateur et le mot de passe du serveur.
-3. **Position** : basculez la source de localisation ("OCR Screen Scanner" ou "Game.log Reader (GRTPR)"), configurez les index du moniteur, les zones de recadrage, les intervalles OCR et prévisualisez le texte de coordonnées en direct. Le lecteur Game.log ne fonctionne qu'avec Star Citizen 4.9 et antérieur (la 4.10 n'écrit plus les coordonnées du joueur dans le log) ; l'OCR est la source par défaut. L'option **Confirmer la position avec Game.log** (activée par défaut) envoie le shard du serveur de jeu pour que les joueurs de shards différents ne soient pas en proximité, et efface la position 10 secondes après avoir quitté le monde du jeu. L'audio de proximité fonctionne sans Game.log.
-4. **Audio** : choisissez le matériel d'entrée/sortie, ajustez les gains en dB, sélectionnez le mode de transmission (PTT vs VAD), configurez les seuils VAD, activez **Activer l'audio spatial 3D**, configurez la dégradation radio, les carillons locaux synthétisés, le modulateur de visière et sélectionnez les préréglages **Voice Changer**.
-5. **Touches de raccourci** : associez les touches au PTT de proximité, au PTT radio, au profil PTT, à la visière du casque, au cycle de canal radio et aux commutateurs de sourdine de microphone et de canal audio individuels.
-6. **Superposition** : activez la superposition du HUD, définissez l'emplacement des coins, activez le **Mini-radar tactique** (avec portée maximale configurable) et activez les **Légendes parole-texte** en temps réel.
+Configuration requise : Windows 10 ou 11 (x64). Le [Guide du client](../doc/client_guide.md#-installing-the-client) détaille les étapes, y compris le déblocage des fichiers non signés.
+
+* **winget (versions finales uniquement) :** `winget install XuruDragon.XuruVOIPClient`
+* **Installeur MSI :** `XuruVoipClient-win-x64.msi` depuis la [page des versions][releases].
+* **ZIP portable :** `XuruVoipClient-win-x64.zip` depuis la [page des versions][releases].
+* **Depuis les sources :** installez le SDK .NET 9, puis exécutez `dotnet run` dans le dossier `client`.
+
+Les préversions (par exemple 1.0.0-RC2) ne sont disponibles qu'en MSI et en ZIP. Chaque version est livrée avec un fichier `SHA256SUMS` et une attestation de provenance de build.
+
+Après l'installation, ouvrez **Paramètres** : la [vue d'ensemble de la fenêtre des paramètres](../doc/client_guide.md#️-settings-window-overview) présente les dix onglets, et la section [Suivi de position](../doc/client_guide.md#-position-tracking-star-citizen-410) explique la configuration OCR requise sur Star Citizen 4.10.
 
 ---
 
 ## 🖥️ Serveur XuruVoip (Go)
 
-Le serveur coordonne les positions des joueurs, gère l'authentification sécurisée et achemine dynamiquement les paquets audio en fonction de la distance spatiale et des canaux radio.
+Le serveur coordonne les positions des joueurs, les authentifie et achemine les paquets audio selon la distance, les shards, les zones et les canaux radio.
 
-### Principales fonctionnalités
+### Fonctionnalités clés
 
-* **Contrôle de proximité côté serveur** : relaie dynamiquement l'audio de proximité uniquement aux joueurs à portée (50 m par défaut ou 5 m en mode chuchoté).
-* **Configuration spatiale** : option basculable côté serveur (`XURUVOIP_SPATIAL_AUDIO` dans `.env`) qui détermine si les coordonnées ou uniquement la distance doivent être envoyées aux clients.
-* **Routage radio multicanal** : permet aux joueurs d'écouter plusieurs chaînes radio simultanément tout en transmettant sur leur canal actif.
-* **Système de profil audio** : attribue des effets audio (par exemple, filtre radio, écho) aux lecteurs.
-* **SQLite Persistence** : stocke les préférences des canaux des joueurs et les mappages de profils lors des redémarrages du serveur.
-* **Sécurité anti-contournement** : interdit les fauteurs de troubles par nom d'utilisateur, adresse IP et empreinte matérielle (HWID/MachineGuid) pour empêcher l'esquive des interdictions.
-* **Portail d'administration Web** : interface Web sécurisée (HTTPS/WebSockets) pour les tableaux de bord en temps réel, la diffusion de journaux, la configuration des canaux/profils et la gestion des interdictions.
-* **Carte radar d'administration du serveur** : radar de lecteur en temps réel 2D HTML5 Canvas intégré au tableau de bord d'administration, prenant en charge le panoramique par clic-glisser, le zoom avec la molette de la souris, le filtrage de zone active, les sentiers de randonnée historiques des joueurs (fil d'Ariane) et les anneaux d'ondes sonores concentriques pulsés en direct autour des joueurs qui parlent.
-* **Rotation du journal de démarrage** : vérifie le journal du serveur (`xuruvoip.log`) au démarrage. Si le fichier journal contient des entrées d'un jour précédent, il est converti en « xuruvoip.YYYY-MM-DD.log ». Le serveur conserve uniquement les 5 fichiers pivotés les plus récents et supprime les plus anciens pour éviter une utilisation excessive du disque.
+* **Contrôle de la proximité côté serveur :** ne relaie l'audio de proximité qu'aux joueurs à portée (50 m, ou 10 m en mode Chuchotement) sur le même shard et dans la même zone ou le même référentiel planète/système.
+* **Configuration spatiale :** `XURUVOIP_SPATIAL_AUDIO` détermine si les positions des interlocuteurs ou seulement les distances sont envoyées aux clients.
+* **Routage radio multicanal :** les joueurs écoutent plusieurs canaux radio tout en émettant sur leur canal actif.
+* **Système de profils audio :** attribue des profils audio aux joueurs.
+* **Persistance SQLite :** conserve les comptes, les canaux, les profils et les bannissements entre les redémarrages.
+* **Sécurité anti-contournement :** bannissements par nom d'utilisateur, par IP et par empreinte matérielle (HWID/MachineGuid).
+* **Portail web d'administration :** portail HTTPS avec tableau de bord en direct, journaux, gestion des canaux et des profils, bannissements, carte radar 2D et enregistrements AAR.
+* **Rotation des journaux au démarrage :** renomme `xuruvoip.log` en `xuruvoip.YYYY-MM-DD.log` au démarrage lorsqu'il contient des entrées d'un jour précédent, en conservant les 5 fichiers les plus récents.
 
-### Configuration du serveur (`.env`)
+### Démarrage rapide
 
-Au premier démarrage, le serveur génère automatiquement un fichier `.env` contenant ces valeurs par défaut :```env
-# BIND IP address and server ports
-# Leave IP empty to listen on all interfaces (0.0.0.0)
-XURUVOIP_SERVER_IP=
-XURUVOIP_PORT=8888
-XURUVOIP_AUDIO_PORT=8889
-XURUVOIP_DATA_DIR=.
+1. Téléchargez `xuruvoip-server-windows-x64.exe` ou `xuruvoip-server-linux-x64` depuis la [page des versions][releases] (vérifiez-le avec `SHA256SUMS`).
+2. Lancez-le une première fois : il crée le fichier de paramètres `.env`, la base de données et un certificat TLS auto-signé, puis affiche le compte administrateur principal et l'empreinte du certificat.
+3. Ouvrez les ports : TCP `8888` (positions et portail d'administration), UDP `8888` (diagnostic réseau) et UDP `8889` (audio).
+4. Communiquez aux joueurs votre adresse, le port et le mot de passe du serveur (`XURUVOIP_SERVER_PASSWORD` dans `.env`, sauf si le serveur est public).
+5. Ouvrez le portail d'administration à l'adresse `https://<server>:8888/admin`.
 
-# Maximum Server Capacity (can be higher, depends on server performances)
-XURUVOIP_MAX_PLAYERS=500
+Le [Guide de configuration du serveur](../doc/server_guide.md) couvre :
+* [L'exécution en tant que service Linux (systemd)](../doc/server_guide.md#running-as-a-linux-service-systemd) avec l'unité durcie `server/xuruvoip.service` (utilisateur dédié `xuruvoip`, données dans `/var/lib/xuruvoip`), et [en tant que service Windows (NSSM)](../doc/server_guide.md#running-as-a-windows-service-nssm).
+* [Le fichier de paramètres `.env`](../doc/server_guide.md#️-step-2-customizing-settings-the-env-file) avec chaque clé et sa valeur par défaut.
+* [La configuration du pont vocal Discord](../doc/server_guide.md#️-step-3-setting-up-the-discord-voice-bridge).
+* [La compilation depuis les sources](../doc/server_guide.md#building-from-source) (Go 1.26).
 
-# Spatial Audio (1 = enabled and transmits coordinates, 0 = disabled and transmits distance only)
-XURUVOIP_SPATIAL_AUDIO=1
-
-# Public Server Settings (1 = players will not need to enter the server password to connect, 0 = required)
-XURUVOIP_PUBLIC_SERVER=0
-
-# Server Password / Token for player connections (only if public server is disabled)
-XURUVOIP_SERVER_PASSWORD=auto_generated_32_chars_token
-
-# Admin Server Password / Token for the admin portal page (https://[XURUVOIP_SERVER_IP]:[XURUVOIP_PORT]/admin)
-XURUVOIP_ADMIN_SERVER_PASSWORD=auto_generated_32_chars_token
-
-# Verbose logging level (0 = none, 1 = default, 2 = global frames per type, 3 = detailed channels/profiles)
-XURUVOIP_VERBOSE_LOGS=1
-
-# Security Settings (Rate Limiting and IP Lockout)
-XURUVOIP_LIMIT_RATE_POS=50.0
-XURUVOIP_LIMIT_BURST_POS=100
-XURUVOIP_LIMIT_RATE_AUDIO=60.0
-XURUVOIP_LIMIT_BURST_AUDIO=120
-
-XURUVOIP_LOCKOUT_ATTEMPTS=5
-XURUVOIP_LOCKOUT_WINDOW=60
-XURUVOIP_LOCKOUT_DURATION=600
-
-# Dynamic Intercom and Immersion features (1 = enabled, 0 = disabled)
-XURUVOIP_ENABLE_INTERCOM=1
-XURUVOIP_ENABLE_EVA_MUTING=1
-XURUVOIP_ENABLE_RADIO_REPEATERS=1
-XURUVOIP_ENABLE_SHIP_PA=1
-
-# Discord Voice Bridge Settings (1 = enabled, 0 = disabled)
-XURUVOIP_ENABLE_DISCORD_BRIDGE=1
-XURUVOIP_DISCORD_TOKEN=your_discord_bot_token
-XURUVOIP_DISCORD_GUILD_ID=your_discord_guild_id
-XURUVOIP_DISCORD_CHANNEL_ID=your_discord_channel_id
-XURUVOIP_DISCORD_BRIDGE_CHANNEL=General
-```
-### 🎛️ Guide de configuration du pont vocal Discord
-
-Pour relier un canal radio du serveur Go local à un canal vocal Discord, suivez ces étapes de configuration :
-
-1. **Créez une application Discord Bot :**
-   * Visitez le [Portail des développeurs Discord](https://discord.com/developers/applications) et connectez-vous.
-   * Cliquez sur **Nouvelle application**, donnez-lui un nom (par exemple, « XuruVOIP Bridge ») et cliquez sur **Créer**.
-   * Accédez à l'onglet **Bot** dans la barre latérale gauche, cliquez sur **Réinitialiser le jeton** et copiez le **Bot Token** généré. Collez-le sous le nom « XURUVOIP_DISCORD_TOKEN » dans le fichier « .env » de votre serveur.
-   * Sous **Privileged Gateway Intents** sur la même page du bot, activez **Message Content Intent** (obligatoire pour lire des commandes spécifiques).
-
-2. **Invitez le bot sur votre serveur Discord :**
-   * Accédez à l'onglet **OAuth2**, puis sélectionnez **Générateur d'URL**.
-   * Sous **Scopes**, cochez « bot » et « applications.commands ».
-   * Sous **Autorisations du robot**, sélectionnez les privilèges suivants :
-     * *Autorisations générales :* « Afficher les chaînes »
-     * *Autorisations de texte :* « Envoyer des messages »
-     * *Autorisations vocales :* « Se connecter », « Parler », « Utiliser l'activité vocale »
-   * Copiez l'URL générée en bas de la page, collez-la dans un navigateur Web, sélectionnez votre serveur Discord cible (guilde) et cliquez sur **Autoriser**.
-
-3. **Obtenir les identifiants du serveur (guilde) et des canaux vocaux :**
-   * Ouvrez Discord, accédez à **Paramètres utilisateur** -> **Avancé** et activez le **Mode développeur**.
-   * Cliquez avec le bouton droit sur l'icône de votre serveur Discord dans la liste des serveurs et sélectionnez **Copier l'ID du serveur** (il s'agit de votre identifiant de guilde). Collez-le sous `XURUVOIP_DISCORD_GUILD_ID` dans `.env`.
-   * Cliquez avec le bouton droit sur le canal vocal Discord cible auquel vous souhaitez que le bot rejoigne et sélectionnez **Copier l'ID du canal**. Collez-le sous `XURUVOIP_DISCORD_CHANNEL_ID` dans `.env`.
-
-4. **Canal radio du serveur Map Go :**
-   * Configurez `XURUVOIP_DISCORD_BRIDGE_CHANNEL` avec le nom exact du canal radio que vous souhaitez ponter (par exemple `Général`, `Bravo`, `Alpha`, etc.). Tout audio transmis sur la fréquence radio de ce serveur Go sera diffusé de manière bidirectionnelle sur le canal vocal Discord !
-
-### Construire le serveur à partir des sources
-
-####Linux```bash
-cd server
-
-
-GOOS="linux" GOARCH="amd64" go build .
-# a "server" linux binary will be created in the current directory
-```
-#### Fenêtres```powershell
-cd server 
-
-$env:GOOS="windows"
-$env:GOARCH="amd64"
-go build .
-# a "server.exe" windows binary will be created in the current directory
-```
-### Exécution du serveur
-
-#### De la source :```bash
-cd server
-go run .
-```
-#### Depuis le binaire :
-##### Fenêtres```powershell
-.\server.exe
-```
-#####Linux```bash
-./server
-```
-### 🖥️ Configuration et déploiement de serveurs sans tête
-
-Pour les installations sans tête permanentes et prêtes pour la production, le serveur doit s'exécuter en tant que démon/service système en arrière-plan qui démarre automatiquement au démarrage et redémarre en cas de panne.
-
-#### 1. Configuration du réseau et du pare-feu
-Assurez-vous que les ports entrants définis dans votre fichier `.env` sont ouverts sur votre pare-feu hôte. Valeurs par défaut : `8888` en TCP pour les positions et le portail admin, `8888` en UDP pour les diagnostics réseau, et `8889` en UDP pour l'audio spatial :
-* **Linux (UFW) :**  ```bash
-  sudo ufw allow 8888/tcp
-  sudo ufw allow 8888/udp
-  sudo ufw allow 8889/udp
-  sudo ufw reload
-  ```
-* **Linux (pare-feu) :**  ```bash
-  sudo firewall-cmd --zone=public --add-port=8888/tcp --permanent
-  sudo firewall-cmd --zone=public --add-port=8888/udp --permanent
-  sudo firewall-cmd --zone=public --add-port=8889/udp --permanent
-  sudo firewall-cmd --reload
-  ```
----
-
-#### 2. Déploiement Linux (systemd)
-
-Le dépôt fournit une unit durcie, `server/xuruvoip.service`. Elle exécute le serveur sous un utilisateur dédié non privilégié `xuruvoip` et stocke toutes les données (`.env`, base de données, certificat, enregistrements) dans `/var/lib/xuruvoip`.
-
-```bash
-sudo useradd --system --no-create-home --home-dir /var/lib/xuruvoip --shell /usr/sbin/nologin xuruvoip
-sudo install -D -o root -g root -m 0755 xuruvoip-server-linux-x64 /opt/xuruvoip/xuruvoip-server-linux-x64
-sudo install -o root -g root -m 0644 server/xuruvoip.service /etc/systemd/system/xuruvoip.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now xuruvoip
-journalctl -u xuruvoip -f
-```
-
-Les réglages sont dans `/var/lib/xuruvoip/.env` (redémarrez avec `sudo systemctl restart xuruvoip` après modification). Consultez le [guide de configuration du serveur](../doc/server_guide.md#running-as-a-linux-service-systemd) pour les mises à jour, les ports inférieurs à 1024 et la migration depuis une ancienne installation en root.
+Les numéros de version suivent le tag Git (`vX.Y.Z` ou `vX.Y.Z-PRE`, [gestion sémantique de version][semver]).
 
 ---
-
-#### 3. Déploiement Windows (NSSM)
-
-Pour exécuter le serveur en tant que service Windows natif en mode sans tête, il est recommandé d'utiliser le **Non-Sucking Service Manager (NSSM)** :
-
-##### Étape A : Configurer les répertoires
-Extrayez/copiez « xuruvoip-server-windows-x64.exe » dans un dossier de serveur dédié (par exemple « C:\XuruVoipServer »).
-
-##### Étape B : initialiser la configuration
-Ouvrez un terminal PowerShell en tant qu'administrateur et exécutez le binaire une fois pour générer les fichiers :```powershell
-cd C:\XuruVoipServer
-.\xuruvoip-server-windows-x64.exe
-```
-*Appuyez sur « Ctrl+C » une fois le démarrage terminé.* Personnalisez le fichier « .env » généré selon vos besoins.
-
-##### Étape C : Installer le service via NSSM
-Téléchargez NSSM et installez le service en exécutant :```powershell
-# Open NSSM GUI installer
-.\nssm.exe install XuruVoipServer "C:\XuruVoipServer\xuruvoip-server-windows-x64.exe"
-```
-Dans la fenêtre contextuelle NSSM, configurez :
-* **Chemin :** `C:\XuruVoipServer\xuruvoip-server-windows-x64.exe`
-* **Répertoire de démarrage :** `C:\XuruVoipServer`
-* Cliquez sur **Installer le service**.
-
-##### Étape D : Démarrer le service
-Démarrez le service à l'aide de PowerShell ou de Services Manager (`services.msc`) :```powershell
-Start-Service -Name XuruVoipServer
-```
----
-
-### Créer et exécuter le client
-
-#### Exigences
-- Windows 10/11
-- SDK .NET 9.0 (prise en charge WPF)
-
-#### Compiler et exécuter :```powershell
-cd client
-dotnet run
-```
-### Installation du package de version
-
-Étant donné que le programme d'installation et les exécutables ne sont pas signés numériquement, Windows SmartScreen peut les bloquer initialement. Vous pouvez facilement les débloquer en utilisant le menu des propriétés.
-
-* **Option A : Gestionnaire de packages Windows (winget) - (Recommandé)**
-  1. Ouvrez un terminal (PowerShell ou Invite de commandes).
-  2. Exécutez la commande suivante pour installer le client :
-     ```powershell
-     winget install XuruDragon.XuruVOIPClient
-     ```
-
-* **Option B : programme d'installation MSI**
-  1. Téléchargez « XuruVoipClient-win-x64.msi » depuis la [page des versions](https://github.com/XuruDragon/XuruVOIP/releases).
-  2. Pour empêcher Windows SmartScreen de bloquer l'installation :
-     - Cliquez avec le bouton droit sur le fichier téléchargé « XuruVoipClient-win-x64.msi » et sélectionnez **Propriétés**.
-     - Dans la fenêtre des propriétés sous l'onglet *Général*, cochez la case **Débloquer** en bas.
-     - Cliquez sur **Appliquer**, puis fermez la fenêtre Propriétés.
-  3. Double-cliquez sur le fichier pour exécuter le programme d'installation et suivez les instructions affichées.
-     *(Remarque : vous verrez une invite standard de contrôle de compte d'utilisateur Windows « Éditeur inconnu » ; cliquez simplement sur **Oui** ou **Exécuter** pour continuer.)*
-
-* **Option C : version ZIP portable**
-  1. Téléchargez « XuruVoipClient-win-x64.zip » depuis la [page des versions](https://github.com/XuruDragon/XuruVOIP/releases).
-  2. Extrayez les fichiers du package ZIP dans n'importe quel dossier de votre choix (par exemple, `C:\Games\XuruVoip`) :
-  3. Cliquez ensuite avec le bouton droit sur le fichier extrait « XuruVoipClient.exe » et sélectionnez **Propriétés**.
-     - Dans la fenêtre des propriétés sous l'onglet *Général*, cochez la case **Débloquer** en bas.
-     - Cliquez sur **Appliquer**, puis fermez la fenêtre Propriétés.
-  4. Double-cliquez sur « XuruVoipClient.exe » pour exécuter le client directement sans l'installer.
 
 ## 📱 Intégration de l'application Companion et du Stream Deck
 
-XuruVOIP comprend un service Web Companion App intégré et un plugin Stream Deck officiel vous permettant de surveiller et de déclencher des actions vocales directement à partir d'appareils secondaires ou de clés physiques.
+XuruVOIP inclut un service web Companion intégré et un plugin Stream Deck officiel pour surveiller et déclencher des actions vocales depuis des appareils secondaires ou des touches physiques.
 
-### 1. Activation de l'application compagnon et du MFD de la carte tactique
-Par défaut, le serveur HTTP local de l'application compagnon et le mode carte tactique sont désactivés pour économiser les ressources système. Pour les activer :
-1. Ouvrez le client XuruVOIP et cliquez sur l'icône **Paramètres**.
-2. Dans l'onglet **Général**, cochez la case **Activer le serveur HTTP compagnon** (port par défaut : `8891`).
-3. Pour activer l'affichage radar, cochez la case imbriquée **Activer la carte de copilote tactique (MFD)**.
-4. Cliquez sur **Enregistrer et fermer** pour appliquer.
-5. Accéder au tableau de bord : Ouvrez `http://localhost:8891` dans un navigateur sur votre PC, tablette ou téléphone. Si le mode carte est activé, un nouvel onglet **🗺️ Carte tactique** sera disponible, affichant un écran radar HUD basé sur Canvas qui suit la position en temps réel de votre personnage, son cap, les contacts de l'équipage dans la même zone et les indicateurs d'activité du haut-parleur. Vous pouvez cliquer sur le bouton **Afficher QR** à côté du champ du port compagnon dans les paramètres pour générer un code QR de connexion et copier le lien de connexion, vous permettant de scanner et de vous connecter facilement depuis vos appareils mobiles sur le même réseau local. L'onglet Contrôles comprend également une section **Mélangeur Audio** (Audio Mixer) pour régler en temps réel les volumes individuels de la Proximité, de la Radio et du Profil. L'onglet Contrôles comprend également une section **Mélangeur Audio** (Audio Mixer) pour régler en temps réel les volumes individuels de la Proximité, de la Radio et du Profil.
+### 1. Application Companion
+1. Dans le client, ouvrez **Paramètres** > **Intégrations** et cochez **Activer le serveur HTTP Compagnon** (port `8891` par défaut). Cochez éventuellement **Activer la carte tactique du copilote (MFD)** pour l'onglet de carte.
+2. Sur le même PC, ouvrez `http://localhost:8891`.
+3. Pour un téléphone ou une tablette, cochez **Autoriser l'accès depuis le réseau local (téléphone)**, cliquez sur **Afficher QR** et scannez le QR code. Il contient le jeton d'accès que les appareils du réseau doivent présenter.
 
----
+Consultez [Utiliser l'application Companion](../doc/client_guide.md#-using-the-companion-app) pour les onglets du tableau de bord.
 
-### 2. Installation du plugin Stream Deck
-Le package de version inclut le fichier `.streamDeckPlugin` préemballé.
-1. Téléchargez « com.xurudragon.xuruvoip.streamDeckPlugin » depuis la [page des versions](https://github.com/XuruDragon/XuruVOIP/releases).
-2. Double-cliquez sur le fichier pour l'installer directement sur votre logiciel Elgato Stream Deck. 
-   *(Vous pouvez également extraire et copier manuellement le dossier `com.xurudragon.xuruvoip.sdPlugin` dans `%appdata%\Elgato\StreamDeck\Plugins\`)*
-3. Une fois installée, une nouvelle catégorie d'action appelée **XuruVOIP** apparaîtra dans la liste de droite de votre application de bureau Stream Deck.
+### 2. Plugin Stream Deck
+1. Téléchargez `com.xurudragon.xuruvoip.streamDeckPlugin` depuis la [page des versions][releases] et double-cliquez dessus (logiciel Stream Deck 7.4 ou ultérieur).
+2. Activez le serveur HTTP Companion dans le client (étape 1 ci-dessus). Le plugin s'exécute sur le même PC et n'a pas besoin de jeton.
+3. Faites glisser les actions de la catégorie **XuruVOIP** sur vos touches, et renseignez le **Companion Port** dans le Property Inspector si vous l'avez modifié.
 
----
-
-### 3. Ajout et configuration d'actions
-Vous pouvez glisser et déposer l'une des 32 actions suivantes sur vos touches Stream Deck :
-* 🎤 **Proximity Mute** : active la mise en sourdine du microphone de proximité sortant.
-* 📻 **Radio Mute** : active la mise en sourdine du microphone radio sortant.
-* 👤 **Profile Mute** : active la désactivation du microphone du profil sortant.
-* 🤫 **Toggle Whisper** : active/désactive le mode chuchotement furtif (limite de proximité de 10 m).
-* 🔊 **Audio Proximity Mute** : active la mise en sourdine de la lecture de proximité entrante.
-* 🔊 **Audio Radio Mute** : active la sourdine de la lecture de la radio entrante.
-* 🔊 **Audio Profile Mute** : active la mise en sourdine de la lecture du profil entrant.
-* 🪖 **Basculer le casque** : Bascule la visière de votre casque de combinaison spatiale vers le bas ou vers le haut.
-* 🔄 **Cycle Radio** : passe d'une chaîne de radio disponible à l'autre.
-* 📢 **PA Broadcast** : Touche Push-to-Talk pour diffuser sur le système d'adresse publique (PA) du vaisseau.
-* 📡 **Beacon Mode** : Active/désactive le mode relais radio / balise.
-* 🎙️ **Voice Command Macro** : Déclenche une macro de commande vocale personnalisée simulée en arrière-plan (configurable via les paramètres).
-* 🎧 **Toggle Loopback** : active/désactive le retour diagnostic du microphone local.
-* 📸 **Capture Screenshot** : déclenche une capture d'écran en jeu.
-* 💬 **Intercom Status** : Affiche l'état de l'interphone du vaisseau (`NORMAL`, `SHIELD HIT`, `CRIT PWR`, `QUANTUM`) et fait défiler les états de simulation lorsque vous appuyez dessus.
-* 🗺️ **Location Telemetry** : Affiche votre zone système actuelle et la télémétrie des coordonnées $(X, Y, Z)$ sur la touche.
-* 📞 **Initiate Hail** : Initie un appel de vaisseau à vaisseau vers le joueur le plus proche.
-* 📞 **Accept/Answer Hail** : Accepte un appel de hailing entrant.
-* 📞 **Decline/End Hail** : Refuse un appel entrant ou raccroche un appel actif.
-* 🔤 **Toggle Translation** : Active ou désactive la traduction des sous-titres sur le HUD.
-* 🎧 **Toggle HRTF** : Active ou désactive le rendu spatial HRTF binaural.
-* 📊 **Toggle Spectrogram** : Active ou désactive l'affichage du spectrogramme 3D sur le HUD.
-* **Toggle Voice Commands** : Active ou désactive l'écoute des commandes vocales hors ligne.
-* **Cycle HUD Theme** : Fait défiler les thèmes d'accent des constructeurs (Aegis, Anvil, Drake, RSI, Origin).
-* **Toggle Noise Gate** : Active ou désactive le noise gate du microphone.
-* **Toggle PTT Latch** : Active ou désactive le mode verrouillage du Push-to-Talk.
-* **Toggle TTS Relay** : Active ou désactive le relais d'accessibilité Text-To-Speech.
-* **Toggle Wake Word** : Active ou désactive le moteur de mot d'activation hors ligne.
-* **Radio Channel Dial** (molette Stream Deck +) : Tourner pour changer de canal radio, appuyer pour couper le micro radio.
-* **Adjust Exertion/G-Force** (molette Stream Deck +) : Tourner pour modifier les valeurs simulées de force G ou d'effort.
-* **Voice Changer Dial** (molette Stream Deck +) : Tourner pour changer de profil de modificateur de voix, appuyer pour l'activer ou le désactiver.
-* **Theme Selector Dial** (molette Stream Deck +) : Tourner pour changer le thème d'accent du HUD, appuyer pour passer au suivant.
-
-#### Configuration (inspecteur de propriétés) :
-Pour chaque action que vous faites glisser sur une touche, cliquez dessus et configurez les paramètres dans le panneau **Property Inspector** en bas :
-* **Companion Port** : Définissez-le pour qu'il corresponde au port configuré dans les paramètres de votre client WPF (par défaut : `8891`).
-* **Voice Command** (Voice Command Macro uniquement) : Saisissez la commande textuelle à exécuter (ex. `"close visor"`, `"open hangar"`).
-* **Rétroaction dynamique** : Les actions mettent à jour leurs icônes et leurs états en temps réel. Les bascules s'affichent en cyan/rouge, l'état de l'interphone fait défiler 4 états et la télémétrie de localisation affiche les coordonnées.
-* **Affichage de la fréquence en direct** : La touche **Cycle Radio** affichera dynamiquement le nom de la fréquence actuellement active (par exemple « 120,5 » ou « Général ») directement sur le bouton physique en temps réel !
+Des profils prêts à l'emploi pour les Mini, Classic, XL, + et + XL sont publiés sous la forme `XuruVOIP_<device>_<layout>.streamDeckProfile`. Le [Guide du plugin Stream Deck](../doc/streamdeck_guide.md) liste les 32 actions et les dispositions des profils.
 
 ---
 
 ## 👥 Crédits
 
-Développé par **[@XuruDragon](https://github.com/XuruDragon)** en collaboration avec **Antigravity IDE**.
+Développé par **[@XuruDragon](https://github.com/XuruDragon)**.
 
+[^ocr]: Reconnaissance optique de caractères : lecture du texte contenu dans une image, ici une capture de l'écran du jeu.
+[^dpapi]: Data Protection API : un service Windows qui chiffre les données avec une clé liée au compte utilisateur Windows.
+[^tofu]: Confiance à la première utilisation (Trust On First Use) : le premier certificat vu pour un serveur est considéré comme fiable et épinglé ; tout changement ultérieur est traité comme une interception possible.
 
-
-
+[releases]: https://github.com/XuruDragon/XuruVOIP/releases
+[semver]: https://semver.org/
