@@ -354,7 +354,7 @@ O [Guia detalhado de funcionalidades](../doc/functionnalities.md) descreve cada 
 ### 28. Captura de ecrã do jogo por comando de voz
 * **Comando de captura mãos-livres:** reconhece comandos de captura localizados (p. ex. em inglês `"take screenshot"`, em francês `"capturer ecran"`).
 * **Captura do cliente ativo:** captura a janela do Star Citizen com GDI+ `CopyFromScreen`.
-* **Gravação e flash no HUD:** guarda ficheiros PNG na pasta `Screenshots` junto do executável do cliente e faz piscar uma margem verde no overlay HUD.
+* **Gravação e flash no HUD:** guarda ficheiros PNG (`sc_screenshot_*.png`) em `Imagens\XuruVOIP` (pasta alternativa `%LOCALAPPDATA%\XuruVoip\Screenshots`) e faz piscar uma margem verde no overlay HUD.
 
 ### 29. Indicador de saturação do microfone no HUD da viseira
 * **Verificação de ganho excessivo em tempo real:** examina as amostras capturadas antes do corte.
@@ -390,7 +390,7 @@ O [Guia detalhado de funcionalidades](../doc/functionnalities.md) descreve cada 
 * **Ambientes sonoros corporativos:** toques de chamada sintetizados no estilo de Aegis, Anvil, Drake, Origin e RSI.
 
 ### 38. Assistente interativo de calibração de áudio
-* **Indisponível na interface atual do cliente:** as funções de gravação e reprodução de 5 segundos existem no motor de áudio, mas a janela de definições não tem nenhum botão para as iniciar.
+* **Teste de microfone de 5 segundos:** em **Dispositivos e Níveis**, **Testar microfone (5 s)** grava o seu microfone (com ganho e noise gate aplicados, nada é transmitido) e reproduz localmente com o seu modulador de voz. Requer ligação ao servidor.
 
 ### 39. Gráfico de rede da Companion App
 * **Diagnóstico de rede:** traça a latência, o jitter, a perda de pacotes e uma intensidade de sinal estimada do último diagnóstico, com um botão para iniciar um novo.

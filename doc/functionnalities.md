@@ -51,7 +51,7 @@ Use the summary table below to navigate between the various features implemented
 | **35** | [🗣️ Text-To-Speech (TTS) Accessibility Relay](#35-text-to-speech-tts-accessibility-relay) | Local speech synthesizer for captions and alerts (game chat unavailable since SC 4.10) | Comms & Acoustics |
 | **36** | [🤖 Voice Macro Sequence Executor](#36-voice-macro-sequence-executor) | Execute complex series of keystrokes via voice commands | Voice Macros |
 | **37** | [📞 Manufacturer-Specific Hailing Ringtone Profiles](#37-manufacturer-specific-hailing-ringtone-profiles) | Synthesize unique chime rings (Aegis, Anvil, Drake, RSI, Origin) | Comms & Acoustics |
-| **38** | [🎙️ Interactive Audio Calibration Wizard](#38-interactive-audio-calibration-wizard) | Not exposed in the current settings window | - |
+| **38** | [🎙️ Interactive Audio Calibration Wizard](#38-interactive-audio-calibration-wizard) | Record 5 seconds of microphone audio and play it back locally | Devices & Levels |
 | **39** | [📊 Companion App RSSI Canvas Graph](#39-companion-app-rssi-canvas-graph) | Real-time network statistics graph (RSSI, latency, jitter, loss) | Companion App / Network |
 | **40** | [🎙️ Voice Wake-Word Engine](#40-voice-wake-word-engine) | Transcribes local voice activity segment-by-segment via Whisper | Comms & Acoustics |
 
@@ -667,7 +667,7 @@ Allows players to take local screenshots of their active Star Citizen game windo
 ### How It Works
 * **Localized Trigger Recognition:** The local Whisper model matches voice commands against localized screenshot phrase dictionaries (e.g. English `"take screenshot"`, `"capture screenshot"`, `"screenshot"`; French `"capturer ecran"`, `"capture d'ecran"`; German `"screenshot machen"`; Spanish `"capturar pantalla"`; Portuguese `"capturar tela"`, `"tirar print"`; Japanese `"スクリーンショット"`; Chinese `"截屏"`, `"截图"`).
 * **Active Window Capture:** When triggered, the client fetches the coordinates of the active Star Citizen window client boundary from the OS. It uses GDI+ `CopyFromScreen` to capture the frame.
-* **Screenshots Directory:** Saves the captured frame as a PNG in the `Screenshots` folder next to the client executable, named `sc_screenshot_yyyyMMdd_HHmmss.png`.
+* **Screenshots Directory:** Saves the captured frame as a PNG named `sc_screenshot_yyyyMMdd_HHmmss.png` in the `XuruVOIP` folder of your Windows **Pictures** folder (`%USERPROFILE%\Pictures\XuruVOIP` by default). If the Pictures folder is unavailable or not writable, the client uses `%LOCALAPPDATA%\XuruVoip\Screenshots`. The folder is created on the first capture.
 * **Green HUD Overlay Flash:** A green border flashes on the HUD overlay and fades out in half a second.
 
 ### How to Use
@@ -840,7 +840,7 @@ Synthesizes distinct corporate hailing chimes representing major ship manufactur
 
 ### How to Use
 1. Go to Settings > **Comms & Acoustics**.
-2. Under **Hailing Ringtone Profile**, select a manufacturer (Aegis, Anvil, Drake, Origin, RSI; default Aegis). In the current client this list is only editable while the TTS relay is enabled. The Companion App also offers the selection.
+2. Under **Hailing Ringtone Profile**, select a manufacturer (Aegis, Anvil, Drake, Origin, RSI; default Aegis). The list is independent of the TTS relay. The Companion App also offers the selection.
 
 ### Why It's Good to Have
 Enhances aesthetic immersion. A Drake pilot hears a clunky, low-fi buzzer, while an Origin luxury touring pilot hears a sophisticated melodic chime.
@@ -849,17 +849,20 @@ Enhances aesthetic immersion. A Drake pilot hears a clunky, low-fi buzzer, while
 
 ## 38. Interactive Audio Calibration Wizard
 
-> **Not available in the current client UI:** the recording and playback functions exist in the audio engine, but the settings window has no **Record Test Audio** or **Play Test Audio** button. Use the [Local Voice Loopback Diagnostic Mode](#31-local-voice-loopback-diagnostic-mode) to hear your processed voice.
-
 ### Description
-Intended to let players test and calibrate their microphone levels and voice modulations before joining group channels.
+Lets players test their microphone level, noise gate and voice changer before talking to others: the client records 5 seconds of microphone audio and plays it back locally.
 
 ### How It Works
-* **Loopback Sandbox:** Records a rolling 5-second audio buffer of the local microphone.
-* **DSP Processing:** On trigger release, the recording stops, applies current DSP effects (like voice changer presets, pitch shifts, or noise gate thresholds), and plays it back locally through the output device.
+* **Local Recording:** Records 5 seconds of the local microphone after the input gain, the Whisper Mode boost and the noise gate are applied.
+* **No Transmission:** While the test records, voice frames are not transmitted, even if a push-to-talk key is held or voice activation triggers.
+* **DSP Playback:** The recording is then played back through the output device with the current voice changer (preset or custom modulator).
+* **Requirement:** The microphone is only open while the client is connected to a server. Without a connection, the test reports that you must connect first.
 
 ### How to Use
-* Not exposed in the settings window of the current client.
+1. Connect to a server.
+2. Open Settings > **Devices & Levels**. Changes to the input gain apply to the microphone after you **Save** the settings.
+3. Under **Microphone Test**, click **Test microphone (5 s)** and speak for 5 seconds.
+4. Listen to the playback, adjust **Input Gain** (or the noise gate in **Comms & Acoustics**, or the voice changer in **Voice Modulation**), save, and test again.
 
 ### Why It's Good to Have
 Helps players adjust microphone gains, noise gates, and voice effects in a sandbox environment without annoying other server members.

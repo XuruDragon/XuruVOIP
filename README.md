@@ -354,7 +354,7 @@ The [Detailed Features Guide](doc/functionnalities.md) describes each feature; t
 ### 28. Voice-Triggered In-Game Screenshot Capturer
 * **Hands-Free Screenshot Command:** Recognizes localized screenshot commands (e.g. English `"take screenshot"`, French `"capturer ecran"`).
 * **Active Client Capture:** Captures the Star Citizen window with GDI+ `CopyFromScreen`.
-* **Saving & HUD Flash:** Saves PNG files in the `Screenshots` folder next to the client executable and flashes a green border on the HUD overlay.
+* **Saving & HUD Flash:** Saves PNG files (`sc_screenshot_*.png`) in `Pictures\XuruVOIP` (fallback `%LOCALAPPDATA%\XuruVoip\Screenshots`) and flashes a green border on the HUD overlay.
 
 ### 29. Visor HUD Microphone Clipping Indicator
 * **Real-Time Overgain Check:** Examines captured samples before clamping.
@@ -390,7 +390,7 @@ The [Detailed Features Guide](doc/functionnalities.md) describes each feature; t
 * **Corporate Audioscapes:** Synthesized hailing ringtones in the style of Aegis, Anvil, Drake, Origin and RSI.
 
 ### 38. Interactive Audio Calibration Wizard
-* **Not available in the current client UI:** the 5-second record and playback functions exist in the audio engine, but the settings window has no button to start them.
+* **5-Second Microphone Test:** In **Devices & Levels**, **Test microphone (5 s)** records your microphone (gain and noise gate applied, nothing transmitted) and plays it back locally through your voice changer. Requires a server connection.
 
 ### 39. Companion App Network Graph
 * **Network Diagnostics:** Plots latency, jitter, packet loss and an estimated signal strength from the last diagnostics run, with a button to start a new run.
