@@ -18,7 +18,7 @@ public class UpdateService
     /// <summary>
     /// Checks if a newer release version exists on GitHub compared to the current version.
     /// </summary>
-    /// <param name="currentVersionStr">Current client version string (e.g. "1.0.0")</param>
+    /// <param name="currentVersionStr">Current client version string (e.g. "1.0.0" or "1.0.0-RC1")</param>
     /// <returns>A tuple indicating if an update is available and the tag name of the latest version</returns>
     public static async Task<(bool UpdateAvailable, string LatestVersion)> CheckForUpdatesAsync(string currentVersionStr)
     {
@@ -43,17 +43,21 @@ public class UpdateService
 
     internal static bool IsUpdateAvailable(string latestTag, string currentVersionStr)
     {
-        if (string.IsNullOrEmpty(latestTag) || string.IsNullOrEmpty(currentVersionStr))
-            return false;
-
-        string latestClean = latestTag.TrimStart('v').Trim();
-        string currentClean = currentVersionStr.TrimStart('v').Trim();
-
-        if (Version.TryParse(latestClean, out var latestVer) && Version.TryParse(currentClean, out var currentVer))
+        // Semantic version precedence: a prerelease (1.0.0-RC1) is lower than its final release (1.0.0)
+        if (AppVersion.TryParse(latestTag, out var latestVer) && AppVersion.TryParse(currentVersionStr, out var currentVer))
         {
-            return latestVer > currentVer;
+            return latestVer!.CompareTo(currentVer) > 0;
         }
         return false;
+    }
+
+    /// <summary>
+    /// True when the given version comes from a local development build (0.0.0-dev or unparseable),
+    /// in which case the update check is skipped.
+    /// </summary>
+    internal static bool IsDevBuild(string currentVersionStr)
+    {
+        return !AppVersion.TryParse(currentVersionStr, out var version) || version!.IsDevBuild;
     }
 
     /// <summary>

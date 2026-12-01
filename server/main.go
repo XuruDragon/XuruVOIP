@@ -43,7 +43,7 @@ func main() {
 	defer core.CloseLogger()
 
 	fmt.Println(strings.Repeat("=", 60))
-	fmt.Printf("             XuruVoip Server in Go (v%s)\n", core.ServerVersion)
+	fmt.Printf("             XuruVoip Server in Go (%s)\n", core.ServerVersionLabel())
 	fmt.Println(strings.Repeat("=", 60))
 
 	// 2. Load configurations

@@ -11,6 +11,9 @@
     <AssemblyName>XuruVOIPClient</AssemblyName>
     <RootNamespace>XuruVoipClient</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Local builds report 0.0.0-dev. The release pipeline derives the version from the git tag and passes
+         -p:Version=<semver> (InformationalVersion, e.g. 1.2.3-RC1) and -p:AssemblyVersion/FileVersion=<x.y.z.0>. -->
+    <Version>0.0.0-dev</Version>
     <!-- Publish settings for standalone single exe -->
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
