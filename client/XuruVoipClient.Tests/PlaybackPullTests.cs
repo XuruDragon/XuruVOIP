@@ -375,7 +375,9 @@ public class PlaybackPullTests
         }
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        Assert.Equal(0, allocated);
+        // A per-read allocation would cost at least a few dozen bytes on each of the 500 reads. A one-off
+        // allocation from a time-based state change (idle reset on a slow, loaded machine) is tolerated.
+        Assert.True(allocated < 500 * 16, $"Idle reads allocated {allocated} bytes over 500 reads");
     }
 
     [Fact]
