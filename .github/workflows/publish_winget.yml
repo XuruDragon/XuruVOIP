@@ -1,82 +1,55 @@
-name: Publish build on-demand to winget
+name: Publish existing release to winget
+
+# Manual re-publication of an existing GitHub release to WinGet (for example after a failed
+# winget-pkgs pull request). New releases are published automatically by the "winget" job of
+# release.yml, once their MSI has been uploaded; this workflow builds nothing.
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to publish (e.g. v1.2.3)
+        type: string
+        required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build:
-    name: Build and Release Assets
+  winget:
+    name: Publish to WinGet
     runs-on: windows-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 9.0.x
-          architecture: x64
+          persist-credentials: false
 
-      - name: Setup MSBuild
-        uses: microsoft/setup-msbuild@v3
-        with:
-          msbuild-architecture: x64
-
-      - name: Determine Version
-        id: get_version
-        run: |
-          $version = "${{ github.event.release.tag_name }}" -replace '^v',''
-          if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$') {
-              if ($version -match '^\d+\.\d+\.\d+$') {
-                  $version = "$version.0"
-              } else {
-                  $version = "1.0.0.0"
-              }
-          }
-          echo "VERSION=$version" >> $env:GITHUB_OUTPUT
+      - name: Validate tag
+        id: version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: ./.github/scripts/resolve-version.ps1 -Tag "$env:TAG"
         shell: pwsh
 
-      - name: Restore Solution
+      - name: Check release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          TAG_PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
-          dotnet restore client/XuruVoipClient.sln
-        shell: pwsh
-
-      - name: Publish Client
-        run: |
-          dotnet publish client/XuruVoipClient.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishReadyToRun=false -p:Version="${{ steps.get_version.outputs.VERSION }}" -o client/publish
-        shell: pwsh
-
-      - name: Package Portable Client (ZIP)
-        run: |
-          Compress-Archive -Path client/publish/* -DestinationPath client/XuruVoipClient-win-x64.zip
-        shell: pwsh
-
-      - name: Build MSI Installer
-        run: |
-          candle -dPlatform=x64 -dSourceDir="client/publish" -dVersion="${{ steps.get_version.outputs.VERSION }}" client/setup.wxs -out client/setup.wixobj
-          light client/setup.wixobj -out client/XuruVoipClient-win-x64.msi
-        shell: pwsh
-
-      - name: Organize Release Binaries
-        run: |
-          New-Item -ItemType Directory -Force -Path release-binaries
-          if (Test-Path "client/XuruVoipClient-win-x64.msi") {
-              Copy-Item "client/XuruVoipClient-win-x64.msi" -Destination release-binaries/XuruVoipClient-win-x64.msi
-          }
-          if (Test-Path "client/XuruVoipClient-win-x64.zip") {
-              Copy-Item "client/XuruVoipClient-win-x64.zip" -Destination release-binaries/XuruVoipClient-win-x64.zip
-          }
+          $release = gh release view "$env:TAG" --repo "$env:GITHUB_REPOSITORY" --json isPrerelease,isDraft,assets | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw "Release '$env:TAG' not found" }
+          if ($release.isDraft) { throw "Release '$env:TAG' is a draft" }
+          if ($release.isPrerelease -or $env:TAG_PRERELEASE -eq 'true') { throw "Release '$env:TAG' is a prerelease; prereleases are not published to WinGet" }
+          if (-not ($release.assets | Where-Object { $_.name -like '*.msi' })) { throw "Release '$env:TAG' has no MSI asset" }
         shell: pwsh
 
       - name: Publish to WinGet
-        if: ${{ vars.PUBLISH_TO_WINGET != 'false' }}
-        uses: vedantmgoyal9/winget-releaser@v2
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
         with:
-          identifier: XuruDragon.XuruVOIPClient # Your app package ID in winget format
-          installers-regex: '\.msi$' # Matches the .msi file built during release
+          identifier: XuruDragon.XuruVOIPClient
+          installers-regex: '\.msi$'
+          release-tag: ${{ steps.version.outputs.tag }}
           token: ${{ secrets.GH_TOKEN }}
           max-versions-to-keep: 5
-

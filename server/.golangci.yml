@@ -1,0 +1,16 @@
+version: "2"
+
+# Reduced linter set. The default "standard" set (which adds errcheck) currently reports
+# about 70 findings, mostly unchecked Close/Setenv errors in tests. The CI job is
+# non-blocking until these are fixed; once clean, enable errcheck and make the job blocking.
+linters:
+  default: none
+  enable:
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
