@@ -50,6 +50,39 @@ public class UpdateServiceTests
         Assert.False(result);
     }
 
+    [Theory]
+    [InlineData("v1.0.0", "1.0.0-RC1")]
+    [InlineData("v1.0.0-RC2", "1.0.0-RC1")]
+    [InlineData("v1.0.0-beta.11", "1.0.0-beta.2")]
+    [InlineData("v1.0.1-RC1", "1.0.0")]
+    public void IsUpdateAvailable_PrereleasePrecedence_ReturnsTrue(string latest, string current)
+    {
+        Assert.True(UpdateService.IsUpdateAvailable(latest, current));
+    }
+
+    [Theory]
+    [InlineData("v1.0.0-RC1", "1.0.0")]
+    [InlineData("v1.0.0-RC1", "1.0.0-RC1")]
+    [InlineData("v1.0.0-alpha", "1.0.0-alpha.1")]
+    [InlineData("v1.0.0", "1.0.0+abc123")]
+    [InlineData("v1.0.0", "1.0.0.0")]
+    public void IsUpdateAvailable_PrereleaseNeverNewerThanFinal_ReturnsFalse(string latest, string current)
+    {
+        Assert.False(UpdateService.IsUpdateAvailable(latest, current));
+    }
+
+    [Theory]
+    [InlineData("0.0.0-dev", true)]
+    [InlineData("", true)]
+    [InlineData("garbage", true)]
+    [InlineData("1.2.3", false)]
+    [InlineData("1.2.3-RC1", false)]
+    [InlineData("0.0.0", false)]
+    public void IsDevBuild_DetectsLocalBuilds(string current, bool expected)
+    {
+        Assert.Equal(expected, UpdateService.IsDevBuild(current));
+    }
+
     [Fact]
     public void IsInstalledVersion_RunningFromTestFolder_ReturnsFalse()
     {

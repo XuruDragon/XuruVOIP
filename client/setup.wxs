@@ -8,7 +8,9 @@
     <Product Id="*" Name="XuruVOIP Client" Language="1033" Version="$(var.Version)" Manufacturer="XuruDragon" UpgradeCode="a9f8f237-7756-4c4f-8321-7299a9b6c437">
         <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" Platform="x64" />
 
-        <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+        <!-- Version is the numeric part of the release tag (x.y.z.0): a prerelease (1.2.3-RC1) and its final
+             release (1.2.3) share it, so same-version upgrades are allowed to replace the prerelease. -->
+        <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
         <MediaTemplate EmbedCab="yes" />
 
         <Feature Id="ProductFeature" Title="XuruVOIP Client" Level="1">

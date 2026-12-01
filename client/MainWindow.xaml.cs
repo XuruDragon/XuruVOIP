@@ -32,8 +32,8 @@ public partial class MainWindow : Window
         _overlayWindow.Show();
 
         // Set window title with version
-        var version = typeof(MainWindow).Assembly.GetName().Version;
-        string versionStr = version != null ? (version.Revision > 0 ? $"{version.Major}.{version.Minor}.{version.Build}.{version.Revision}" : $"{version.Major}.{version.Minor}.{version.Build}") : "0.0.1";
+        // InformationalVersion carries the full release label (e.g. 1.2.3-RC1), injected from the git tag at build time
+        string versionStr = Services.Protocol.ClientVersion;
         string titleBase = FindResource("TitleMain") as string ?? "XuruVOIP";
         string titleText = $"{titleBase} - version {versionStr}";
         Title = titleText;
@@ -133,10 +133,13 @@ public partial class MainWindow : Window
 
     private async System.Threading.Tasks.Task CheckUpdatesAsync()
     {
-        var currentVer = typeof(MainWindow).Assembly.GetName().Version;
-        if (currentVer == null) return;
+        string currentVerStr = Services.Protocol.ClientVersion;
+        if (UpdateService.IsDevBuild(currentVerStr))
+        {
+            LogService.Info($"Development build ({currentVerStr}): update check skipped");
+            return;
+        }
 
-        string currentVerStr = $"{currentVer.Major}.{currentVer.Minor}.{currentVer.Build}";
         var (available, latest) = await UpdateService.CheckForUpdatesAsync(currentVerStr);
         if (available)
         {

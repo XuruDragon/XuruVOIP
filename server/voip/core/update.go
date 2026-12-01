@@ -4,14 +4,21 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 )
 
-var ServerVersion = "0.0.1"
+// ServerVersion is injected at release build time with
+// -ldflags "-X xuruvoip/server/voip/core.ServerVersion=<semver>" (for example
+// "1.2.3" or "1.2.3-RC1"). Local builds keep DevVersion.
+var ServerVersion = DevVersion
 
 // CheckForUpdates fetches the latest release from GitHub and logs a message if a newer version exists
 func CheckForUpdates() {
+	if IsDevBuild() {
+		Log("[UPDATE] Development build: update check skipped", ColorMuted)
+		return
+	}
+
 	client := &http.Client{
 		Timeout: 5 * time.Second,
 	}
@@ -26,7 +33,7 @@ func CheckForUpdates() {
 	if err != nil {
 		return
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return
@@ -40,12 +47,9 @@ func CheckForUpdates() {
 	}
 
 	latestTag := result.TagName
-	latestClean := strings.TrimPrefix(latestTag, "v")
-	currentClean := strings.TrimPrefix(ServerVersion, "v")
-
-	if latestClean != "" && latestClean != currentClean {
+	if IsNewerVersion(latestTag, ServerVersion) {
 		fmt.Println()
-		Log(fmt.Sprintf("[UPDATE] A new server release is available: %s (Current: v%s)", latestTag, ServerVersion), ColorYellow)
+		Log(fmt.Sprintf("[UPDATE] A new server release is available: %s (Current: %s)", latestTag, ServerVersionLabel()), ColorYellow)
 		Log("         Please download the latest version from: https://github.com/XuruDragon/XuruVOIP/releases", ColorYellow)
 		fmt.Println()
 	}
