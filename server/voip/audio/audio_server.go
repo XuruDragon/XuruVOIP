@@ -559,11 +559,11 @@ func handleAudioPacket(packet []byte, remoteAddr *net.UDPAddr) {
 		if core.EnableShipPa {
 			core.ActiveHub.Mu.RLock()
 			if sender.Pos != nil && sender.Pos.ContainerID != "" {
-				senderContainerID := sender.Pos.ContainerID
-				senderZone := sender.Pos.Zone
+				senderPos := sender.Pos
 				for _, p := range core.ActiveHub.Players {
 					if p.Name != senderName && p.SafeGetUDPAddr() != nil && p.Pos != nil &&
-						p.Pos.ContainerID == senderContainerID && p.Pos.Zone == senderZone {
+						p.Pos.ContainerID == senderPos.ContainerID && p.Pos.Zone == senderPos.Zone &&
+						core.SameShard(senderPos, p.Pos) {
 						targets = append(targets, p)
 					}
 				}
@@ -593,7 +593,7 @@ func handleAudioPacket(packet []byte, remoteAddr *net.UDPAddr) {
 		// Proximity audio: package sender coordinates and relative distance
 		type proxTarget struct {
 			addr  *net.UDPAddr
-			pos   *core.Position
+			pos   core.Position
 			short bool
 		}
 		proxTargets := make([]proxTarget, 0, len(targets))
@@ -605,9 +605,13 @@ func handleAudioPacket(packet []byte, remoteAddr *net.UDPAddr) {
 		senderPos := *sender.Pos
 		senderProxShort := sender.ProxShort
 		for _, targetPlayer := range targets {
+			// The position may have been cleared since the proximity query
+			if targetPlayer.Pos == nil {
+				continue
+			}
 			proxTargets = append(proxTargets, proxTarget{
 				addr:  targetPlayer.SafeGetUDPAddr(),
-				pos:   targetPlayer.Pos,
+				pos:   *targetPlayer.Pos,
 				short: targetPlayer.ProxShort,
 			})
 		}
@@ -615,36 +619,33 @@ func handleAudioPacket(packet []byte, remoteAddr *net.UDPAddr) {
 
 		// WriteToUDP copies the datagram, so one buffer is reused for every recipient.
 		buf := make([]byte, 0, relayHeaderMax+len(audioData))
-		for _, target := range proxTargets {
-			targetAddr, targetPos, targetProxShort := target.addr, target.pos, target.short
-			if targetAddr == nil || targetPos == nil {
+		for i := range proxTargets {
+			target := &proxTargets[i]
+			if target.addr == nil {
 				continue
 			}
 
-			dx := senderPos.X - targetPos.X
-			dy := senderPos.Y - targetPos.Y
-			dz := senderPos.Z - targetPos.Z
-			dist := math.Sqrt(dx*dx + dy*dy + dz*dz)
-
-			maxRange := 50.0
-			if senderProxShort || targetProxShort {
-				maxRange = 10.0
+			// Distance in the shared frame, and the speaker position in the listener's local frame
+			// (direction is approximate when the parent frame was used, distance is exact)
+			dist, speaker, ok := core.RelativeFrame(&senderPos, &target.pos)
+			if !ok {
+				continue
 			}
 
 			meta := &proximityMeta{
 				Spatial:  core.SpatialAudioEnabled,
 				Distance: float32(dist),
-				MaxRange: float32(maxRange),
-				X:        float32(senderPos.X),
-				Y:        float32(senderPos.Y),
-				Z:        float32(senderPos.Z),
+				MaxRange: float32(core.ProximityRange(senderProxShort, target.short)),
+				X:        float32(speaker[0]),
+				Y:        float32(speaker[1]),
+				Z:        float32(speaker[2]),
 			}
 			if !meta.finite() {
 				continue
 			}
 
 			buf = appendRelayPacket(buf[:0], seq, core.AudioTypeProximity, senderSID, "", meta, audioData)
-			_, _ = udpConn.WriteToUDP(buf, targetAddr)
+			_, _ = udpConn.WriteToUDP(buf, target.addr)
 		}
 	} else {
 		// Radio / Profile / PA / Hail audio: same packet for every target

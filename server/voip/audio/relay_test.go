@@ -133,6 +133,40 @@ func TestAudioRelayProximityUsesSenderSID(t *testing.T) {
 	}
 }
 
+// Speaker and listener in different local zones of the same parent frame: the relayed position is the speaker
+// translated into the listener's local frame and the distance is computed in the parent frame.
+func TestAudioRelayProximityTranslatesParentFrame(t *testing.T) {
+	prev := core.SpatialAudioEnabled
+	core.SpatialAudioEnabled = true
+	defer func() { core.SpatialAudioEnabled = prev }()
+
+	sender, receiver, senderConn, receiverConn := setupRelayTest(t)
+	sender.Pos = &core.Position{X: 100, Y: 100, Z: 100, Zone: "oc_a18_sp_int",
+		ParentZone: "ooc_stanton_3_arccorp", ParentX: 1000, ParentY: 2000, ParentZ: 3000, Shard: "s1"}
+	receiver.Pos = &core.Position{X: 1, Y: 2, Z: 3, Zone: "hangar_xltop_area18",
+		ParentZone: "ooc_stanton_3_arccorp", ParentX: 1006, ParentY: 2008, ParentZ: 3000, Shard: "s1"}
+
+	opus := []byte{0x42}
+	handleUDPPacket(audioPacket(7, core.AudioTypeProximity, opus), senderConn.LocalAddr().(*net.UDPAddr))
+
+	got := readReply(t, receiverConn)
+	want := concat(
+		[]byte{0x02, 0x07, 0x00, 0x00, 0x03, 0x02, 0x01},
+		f32(10), f32(50), f32(1-6), f32(2-8), f32(3),
+		opus,
+	)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("Relayed proximity mismatch:\n got  %v\n want %v", got, want)
+	}
+
+	// Different shards: nothing is relayed
+	receiver.Pos = &core.Position{X: 1, Y: 2, Z: 3, Zone: "oc_a18_sp_int", Shard: "s2"}
+	handleUDPPacket(audioPacket(8, core.AudioTypeProximity, opus), senderConn.LocalAddr().(*net.UDPAddr))
+	if got := readReply(t, receiverConn); got != nil {
+		t.Fatalf("Proximity audio must not cross shards, got %v", got)
+	}
+}
+
 func TestAudioRelayRadio(t *testing.T) {
 	_, _, senderConn, receiverConn := setupRelayTest(t)
 	opus := []byte{0x77}

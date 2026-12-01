@@ -469,6 +469,16 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 				core.ActiveHub.BroadcastToAdmins(posMsg)
 			}
 
+		case "position_clear":
+			if ok := core.ActiveHub.ClearPosition(name); ok {
+				clearMsg := core.MsgPositionClear{
+					Type: "position_clear",
+					Name: name,
+				}
+				core.ActiveHub.BroadcastPosMessage(name, clearMsg)
+				core.ActiveHub.BroadcastToAdmins(clearMsg)
+			}
+
 		case "ping":
 			core.ActiveHub.UpdateActivity(name)
 			core.ActiveHub.Mu.RLock()
@@ -623,12 +633,19 @@ func handlePlayerJoin(conn *websocket.Conn, ip string, msg core.MsgJoin) {
 // MaxCoordinate bounds each axis in meters; 1e12 m (about 6.7 AU) covers a Star Citizen star system.
 const MaxCoordinate = 1e12
 
-// validPosition reports whether every coordinate is finite and within MaxCoordinate.
+// MaxPositionLabelLen bounds the shard and parent zone names of a position.
+const MaxPositionLabelLen = 256
+
+// validPosition reports whether every coordinate (local and parent) is finite and within MaxCoordinate,
+// and the shard and parent zone names are not longer than MaxPositionLabelLen.
 func validPosition(p core.Position) bool {
-	for _, v := range [...]float64{p.X, p.Y, p.Z} {
+	for _, v := range [...]float64{p.X, p.Y, p.Z, p.ParentX, p.ParentY, p.ParentZ} {
 		if math.IsNaN(v) || math.IsInf(v, 0) || math.Abs(v) > MaxCoordinate {
 			return false
 		}
+	}
+	if len(p.Shard) > MaxPositionLabelLen || len(p.ParentZone) > MaxPositionLabelLen {
+		return false
 	}
 	return true
 }

@@ -2,7 +2,6 @@ package core
 
 import (
 	"fmt"
-	"math"
 	"net"
 	"net/netip"
 	"slices"
@@ -688,24 +687,63 @@ func (h *Hub) UpdatePosition(name string, pos Position) bool {
 		peer, ok := h.Players[p.HailPeer]
 		if ok && peer.HailState == HailStateConnected && peer.Pos != nil {
 			if !hailInRange(&pos, peer.Pos) {
-				p.HailState = HailStateIdle
-				p.HailPeer = ""
-				peer.HailState = HailStateIdle
-				peer.HailPeer = ""
-				fx.send(p, MsgHailDisconnected{
-					Type:   "hail_disconnected",
-					Reason: "out_of_range",
-				})
-				fx.send(peer, MsgHailDisconnected{
-					Type:   "hail_disconnected",
-					Reason: "out_of_range",
-				})
+				endHailOutOfRangeLocked(p, peer, &fx)
 			}
 		}
 	}
 
 	if EnableIntercom {
 		h.handleIntercomTransition(p, oldContainerID, pos.ContainerID, &fx)
+	}
+
+	return true
+}
+
+// endHailOutOfRangeLocked ends the connected call between p and peer. Caller holds h.Mu for writing.
+func endHailOutOfRangeLocked(p, peer *ActivePlayer, fx *hubEffects) {
+	p.HailState = HailStateIdle
+	p.HailPeer = ""
+	peer.HailState = HailStateIdle
+	peer.HailPeer = ""
+	fx.send(p, MsgHailDisconnected{
+		Type:   "hail_disconnected",
+		Reason: "out_of_range",
+	})
+	fx.send(peer, MsgHailDisconnected{
+		Type:   "hail_disconnected",
+		Reason: "out_of_range",
+	})
+}
+
+// ClearPosition forgets a player's position (the player left the game world): the player is removed from
+// proximity, a connected hail call ends and the ship intercom is left. Radio is unaffected.
+// Returns false when the player is unknown or had no position.
+func (h *Hub) ClearPosition(name string) bool {
+	var fx hubEffects
+	defer h.apply(&fx)
+	h.Mu.Lock()
+	defer h.Mu.Unlock()
+
+	p, exists := h.Players[name]
+	if !exists {
+		return false
+	}
+	p.LastSeen = time.Now()
+	if p.Pos == nil {
+		return false
+	}
+
+	oldContainerID := p.Pos.ContainerID
+	p.Pos = nil
+
+	if p.HailState == HailStateConnected && p.HailPeer != "" {
+		if peer, ok := h.Players[p.HailPeer]; ok && peer.HailState == HailStateConnected {
+			endHailOutOfRangeLocked(p, peer, &fx)
+		}
+	}
+
+	if EnableIntercom {
+		h.handleIntercomTransition(p, oldContainerID, "", &fx)
 	}
 
 	return true
@@ -1038,19 +1076,14 @@ func (h *Hub) GetAudioPlayersInProximity(senderName string) []*ActivePlayer {
 			continue
 		}
 
-		// Calculate 3D Euclidean distance
-		dx := sender.Pos.X - p.Pos.X
-		dy := sender.Pos.Y - p.Pos.Y
-		dz := sender.Pos.Z - p.Pos.Z
-		dist := math.Sqrt(dx*dx + dy*dy + dz*dz)
-
-		// Set max audible range (10m if whisper/short is active on either, 50m default)
-		maxRange := 50.0
-		if sender.ProxShort || p.ProxShort {
-			maxRange = 10.0
+		// Same shard, then same local zone or same parent frame (see RelativeFrame)
+		dist, _, ok := RelativeFrame(sender.Pos, p.Pos)
+		if !ok {
+			continue
 		}
 
-		if dist <= maxRange {
+		// Max audible range (10m if whisper/short is active on either, 50m default)
+		if dist <= ProximityRange(sender.ProxShort, p.ProxShort) {
 			players = append(players, p)
 		}
 	}
@@ -1547,15 +1580,11 @@ func (h *Hub) HandleHailRequest(senderName string, targetName string) {
 	})
 }
 
-// hailInRange applies to call setup and calls in progress: same zone (coordinates are zone-relative) and within HailRange.
+// hailInRange applies to call setup and calls in progress: comparable positions (same shard, same local zone
+// or same parent frame, see RelativeFrame) within HailRange.
 func hailInRange(a, b *Position) bool {
-	if a == nil || b == nil || a.Zone != b.Zone {
-		return false
-	}
-	dx := a.X - b.X
-	dy := a.Y - b.Y
-	dz := a.Z - b.Z
-	return math.Sqrt(dx*dx+dy*dy+dz*dz) <= HailRange
+	dist, _, ok := RelativeFrame(a, b)
+	return ok && dist <= HailRange
 }
 
 // expireHail ends the hail call gen when it is still ringing.
