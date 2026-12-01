@@ -81,8 +81,8 @@ public class TelemetryService : IDisposable
                     var data = new TelemetryData
                     {
                         Username = _viewModel.Config.Config.Username,
-                        IsTransmittingProximity = _viewModel.IsTalking && (_viewModel.Config.Config.AudioType == 0x00),
-                        IsTransmittingRadio = _viewModel.IsTalking && (_viewModel.Config.Config.AudioType == 0x01),
+                        IsTransmittingProximity = _viewModel.IsTalking && _viewModel.CurrentTransmissionType == 0x00,
+                        IsTransmittingRadio = _viewModel.IsTalking && _viewModel.CurrentTransmissionType == 0x01,
                         IsReceivingProximity = _viewModel.Playback.IsReceivingProximity(),
                         IsReceivingRadio = _viewModel.Playback.IsReceivingRadio(),
                         HelmetVisorDown = _viewModel.IsHelmetOn,

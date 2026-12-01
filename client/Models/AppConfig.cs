@@ -89,7 +89,6 @@ public class AppConfig
     public double ProfileVolume { get; set; } = 100.0;    // 0 to 100
 
     // --- Audio Channel ---
-    public byte AudioType { get; set; } = 0x00; // 0=Proximity, 1=Radio, 2=Profile
 
     // --- Spatial & Radio Effects ---
     public bool EnableSpatialAudio { get; set; } = true;

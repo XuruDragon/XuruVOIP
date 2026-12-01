@@ -120,7 +120,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable, IAudioCap
     /// nothing transmitted), then plays it back locally through the current voice changer.
     /// Requires the audio engine to be running (connected to a server).
     /// </summary>
-    public async Task<MicTestResult> RunMicTestAsync()
+    public async Task<MicTestResult> RunMicTestAsync(MicTestPreview preview = MicTestPreview.Proximity)
     {
         if (IsMicTestRunning) return MicTestResult.Busy;
         if (!_capture.IsRunning) return MicTestResult.AudioNotRunning;
@@ -133,7 +133,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable, IAudioCap
             short[] pcm = _capture.StopCalibrationRecording();
             if (pcm.Length == 0) return MicTestResult.NoAudio;
 
-            _playback.PlayCalibrationAudio(pcm, Config.Config);
+            _playback.PlayCalibrationAudio(pcm, Config.Config, preview);
             return MicTestResult.Played;
         }
         finally
@@ -247,6 +247,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable, IAudioCap
 
     private bool _isDiagnosticsRunning;
     public bool IsDiagnosticsRunning { get => _isDiagnosticsRunning; set => Set(ref _isDiagnosticsRunning, value); }
+
+    /// <summary>Audio type of the current transmission (0x00 proximity, 0x01 radio, 0x02 profile, 0x03 PA).</summary>
+    public byte CurrentTransmissionType => _capture.CurrentTransmissionType;
 
     private bool _isTalking;
     public bool IsTalking

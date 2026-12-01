@@ -253,6 +253,10 @@
     <sys:String x:Key="LblMicTestDesc">Nimmt 5 Sekunden über Ihr Mikrofon mit der aktuellen Eingangsverstärkung und dem Noise Gate auf und spielt sie lokal über Ihren Stimmverzerrer ab. Es wird nichts übertragen. Erfordert eine Serververbindung; speichern Sie Verstärkungsänderungen vor dem Test.</sys:String>
     <sys:String x:Key="BtnMicTest">Mikrofon testen (5 s)</sys:String>
     <sys:String x:Key="TipMicTest">5 Sekunden Ihrer Stimme aufnehmen und lokal abspielen</sys:String>
+    <sys:String x:Key="LblMicTestPreview">Wiedergeben als:</sys:String>
+    <sys:String x:Key="OptMicTestProximity">Nähe</sys:String>
+    <sys:String x:Key="OptMicTestRadio">Funk</sys:String>
+    <sys:String x:Key="OptMicTestPa">Durchsage (Megafon)</sys:String>
     <sys:String x:Key="TxtMicTestRecording">Aufnahme läuft (5 Sekunden), jetzt sprechen...</sys:String>
     <sys:String x:Key="TxtMicTestPlaying">Ihre Aufnahme wird abgespielt.</sys:String>
     <sys:String x:Key="TxtMicTestNotRunning">Verbinden Sie sich zuerst mit einem Server: Das Mikrofon ist nur während der Verbindung geöffnet.</sys:String>
