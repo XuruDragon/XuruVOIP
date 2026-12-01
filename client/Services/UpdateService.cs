@@ -106,40 +106,77 @@ public class UpdateService
         return false;
     }
 
+    /// <summary>Maximum time allowed for one "winget show" call before the process tree is killed.</summary>
+    internal static readonly TimeSpan WinGetTimeout = TimeSpan.FromSeconds(30);
+
     private static Task<bool> RunWinGetShowCheckAsync(string version)
     {
-        var tcs = new TaskCompletionSource<bool>();
+        return RunProcessForExitCodeAsync(
+            "winget",
+            $"show XuruDragon.XuruVOIPClient --version {version}",
+            WinGetTimeout);
+    }
+
+    /// <summary>
+    /// Runs a process with redirected output, drains stdout and stderr asynchronously so the child can never
+    /// block on a full pipe, and kills the whole process tree when <paramref name="timeout"/> elapses.
+    /// Returns true only when the process exits with code 0 within the timeout.
+    /// </summary>
+    internal static async Task<bool> RunProcessForExitCodeAsync(string fileName, string arguments, TimeSpan timeout)
+    {
+        System.Diagnostics.Process? process = null;
         try
         {
-            var process = new System.Diagnostics.Process
+            process = new System.Diagnostics.Process
             {
                 StartInfo = new System.Diagnostics.ProcessStartInfo
                 {
-                    FileName = "winget",
-                    Arguments = $"show XuruDragon.XuruVOIPClient --version {version}",
+                    FileName = fileName,
+                    Arguments = arguments,
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true
-                },
-                EnableRaisingEvents = true
-            };
-
-            process.Exited += (sender, args) =>
-            {
-                tcs.SetResult(process.ExitCode == 0);
-                process.Dispose();
+                }
             };
 
             if (!process.Start())
             {
-                tcs.SetResult(false);
+                return false;
             }
+
+            using var cts = new System.Threading.CancellationTokenSource(timeout);
+            Task<string> stdout = process.StandardOutput.ReadToEndAsync(cts.Token);
+            Task<string> stderr = process.StandardError.ReadToEndAsync(cts.Token);
+
+            try
+            {
+                await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+                await Task.WhenAll(stdout, stderr).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                LogService.Error($"'{fileName}' did not exit within {timeout.TotalSeconds:F0} s; killing the process tree.");
+                try { process.Kill(entireProcessTree: true); } catch { }
+                return false;
+            }
+
+            return process.ExitCode == 0;
         }
-        catch (Exception)
+        catch (System.ComponentModel.Win32Exception ex)
         {
-            tcs.SetResult(false);
+            // Typically the executable is not installed or not on PATH.
+            LogService.Info($"Could not start '{fileName}': {ex.Message}");
+            return false;
         }
-        return tcs.Task;
+        catch (Exception ex)
+        {
+            LogService.Error($"Failed to run '{fileName}'", ex);
+            return false;
+        }
+        finally
+        {
+            process?.Dispose();
+        }
     }
 }
