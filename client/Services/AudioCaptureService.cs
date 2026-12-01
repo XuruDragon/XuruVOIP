@@ -100,6 +100,9 @@ public class AudioCaptureService : IDisposable
 
     public bool IsTransmitting { get; private set; }
 
+    /// <summary>True while the microphone is open (between <see cref="Start"/> and <see cref="Stop"/>).</summary>
+    public bool IsRunning => _isRecording;
+
     public bool ProximityMuted { get; set; } = false;
     public bool RadioMuted { get; set; } = false;
     public bool ProfileMuted { get; set; } = false;
@@ -331,7 +334,14 @@ public class AudioCaptureService : IDisposable
             isCommandRecording = _isRecordingCommand;
         }
 
-        if (isCommandRecording)
+        // A microphone test recording is local only: nothing is transmitted while it runs
+        bool isCalibrationRecording;
+        lock (_calibrationAudioLock)
+        {
+            isCalibrationRecording = _isRecordingCalibration;
+        }
+
+        if (isCommandRecording || isCalibrationRecording)
         {
             bool wasTx = IsTransmitting;
             IsTransmitting = false;
