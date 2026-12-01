@@ -105,6 +105,55 @@ Every removal (disconnect, timeout, kick, ban, slow consumer) broadcasts `leave`
 | `server_full` | Player limit reached |
 | `db_error` | Internal error |
 
+### 1.7 Position messages
+
+The client sends its position with `pos`. Coordinates are in metres, relative to `zone`.
+
+```json
+{
+  "type": "pos",
+  "pos": {
+    "x": 4.74, "y": -18.77, "z": 0.98,
+    "zone": "oc_a18_sp_int",
+    "container_id": "", "container_name": "",
+    "parent_zone": "ooc_stanton_3_arccorp",
+    "parent_x": -748272.9, "parent_y": -103644.4, "parent_z": -263819.6,
+    "shard": "pub_euw1b_13165946_420"
+  },
+  "ts_capture": 1764507019.5
+}
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `x`, `y`, `z`, `zone` | yes | Local position and its zone (normalized: lowercase, words joined by `_`) |
+| `container_id`, `container_name` | no | Vehicle container, used for proximity and the ship intercom |
+| `parent_zone`, `parent_x`, `parent_y`, `parent_z` | no | Parent frame: the same player in the enclosing frame. The client uses the first overlay line after the local one whose zone starts with `ooc_` (planet or object container), else the first `solarsystem...` line. Omitted when unknown (Game.log position source, older clients). |
+| `shard` | no | Game server shard read from Game.log (`<Join PU> ... shard[...]`, `<Update Shard Id> New Shard Id: ...`). Omitted when unknown or when the player disabled Game.log confirmation. |
+
+The server drops a `pos` whose coordinates (local or parent) are not finite or exceed `1e12` m, or whose `shard` or `parent_zone` is longer than 256 bytes. It broadcasts accepted positions as `{"type": "pos", "name": "...", "pos": {...}, "ts_capture": ...}` with the same fields.
+
+When the position is no longer valid (the player left the game world), the client sends:
+
+```json
+{ "type": "position_clear" }
+```
+
+The server forgets the position (the player leaves proximity, a connected hail call ends with `out_of_range`, the ship intercom is left; radio is unaffected) and broadcasts `{"type": "position_clear", "name": "..."}` to the other players and the admins. The next `pos` restores everything.
+
+These fields and the `position_clear` message are optional additions and do not change the protocol version: the server ignores unknown JSON fields and silently ignores unknown message types without closing the connection, and clients ignore unknown messages. An older server therefore accepts a newer client (it only ignores the shard, the parent frame and `position_clear`).
+
+#### Proximity rule
+
+Two positions are compared by `RelativeFrame` (`server/voip/core/proximity.go`), used by proximity audio, hail range and the relayed audio metadata:
+
+1. When both shards are known and differ, the players are not near each other. An unknown shard on either side never filters.
+2. Same container (non-empty `container_id`) or same zone (case-insensitive): local coordinates are compared.
+3. Otherwise, when both carry the same `parent_zone`: parent coordinates are compared.
+4. Otherwise the players are not near each other (a player without parent information needs the same zone).
+
+Proximity audio also keeps its container rule: players in different containers do not hear each other. Ship PA additionally requires the same shard. The range is 50 m (10 m when either player uses whisper mode); the hail range is 5000 m.
+
 ## 2. Audio channel (UDP)
 
 ### 2.1 Packet types
@@ -192,6 +241,8 @@ Proximity metadata:
 ```
 
 `x`, `y` and `z` (speaker position) are present only when `spatial = 1`. Clients must drop packets whose float fields are not finite.
+
+The speaker position is always expressed in the listener's local frame, so the client can pan it relative to its own local position, and `distance` is the distance computed in the frame used by the proximity rule (1.7). When both players share the local zone, it is the speaker's local position. When the parent frame was used, it is `listener_local + (speaker_parent - listener_parent)`: the distance is exact, but the direction is approximate because a local frame may be rotated relative to its parent.
 
 Clients must accept relayed audio only from the server address they registered with, and drop packets with an unknown `sid`.
 
