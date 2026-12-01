@@ -86,6 +86,7 @@ A client that receives a `welcome` without `my_sid` is talking to a protocol v1 
 | :--- | :--- |
 | Read deadline | The server closes a connection that sends nothing (message or pong) for 60 seconds. The client sends a JSON `ping` every 10 seconds. |
 | Server keepalive | The server sends WebSocket ping frames every 20 seconds. |
+| Client liveness | The server answers each JSON `ping` with `{"type":"pong"}`. The client treats a connection with no message for 45 seconds as dead and reconnects. Each client send times out after 5 seconds. |
 | Activity timeout | A player without any activity for 30 seconds is removed. |
 | Slow consumer | Outgoing messages are queued per connection (256 messages, 5 second write deadline). A client whose queue is full is disconnected. |
 
