@@ -13,6 +13,7 @@ namespace XuruVoipClient.Tests;
 /// The companion dashboard is an embedded resource (Resources\Companion\dashboard.html)
 /// served unchanged on "/".
 /// </summary>
+[Collection(NetworkTestCollection.Name)]
 public class CompanionDashboardTests
 {
     // SHA-256 of the page with CRLF normalized to LF: the checked-out file follows the

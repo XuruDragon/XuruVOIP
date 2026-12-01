@@ -182,7 +182,7 @@ public sealed class CompanionHttpServer : IDisposable
             {
                 var stream = client.GetStream();
                 await WriteResponseAsync(stream, CompanionResponse.Error(503, "Too many connections"), CancellationToken.None);
-                await DrainAndCloseAsync(client, stream);
+                await DrainAndCloseAsync(client, stream, halfClose: true);
             }
             catch
             {
@@ -225,7 +225,7 @@ public sealed class CompanionHttpServer : IDisposable
                     if (outcome.Error != null)
                     {
                         await WriteResponseAsync(stream, outcome.Error, CancellationToken.None);
-                        await DrainAndCloseAsync(client, stream);
+                        await DrainAndCloseAsync(client, stream, halfClose: true);
                     }
                     return;
                 }
@@ -235,7 +235,7 @@ public sealed class CompanionHttpServer : IDisposable
 
                 CompanionResponse response = Validate(request, _tokenProvider()) ?? await InvokeHandlerAsync(request);
                 await WriteResponseAsync(stream, response, CancellationToken.None);
-                await DrainAndCloseAsync(client, stream);
+                await DrainAndCloseAsync(client, stream, halfClose: false);
             }
         }
         catch (Exception ex) when (ex is IOException || ex is OperationCanceledException || ex is ObjectDisposedException || ex is SocketException)
@@ -275,20 +275,32 @@ public sealed class CompanionHttpServer : IDisposable
     }
 
     /// <summary>
-    /// Half-closes the connection and discards pending input for a short time, so the client can read
-    /// an error response sent before its request was fully consumed.
+    /// Discards pending input for a short time before the connection is closed, so the client can read the
+    /// whole response. With <paramref name="halfClose"/> the send side is shut down first, which tells a client
+    /// still sending its request that the (error) response is complete. It is only used for small error
+    /// responses: shutting down the send side right after a large write left the end of the response unsent
+    /// on Windows loopback until the connection was reset.
     /// </summary>
-    private static async Task DrainAndCloseAsync(TcpClient client, Stream stream)
+    private static async Task DrainAndCloseAsync(TcpClient client, Stream stream, bool halfClose)
     {
         try
         {
-            client.Client.Shutdown(SocketShutdown.Send);
-            using var cts = new CancellationTokenSource(DrainTimeout);
+            if (halfClose)
+            {
+                client.Client.Shutdown(SocketShutdown.Send);
+            }
+
+            // Cancelling a pending socket read aborts the connection on Windows, which discards response bytes
+            // still queued for sending. Wait for the read with a deadline instead of cancelling it; the socket
+            // is closed normally afterwards, which completes any read left pending.
+            var deadline = Task.Delay(DrainTimeout);
             byte[] buffer = new byte[4096];
             int total = 0;
             while (total < MaxDrainBytes)
             {
-                int read = await stream.ReadAsync(buffer, cts.Token);
+                var readTask = stream.ReadAsync(buffer, 0, buffer.Length);
+                if (await Task.WhenAny(readTask, deadline) != readTask) break;
+                int read = await readTask;
                 if (read == 0) break;
                 total += read;
             }

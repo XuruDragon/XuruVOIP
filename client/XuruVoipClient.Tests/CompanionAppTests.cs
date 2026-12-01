@@ -11,6 +11,7 @@ using XuruVoipClient.Models;
 
 namespace XuruVoipClient.Tests;
 
+[Collection(NetworkTestCollection.Name)]
 public class CompanionAppTests
 {
     public CompanionAppTests()

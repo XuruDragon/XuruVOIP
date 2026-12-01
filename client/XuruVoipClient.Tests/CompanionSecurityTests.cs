@@ -14,6 +14,7 @@ using XuruVoipClient.Services;
 
 namespace XuruVoipClient.Tests;
 
+[Collection(NetworkTestCollection.Name)]
 public class CompanionSecurityTests
 {
     private const string Token = "test-token-0123456789abcdefghijklmnopqrstuv";
