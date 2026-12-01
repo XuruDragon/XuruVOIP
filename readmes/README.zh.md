@@ -600,65 +600,19 @@ go run .
 
 #### 2.Linux部署（systemd）
 
-请按照以下步骤将 Go 服务器部署为 systemd 服务：
+仓库提供了一个加固的 unit 文件 `server/xuruvoip.service`。它以专用的非特权用户 `xuruvoip` 运行服务器，并将所有数据（`.env`、数据库、证书、录音）保存在 `/var/lib/xuruvoip`。
 
-##### 步骤 A：设置目录和权限
-创建专用系统用户和工作目录进行安全隔离：```bash
-# Create a system user without login privileges
-sudo useradd -r -s /bin/false xuruvoip
-
-# Create installation directory and copy the binary
-sudo mkdir -p /opt/xuruvoip
-sudo cp xuruvoip-server-linux-x64 /opt/xuruvoip/xuruvoip-server
-sudo chmod +x /opt/xuruvoip/xuruvoip-server
-
-# Set ownership to the system user
-sudo chown -R xuruvoip:xuruvoip /opt/xuruvoip
-```
-##### 步骤 B：生成并配置 `.env`
-在系统用户下运行一次服务器，生成默认的`.env`配置文件和数据库：```bash
-sudo -u xuruvoip /opt/xuruvoip/xuruvoip-server -port 8888 -audio-port 8889
-```
-*控制台打印生成的密码后按“Ctrl+C”。*然后，编辑生成的“.env”文件以自定义设置（例如密码、绑定IP、空间音频切换）：```bash
-sudo nano /opt/xuruvoip/.env
-```
-##### 步骤 C：创建 systemd 服务文件
-将服务文件从存储库 `server/xuruvoip.service` 复制到 `/etc/systemd/system/xuruvoip-server.service` 或使用以下内容创建一个新的服务配置文件 `/etc/systemd/system/xuruvoip-server.service`：```ini
-[Unit]
-Description=XuruVoip Star Citizen Spatial VOIP Server
-After=network.target
-
-[Service]
-Type=simple
-User=xuruvoip
-Group=xuruvoip
-WorkingDirectory=/opt/xuruvoip
-ExecStart=/opt/xuruvoip/xuruvoip-server
-Restart=always
-RestartSec=5
-LimitNOFILE=65536
-
-[Install]
-WantedBy=multi-user.target
-```
-##### 步骤 D：启用并启动服务```bash
-# Reload systemd daemon to pick up the new unit file
+```bash
+sudo useradd --system --no-create-home --home-dir /var/lib/xuruvoip --shell /usr/sbin/nologin xuruvoip
+sudo install -D -o root -g root -m 0755 xuruvoip-server-linux-x64 /opt/xuruvoip/xuruvoip-server-linux-x64
+sudo install -o root -g root -m 0644 server/xuruvoip.service /etc/systemd/system/xuruvoip.service
 sudo systemctl daemon-reload
-
-# Enable the service to run on startup
-sudo systemctl enable xuruvoip-server
-
-# Start the service immediately
-sudo systemctl start xuruvoip-server
+sudo systemctl enable --now xuruvoip
+journalctl -u xuruvoip -f
 ```
-##### 步骤 E：监控和日志
-要检查服务状态和流日志：```bash
-# Check status
-sudo systemctl status xuruvoip-server
 
-# Stream log files in real-time
-journalctl -u xuruvoip-server -f -n 100
-```
+配置文件位于 `/var/lib/xuruvoip/.env`（修改后运行 `sudo systemctl restart xuruvoip` 重启）。有关升级、1024 以下端口以及从旧的 root 安装迁移，请参阅[服务器配置指南](../doc/server_guide.md#running-as-a-linux-service-systemd)。
+
 ---
 
 #### 3. Windows 部署 (NSSM)
