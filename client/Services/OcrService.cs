@@ -21,10 +21,12 @@ public class OcrService : IDisposable
         @"Zone\s*[:;]?\s*(?<zone>.+?)\s*(?<![A-Za-z])[PF]os(?![A-Za-z])\s*[:;]?(?<coords>.*)$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    // One coordinate: optional minus, digits, optional decimals (OCR may insert a space after the dot), unit.
-    // "kn" and "k" are OCR misreads of "km". Two adjacent values may be glued ("-1.0km--2.0km").
+    // One coordinate: optional minus, digits, decimals (OCR may insert a space after the dot), unit letters.
+    // The overlay prints metres with 2 decimals and kilometres with 4, which identifies the unit even when
+    // OCR garbles it ("0.60nm", "-6.14n", "-359.2538kn"). Two adjacent values may be glued ("-1.0km--2.0km").
+    // A value must not be glued to other characters ("-264.09C08km" is rejected, not read as 8 km).
     private static readonly Regex CoordRegex = new(
-        @"(?<sign>-\s?)?(?<int>\d+)(?:\.\s?(?<frac>\d+))?\s*(?<unit>km|kn|k|m)\b",
+        @"(?<![\w.])(?<sign>-\s?)?(?<int>\d+)\.\s?(?<frac>\d+)\s*(?<unit>[a-z]{0,3})(?=\s|-|$)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private const string Language = "eng";
@@ -167,31 +169,72 @@ public class OcrService : IDisposable
         }
     }
 
+    /// <summary>
+    /// Runs OCR with several binarization thresholds and keeps the best reading. No single threshold works
+    /// everywhere: bright scenery needs a high one, dark hangars and ship interiors a low one. The threshold of
+    /// the last confident reading is tried first, so a stable scene usually needs a single pass.
+    /// </summary>
     private PlayerPosition? RecognizeLocked(Bitmap image)
     {
         if (_engine == null) return null;
 
-        // Pre-process: grayscale + contrast boost
-        using var processed = Preprocess(image);
+        OverlayReading? best = null;
+        string bestText = "";
+        foreach (int threshold in ThresholdOrder(_lastGoodThreshold))
+        {
+            using var processed = Preprocess(image, threshold);
+            using var pix = PixConverter.ToPix(processed);
+            using var page = _engine.Process(pix, PageSegMode.Auto);
+            string text = page.GetText()?.Trim() ?? "";
 
-        using var pix = PixConverter.ToPix(processed);
-        using var page = _engine.Process(pix, PageSegMode.Auto);
-        LastRawText = page.GetText()?.Trim() ?? "";
+            var reading = Evaluate(text);
+            if (best == null || reading.Score > best.Score)
+            {
+                best = reading;
+                bestText = text;
+            }
+            if (reading.Confident)
+            {
+                _lastGoodThreshold = threshold;
+                break;
+            }
+        }
 
-        return TryParse(LastRawText);
+        LastRawText = bestText;
+        if (best?.Position == null) return null;
+        LastPosition = best.Position;
+        return LastPosition;
     }
 
     /// <summary>Upscale factor applied before OCR: the debug overlay font is too small for Tesseract at native size.</summary>
     internal static int UpscaleFactor = 3;
 
-    /// <summary>Luminance (0-255) above which a pixel is treated as overlay text.</summary>
+    /// <summary>Luminance (0-255) above which a pixel is treated as overlay text, tried first.</summary>
     internal static int TextLuminanceThreshold = 150;
+
+    /// <summary>Thresholds tried in turn until a reading is confident (see <see cref="Evaluate"/>).</summary>
+    internal static int[] CandidateThresholds = { 150, 130, 110, 170 };
+
+    private int _lastGoodThreshold = TextLuminanceThreshold;
+
+    /// <summary>The preferred threshold first, then the other candidates in their configured order.</summary>
+    internal static IEnumerable<int> ThresholdOrder(int preferred)
+    {
+        var seen = new HashSet<int>();
+        if (Array.IndexOf(CandidateThresholds, preferred) >= 0 && seen.Add(preferred)) yield return preferred;
+        foreach (int t in CandidateThresholds)
+        {
+            if (seen.Add(t)) yield return t;
+        }
+    }
 
     /// <summary>
     /// Upscales the capture and binarizes it to dark text on a white background. The overlay text is bright
     /// (white or yellow) and has no backdrop, so a luminance threshold separates it from most scenery.
     /// </summary>
-    internal static Bitmap Preprocess(Bitmap src)
+    internal static Bitmap Preprocess(Bitmap src) => Preprocess(src, TextLuminanceThreshold);
+
+    internal static Bitmap Preprocess(Bitmap src, int threshold)
     {
         int scale = Math.Max(1, UpscaleFactor);
         int w = src.Width * scale;
@@ -211,7 +254,6 @@ public class OcrService : IDisposable
             int bytes = Math.Abs(data.Stride) * h;
             var buffer = new byte[bytes];
             Marshal.Copy(data.Scan0, buffer, 0, bytes);
-            int threshold = TextLuminanceThreshold;
             for (int k = 0; k + 3 < bytes; k += 4)
             {
                 // BGRA
@@ -277,16 +319,58 @@ public class OcrService : IDisposable
             var coords = CoordRegex.Matches(m.Groups["coords"].Value);
             if (coords.Count < 3) continue;
 
+            if (!TryToMetres(coords[0], out double x) || !TryToMetres(coords[1], out double y) ||
+                !TryToMetres(coords[2], out double z))
+            {
+                continue;
+            }
+
             result.Add(new PlayerPosition
             {
                 Zone = zone,
-                X = ToMetres(coords[0]),
-                Y = ToMetres(coords[1]),
-                Z = ToMetres(coords[2]),
+                X = x,
+                Y = y,
+                Z = z,
                 TsCapture = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0
             });
         }
         return result;
+    }
+
+    /// <summary>Result of parsing one OCR pass: the selected position and a confidence score.</summary>
+    internal sealed record OverlayReading(PlayerPosition? Position, int Score, bool Confident);
+
+    /// <summary>
+    /// Parses one OCR pass and rates it. Score: one point per valid zone line, plus two when the solar system
+    /// and root lines agree (they show the same coordinates, so a misread digit makes them differ).
+    /// Confident: a position with a parent frame was found and the solar system and root lines agree when
+    /// both were read.
+    /// </summary>
+    internal static OverlayReading Evaluate(string text)
+    {
+        var lines = ParseOverlayLines(text);
+        var position = SelectPosition(lines);
+        int score = lines.Count;
+
+        PlayerPosition? solar = null;
+        PlayerPosition? root = null;
+        foreach (var line in lines)
+        {
+            if (solar == null && line.Zone.StartsWith("solarsystem", StringComparison.Ordinal)) solar = line;
+            if (root == null && line.Zone == "root") root = line;
+        }
+
+        bool frameCheckPassed = true;
+        if (solar != null && root != null)
+        {
+            bool agree = Math.Abs(solar.X - root.X) < 1.0 && Math.Abs(solar.Y - root.Y) < 1.0 &&
+                         Math.Abs(solar.Z - root.Z) < 1.0;
+            if (agree) score += 2;
+            frameCheckPassed = agree;
+        }
+
+        bool confident = position != null && !string.IsNullOrEmpty(position.ParentZone) && frameCheckPassed;
+        return new OverlayReading(position, score, confident);
     }
 
     /// <summary>
@@ -300,13 +384,31 @@ public class OcrService : IDisposable
         return string.Join('_', parts);
     }
 
-    private static double ToMetres(Match m)
+    /// <summary>
+    /// Converts a coordinate match to metres. An exact "m" or "km" is trusted; a garbled unit is resolved from
+    /// the number of decimals (2: metres, 4: kilometres), else from its first letter ("k" kilometres, "m"/"n"
+    /// metres). Returns false when nothing identifies the unit.
+    /// </summary>
+    private static bool TryToMetres(Match m, out double metres)
     {
-        string number = m.Groups["int"].Value + (m.Groups["frac"].Success ? "." + m.Groups["frac"].Value : "");
-        if (!double.TryParse(number, System.Globalization.NumberStyles.Float,
-            System.Globalization.CultureInfo.InvariantCulture, out double d)) return 0;
+        metres = 0;
+        string frac = m.Groups["frac"].Value;
+        if (!double.TryParse(m.Groups["int"].Value + "." + frac, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out double d)) return false;
         if (m.Groups["sign"].Success) d = -d;
-        return m.Groups["unit"].Value.ToLowerInvariant() == "m" ? d : d * 1000.0;
+
+        string unit = m.Groups["unit"].Value.ToLowerInvariant();
+        bool km;
+        if (unit == "km") km = true;
+        else if (unit == "m") km = false;
+        else if (frac.Length == 2) km = false;
+        else if (frac.Length == 4) km = true;
+        else if (unit.StartsWith('k')) km = true;
+        else if (unit.StartsWith('m') || unit.StartsWith('n')) km = false;
+        else return false;
+
+        metres = km ? d * 1000.0 : d;
+        return true;
     }
 
     private PlayerPosition? TryParse(string text)
