@@ -1,8 +1,6 @@
 using System.IO;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using XuruVoipClient.Services;
-using XuruVoipClient.ViewModels;
 
 namespace XuruVoipClient.Tests;
 
@@ -14,10 +12,6 @@ internal static class TestEnvironment
     private static readonly string RootDir = Path.Combine(Path.GetTempPath(), "XuruVoipClient.Tests");
 
     internal static readonly string AppDataDir = Path.Combine(RootDir, Guid.NewGuid().ToString("N"));
-
-    private static readonly PropertyInfo AppViewModelProperty =
-        typeof(App).GetProperty(nameof(App.ViewModel), BindingFlags.Public | BindingFlags.Static)
-        ?? throw new InvalidOperationException("App.ViewModel property not found");
 
     [ModuleInitializer]
     internal static void Initialize()
@@ -31,16 +25,6 @@ internal static class TestEnvironment
         SpeechToTextService.ModelDir = Path.Combine(AppDataDir, "models");
 
         AppDomain.CurrentDomain.ProcessExit += (_, _) => TryDeleteDirectory(AppDataDir);
-    }
-
-    /// <summary>
-    /// Sets App.ViewModel and restores the previous value when disposed.
-    /// </summary>
-    internal static IDisposable UseAppViewModel(MainViewModel? vm)
-    {
-        var previous = AppViewModelProperty.GetValue(null);
-        AppViewModelProperty.SetValue(null, vm);
-        return new Restore(() => AppViewModelProperty.SetValue(null, previous));
     }
 
     private static void DeleteStaleRunDirectories()
@@ -60,10 +44,5 @@ internal static class TestEnvironment
     private static void TryDeleteDirectory(string dir)
     {
         try { Directory.Delete(dir, recursive: true); } catch { }
-    }
-
-    private sealed class Restore(Action action) : IDisposable
-    {
-        public void Dispose() => action();
     }
 }

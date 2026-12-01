@@ -18,7 +18,7 @@ public class RadioRelayTests
     [Fact]
     public async Task Dijkstra_ShouldReturnDirectDistance_IfRepeatersDisabled()
     {
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         
         vm.Config.Config.EnableRadioRepeaters = false;
 
@@ -40,7 +40,7 @@ public class RadioRelayTests
     [Fact]
     public async Task Dijkstra_ShouldReturnDifferentZoneValue_IfZonesDoNotMatch()
     {
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         
         vm.Config.Config.EnableRadioRepeaters = true;
 
@@ -55,7 +55,7 @@ public class RadioRelayTests
     [Fact]
     public async Task Dijkstra_ShouldFindMultiHopPath_AndReturnMaxHopDistance()
     {
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         
         vm.Config.Config.EnableRadioRepeaters = true;
 
@@ -81,7 +81,7 @@ public class RadioRelayTests
     [Fact]
     public async Task Dijkstra_ShouldApplyHopPenalty_ToMultiHopPaths()
     {
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         
         vm.Config.Config.EnableRadioRepeaters = true;
 
@@ -125,7 +125,7 @@ public class RadioRelayTests
     [Fact]
     public async Task Dijkstra_ShouldFallbackToDirect_IfHopExceedsLimit()
     {
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         
         vm.Config.Config.EnableRadioRepeaters = true;
 

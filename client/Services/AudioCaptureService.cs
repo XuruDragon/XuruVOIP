@@ -40,6 +40,12 @@ public class AudioCaptureService : IDisposable
     private double _exertionBreathPhase = 0;
     private readonly PitchShifter _gforcePitchShifter = new();
 
+    /// <summary>
+    /// Live configuration and local player state read while processing frames. Null until attached by the
+    /// composition root: the built-in defaults apply (no whisper mode, noise gate or wake word, helmet off).
+    /// </summary>
+    public IAudioCaptureContext? Context { get; set; }
+
     public AudioCaptureService()
     {
         _breathHp.SetHpCoefficients(650, SampleRate);
@@ -120,7 +126,7 @@ public class AudioCaptureService : IDisposable
             encoder.SignalType = OpusSignal.OPUS_SIGNAL_VOICE;
 
             // VAD
-            bool isWhisper = App.ViewModel?.Config?.Config?.WhisperModeActive ?? false;
+            bool isWhisper = Context?.CaptureConfig?.WhisperModeActive ?? false;
             var vad = new WebRtcVad
             {
                 OperatingMode = isWhisper ? OperatingMode.HighQuality : (vadSensitivity switch
@@ -215,7 +221,7 @@ public class AudioCaptureService : IDisposable
 
         Span<short> incoming = stackalloc short[sampleCount];
 
-        bool isWhisper = App.ViewModel?.Config?.Config?.WhisperModeActive ?? false;
+        bool isWhisper = Context?.CaptureConfig?.WhisperModeActive ?? false;
         double currentGainLinear = gainLinear;
         if (isWhisper)
         {
@@ -249,7 +255,7 @@ public class AudioCaptureService : IDisposable
         }
         InputLevel = (float)Math.Sqrt(sumSq / sampleCount) / 32768f;
 
-        var config = App.ViewModel?.Config?.Config;
+        var config = Context?.CaptureConfig;
         if (config != null && config.EnableNoiseGate)
         {
             double db = InputLevel > 0 ? 20.0 * Math.Log10(InputLevel) : -100.0;
@@ -338,7 +344,7 @@ public class AudioCaptureService : IDisposable
             return;
         }
 
-        var config = App.ViewModel?.Config?.Config;
+        var config = Context?.CaptureConfig;
         if (config != null && config.EnableWakeWord)
         {
             var bytes = FillVadBytes(pcmFrame);
@@ -394,7 +400,7 @@ public class AudioCaptureService : IDisposable
 
         if (_vad != null)
         {
-            var cfg = App.ViewModel?.Config?.Config;
+            var cfg = Context?.CaptureConfig;
             if (cfg != null)
             {
                 var targetMode = cfg.WhisperModeActive ? OperatingMode.HighQuality : (cfg.VadSensitivity switch
@@ -416,7 +422,7 @@ public class AudioCaptureService : IDisposable
         bool voiceActivated = false;
         byte txType = _currentTxType;
 
-        if (App.ViewModel?.CurrentHailState == HailState.Connected)
+        if (Context?.IsHailConnected == true)
         {
             txType = 0x04;
             voiceActivated = true;
@@ -515,7 +521,7 @@ public class AudioCaptureService : IDisposable
     private void EncodeAndSendFrame(short[] pcmFrame, byte txType, AppConfig? config)
     {
         // Apply helmet respirator & suit hum overlay if visor is down and helmet modulator is enabled
-        bool isHelmetOn = App.ViewModel?.IsHelmetOn ?? false;
+        bool isHelmetOn = Context?.IsHelmetOn ?? false;
         bool enableHelmetMod = config?.EnableHelmetModulator ?? true;
 
         float[] floatBuf = _txFloatBuf;
@@ -524,8 +530,8 @@ public class AudioCaptureService : IDisposable
             floatBuf[i] = pcmFrame[i] / 32768f;
         }
 
-        double gforce = App.ViewModel?.GForce ?? 0.0;
-        double exertion = App.ViewModel?.Exertion ?? 0.0;
+        double gforce = Context?.GForce ?? 0.0;
+        double exertion = Context?.Exertion ?? 0.0;
         bool applyExertionDist = config?.EnableExertionDistortion ?? false;
 
         for (int i = 0; i < FrameSamples; i++)

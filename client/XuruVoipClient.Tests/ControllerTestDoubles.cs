@@ -1,5 +1,6 @@
 using XuruVoipClient.Controllers;
 using XuruVoipClient.Models;
+using XuruVoipClient.Services;
 
 namespace XuruVoipClient.Tests;
 
@@ -9,6 +10,27 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
     public void Run(Action action, string context) => action();
 
     public void RunAsync(Func<Task> action, string context) => action().GetAwaiter().GetResult();
+
+    public void Post(Action action) => action();
+
+    public void BeginInvoke(Action action) => action();
+
+    public void Invoke(Action action) => action();
+
+    public Task InvokeAsync(Func<Task> action) => action();
+}
+
+/// <summary>Localizer backed by a dictionary; unknown keys return null (the caller fallback applies).</summary>
+internal sealed class FakeLocalizer : ILocalizer
+{
+    private readonly Dictionary<string, string> _strings;
+
+    public FakeLocalizer(Dictionary<string, string>? strings = null)
+    {
+        _strings = strings ?? new Dictionary<string, string>();
+    }
+
+    public string? TryGet(string key) => _strings.TryGetValue(key, out var value) ? value : null;
 }
 
 /// <summary>Timer that only ticks when <see cref="Fire"/> is called.</summary>

@@ -65,12 +65,10 @@ public class AudioCaptureServiceTests
     public async Task AudioCaptureService_VisorDown_ShouldApplyBreathingAndHumEffects()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
-        
-        // Set App.ViewModel so the static property is set for the capture service
-        using var appViewModel = TestEnvironment.UseAppViewModel(vm);
+        await using var vm = TestComposition.CreateViewModel();
 
-        using var capture = new AudioCaptureService();
+        // The capture service reads the helmet state from the view model
+        using var capture = new AudioCaptureService { Context = vm };
         var encoder = Concentus.OpusCodecFactory.CreateEncoder(48000, 1, Concentus.Enums.OpusApplication.OPUS_APPLICATION_VOIP);
         var encoderField = typeof(AudioCaptureService).GetField("_encoder", BindingFlags.NonPublic | BindingFlags.Instance);
         encoderField!.SetValue(capture, encoder);
@@ -161,11 +159,9 @@ public class AudioCaptureServiceTests
     public async Task AudioCaptureService_ExertionDistortion_ShouldApplyTremoloAndPitchShifting()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
-        
-        using var appViewModel = TestEnvironment.UseAppViewModel(vm);
+        await using var vm = TestComposition.CreateViewModel();
 
-        using var capture = new AudioCaptureService();
+        using var capture = new AudioCaptureService { Context = vm };
         var encoder = Concentus.OpusCodecFactory.CreateEncoder(48000, 1, Concentus.Enums.OpusApplication.OPUS_APPLICATION_VOIP);
         var encoderField = typeof(AudioCaptureService).GetField("_encoder", BindingFlags.NonPublic | BindingFlags.Instance);
         encoderField!.SetValue(capture, encoder);

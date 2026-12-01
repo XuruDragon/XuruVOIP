@@ -21,7 +21,7 @@ public class OverlayTests
     public async Task OverlayWindow_ShouldDisplayElevationOnRadar()
     {
         // GIVEN
-        await using var vm = new MainViewModel();
+        await using var vm = TestComposition.CreateViewModel();
         var overlay = new OverlayWindow(vm);
 
         // Enable overlay & radar

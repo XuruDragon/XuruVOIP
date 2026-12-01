@@ -68,7 +68,7 @@ public class CompanionAppTests
 
         try
         {
-            await using var vm = new MainViewModel();
+            await using var vm = TestComposition.CreateViewModel();
             vm.DisableDispatcherRouting = true;
             Assert.Equal("TestPlayer", vm.Config.Config.Username);
 

@@ -6,7 +6,6 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Threading;
 using NAudio.Wave;
 using XuruVoipClient.Controllers;
 using XuruVoipClient.Models;
@@ -14,7 +13,7 @@ using XuruVoipClient.Services;
 
 namespace XuruVoipClient.ViewModels;
 
-public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
+public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable, IAudioCaptureContext
 {
     /// <summary>Tells whether the Star Citizen window is in the foreground. Replaceable for tests.</summary>
     internal Func<bool> GameForegroundProbe
@@ -24,22 +23,26 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     }
 
     // ─── Services ────────────────────────────────────────────────────────────
-    public ConfigService Config { get; } = new();
-    private readonly OcrService _ocr = new();
-    private readonly PositionWebSocketService _posWs = new();
-    private readonly AudioUdpService _audioWs = new();
-    private readonly AudioCaptureService _capture = new();
-    private readonly AudioPlaybackService _playback = new();
+    public ConfigService Config { get; }
+    private readonly ILocalizer _localizer;
+    private readonly Func<IUiTimer> _createTimer;
+    private readonly OcrService _ocr;
+    private readonly PositionWebSocketService _posWs;
+    private readonly AudioUdpService _audioWs;
+    private readonly AudioCaptureService _capture;
+    private readonly AudioPlaybackService _playback;
     public AudioPlaybackService Playback => _playback;
-    private readonly SpeechToTextService _stt = new();
+    private readonly SpeechToTextService _stt;
     public SpeechToTextService Stt => _stt;
-    private readonly DiscordRpcService _discordRpc = new();
-    private readonly GlobalKeyHook _keyHook = new();
+    private readonly DiscordRpcService _discordRpc;
+    private readonly GlobalKeyHook _keyHook;
     public GlobalKeyHook KeyHook => _keyHook;
     private readonly HotkeyController _hotkeys;
-    private readonly DispatcherTimer _diagnosticsTimer = new();
-    private readonly GameDetectionService _gameDetector = new();
+    private readonly IUiTimer _diagnosticsTimer;
+    private readonly GameDetectionService _gameDetector;
     public GameDetectionService GameDetector => _gameDetector;
+    private readonly Func<MainViewModel, CompanionAppService> _createCompanionApp;
+    private readonly Func<MainViewModel, TelemetryService> _createTelemetry;
     private CompanionAppService? _companionApp;
     private TelemetryService? _telemetry;
     public bool DisableDispatcherRouting { get; set; }
@@ -113,7 +116,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private readonly object _reconnectLock = new();
     private CancellationTokenSource? _reconnectCts;
 
-    private readonly VoiceCommandService _voiceCommand = new();
+    private readonly VoiceCommandService _voiceCommand;
     public VoiceCommandService VoiceCommand => _voiceCommand;
     private readonly TtsService _tts;
 
@@ -131,7 +134,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     private bool _isVoiceCommandListening = false;
     /// <summary>Single reusable UI-thread timer hiding the voice command panel (ticks on the dispatcher).</summary>
-    private readonly DispatcherTimer _voiceCommandResetTimer = new();
+    private readonly IUiTimer _voiceCommandResetTimer;
 
     // ─── Controllers ─────────────────────────────────────────────────────────
     private readonly IUiDispatcher _ui;
@@ -164,8 +167,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 _ = _posWs.SendProxShortAsync(value);
                 
                 string msgKey = value ? "MsgWhisperModeActivated" : "MsgWhisperModeDeactivated";
-                StatusMessage = Application.Current?.TryFindResource(msgKey) as string 
-                    ?? $"Whisper Mode: {(value ? "ENABLED" : "DISABLED")}";
+                StatusMessage = _localizer.Get(msgKey, $"Whisper Mode: {(value ? "ENABLED" : "DISABLED")}");
             }
         }
     }
@@ -186,7 +188,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     /// </summary>
     public string LocalPlayerName => string.IsNullOrEmpty(_posWs.MyName) ? Config.Config.Username : _posWs.MyName;
 
-    private bool IsLocalPlayer(string name) => string.Equals(name, LocalPlayerName, StringComparison.OrdinalIgnoreCase);
+    internal bool IsLocalPlayer(string name) => string.Equals(name, LocalPlayerName, StringComparison.OrdinalIgnoreCase);
 
     private bool _isUpdateAvailable;
     public bool IsUpdateAvailable { get => _isUpdateAvailable; set => Set(ref _isUpdateAvailable, value); }
@@ -235,29 +237,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             InsertEvent(category, message);
             return;
         }
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher != null && !dispatcher.HasShutdownStarted)
-        {
-            if (dispatcher.CheckAccess())
-            {
-                InsertEvent(category, message);
-            }
-            else
-            {
-                try
-                {
-                    dispatcher.BeginInvoke(new Action(() => InsertEvent(category, message)));
-                }
-                catch (Exception)
-                {
-                    InsertEvent(category, message);
-                }
-            }
-        }
-        else
-        {
-            InsertEvent(category, message);
-        }
+        _ui.Post(() => InsertEvent(category, message));
     }
 
     private void InsertEvent(string category, string message)
@@ -281,29 +261,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             InsertSubtitle(playerName, text);
             return;
         }
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher != null && !dispatcher.HasShutdownStarted)
-        {
-            if (dispatcher.CheckAccess())
-            {
-                InsertSubtitle(playerName, text);
-            }
-            else
-            {
-                try
-                {
-                    dispatcher.BeginInvoke(new Action(() => InsertSubtitle(playerName, text)));
-                }
-                catch (Exception)
-                {
-                    InsertSubtitle(playerName, text);
-                }
-            }
-        }
-        else
-        {
-            InsertSubtitle(playerName, text);
-        }
+        _ui.Post(() => InsertSubtitle(playerName, text));
     }
 
     private void InsertSubtitle(string playerName, string text)
@@ -340,9 +298,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     /// <summary>Localized placeholder shown before the first position for the active source.</summary>
     private string WaitingZoneText()
     {
-        if (Application.Current == null) return "Waiting for SC...";
         string key = Config.Config.UseGrtpr ? "GameLogNoPosition" : "OcrWaiting";
-        return Application.Current.TryFindResource(key) as string ?? "Waiting for SC...";
+        return _localizer.Get(key, "Waiting for SC...");
     }
 
     /// <summary>Refreshes the waiting placeholder after a language or source change.</summary>
@@ -372,7 +329,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             ShardText = "";
             return;
         }
-        string format = Application.Current?.TryFindResource("LblShard") as string ?? "Shard: {0}";
+        string format = _localizer.Get("LblShard", "Shard: {0}");
         ShardText = string.Format(format, shard);
     }
 
@@ -437,9 +394,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         }
     }
 
-    public string HelmetStatusText => IsHelmetOn 
-        ? (Application.Current?.TryFindResource("HelmetEquipped") as string ?? "EQUIPPED") 
-        : (Application.Current?.TryFindResource("HelmetUnequipped") as string ?? "UNEQUIPPED");
+    public string HelmetStatusText => IsHelmetOn
+        ? _localizer.Get("HelmetEquipped", "EQUIPPED")
+        : _localizer.Get("HelmetUnequipped", "UNEQUIPPED");
     private static readonly SolidColorBrush BrushGreen = new(Color.FromRgb(0x3D, 0xDB, 0x85));
     private static readonly SolidColorBrush BrushRed = new(Color.FromRgb(0xFF, 0x4E, 0x6A));
     private static readonly SolidColorBrush BrushOrange = new(Color.FromRgb(0xFF, 0x98, 0x00));
@@ -536,19 +493,42 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private int _helmetScanVotes = 0;
     private int _helmetScanTotal = 0;
 
-    public MainViewModel()
+    /// <summary>
+    /// Creates the view model from its dependencies, built by the composition root
+    /// (<see cref="XuruVoipClient.Composition.AppComposition"/>). The configuration must already be loaded. The view
+    /// model takes ownership of the services and disposes them in <see cref="DisposeAsync"/>.
+    /// </summary>
+    public MainViewModel(MainViewModelDependencies dependencies)
     {
-        _ui = new WpfUiDispatcher();
-        _remotePlayers = new RemotePlayersStore(IsLocalPlayer);
+        ArgumentNullException.ThrowIfNull(dependencies);
+        Config = dependencies.Config;
+        _localizer = dependencies.Localizer;
+        _ui = dependencies.Ui;
+        _createTimer = dependencies.CreateTimer;
+        _ocr = dependencies.Ocr;
+        _posWs = dependencies.PositionChannel;
+        _audioWs = dependencies.AudioChannel;
+        _capture = dependencies.Capture;
+        _playback = dependencies.Playback;
+        _stt = dependencies.Stt;
+        _discordRpc = dependencies.DiscordRpc;
+        _keyHook = dependencies.KeyHook;
+        _gameDetector = dependencies.GameDetector;
+        _voiceCommand = dependencies.VoiceCommand;
+        _tts = dependencies.Tts;
+        _remotePlayers = dependencies.RemotePlayers;
+        _radio = dependencies.Radio;
+        _positionTracking = dependencies.PositionTracking;
+        _hotkeys = dependencies.Hotkeys;
+        _hail = dependencies.Hail;
+        _createCompanionApp = dependencies.CreateCompanionApp;
+        _createTelemetry = dependencies.CreateTelemetry;
+        _diagnosticsTimer = _createTimer();
+        _voiceCommandResetTimer = _createTimer();
+
         _remotePlayers.PlayerLeft += name => _playback.RemovePlayer(name);
-        _radio = new RadioController(Config, _remotePlayers, _posWs, () => LastSentPos, () => LocalPlayerName);
         _radio.ActiveChannelNameChanged += name => ActiveChannelName = name;
         _radio.ChannelsChanged += () => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AvailableChannels)));
-        _positionTracking = new PositionTrackingController(
-            Config, _ocr, _gameDetector, _posWs, _ui,
-            new DispatcherUiTimer(),
-            new DispatcherUiTimer { Interval = TimeSpan.FromSeconds(1) },
-            () => PosConnected);
         _positionTracking.ContainerChanged += (oldId, newId) => _radio.UpdateIntercomChannels(oldId, newId);
         _positionTracking.PositionDisplayed += OnPositionDisplayed;
         _positionTracking.ListenerMoved += OnListenerMoved;
@@ -557,26 +537,19 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _positionTracking.ShardChanged += RefreshShardText;
         _positionTracking.GpsEvent += message => AddEventLog("GPS", message);
         _positionTracking.OcrInitializationFailed += ex => StatusMessage = $"OCR init failed: {ex.Message}";
-        _hotkeys = new HotkeyController(_keyHook, Config, () => _stt.IsModelReady, _gameDetector.IsGameWindowForeground);
         _hotkeys.VoiceCommandHotkey += HandleVoiceCommandHotkey;
         _hotkeys.PttStateChanged += UpdatePttState;
         _hotkeys.ActionTriggered += OnHotkeyAction;
         _voiceCommandResetTimer.Tick += OnVoiceCommandResetTimerTick;
-        Config.Load();
-        _tts = new TtsService(Config);
-        _hail = new HailController(_posWs, new HailFeedback(_tts, _playback), _remotePlayers, () => LastSentPos);
         _hail.StateChanged += () => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentHailState)));
         _hail.PeerNameChanged += () => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HailPeerName)));
         _hail.StatusMessage += message => StatusMessage = message;
         _whisperModeActive = Config.Config.WhisperModeActive;
         InitializeServicesAsync();
 
-        // Localize initial values if Application is running
-        if (Application.Current != null)
-        {
-            _currentZone = WaitingZoneText();
-            _statusMessage = Application.Current.TryFindResource("StatusDisconnected") as string ?? "Disconnected";
-        }
+        // Localize initial values (the fallbacks are the defaults of the fields)
+        _currentZone = WaitingZoneText();
+        _statusMessage = _localizer.Get("StatusDisconnected", "Disconnected");
         AddEventLog("SYSTEM", "XuruVoip client initialized.");
 
         _diagnosticsTimer.Interval = TimeSpan.FromMilliseconds(1500);
@@ -627,14 +600,14 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         // Companion App
         if (Config.Config.EnableCompanionApp)
         {
-            _companionApp = new CompanionAppService(this);
+            _companionApp = _createCompanionApp(this);
             _companionApp.Start();
         }
 
         // Telemetry Broadcast
         if (Config.Config.EnableTelemetry)
         {
-            _telemetry = new TelemetryService(this);
+            _telemetry = _createTelemetry(this);
             _telemetry.Start();
         }
 
@@ -642,7 +615,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         ApplyTrackingSource();
 
         // VU meter and transmitting indicator refresh
-        var vuTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+        var vuTimer = _createTimer();
+        vuTimer.Interval = TimeSpan.FromMilliseconds(50);
         vuTimer.Tick += (_, _) =>
         {
             var cfg = Config.Config;
@@ -661,13 +635,13 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
         // Wire position server messages & state
         _audioWs.Sessions = _posWs.Sessions;
-        _posWs.CertificatePinned += () => Application.Current.Dispatcher.BeginInvoke(() => Config.Save());
+        _posWs.CertificatePinned += () => _ui.BeginInvoke(() => Config.Save());
         // Network events are raised on receive threads: they are queued to the UI thread without blocking
         // the receive loop, and failures are logged instead of being lost.
         _posWs.Connected += () => RunOnUiAsync(async () =>
         {
             PosConnected = true;
-            StatusMessage = Application.Current.TryFindResource("StatusConnecting") as string ?? "Connecting...";
+            StatusMessage = _localizer.Get("StatusConnecting", "Connecting...");
             await ConnectAudioAsync();
             // Ensure server is synchronized with local Helmet Mode (OFF on start)
             await _posWs.SetHelmetAsync(IsHelmetOn);
@@ -679,7 +653,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             PosConnected = false;
             AudioConnected = false;
             IsSpatialAudioSupportedByServer = true; // Reset to true for offline configuration editing
-            string format = Application.Current.TryFindResource("StatusConnectionFailed") as string ?? "Connection failed: {0}";
+            string format = _localizer.Get("StatusConnectionFailed", "Connection failed: {0}");
             StatusMessage = string.Format(format, msg);
             HandleUnexpectedDisconnect("Position Server");
         }, "position server disconnected");
@@ -722,14 +696,14 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _audioWs.Connected += () => RunOnUi(() =>
         {
             AudioConnected = true;
-            StatusMessage = Application.Current.TryFindResource("StatusConnected") as string ?? "Connected";
+            StatusMessage = _localizer.Get("StatusConnected", "Connected");
             StartAudio();
             UpdateDiscordPresence();
         }, "audio server connected");
         _audioWs.Disconnected += msg => RunOnUi(() =>
         {
             AudioConnected = false;
-            string format = Application.Current.TryFindResource("StatusConnectionFailed") as string ?? "Connection failed: {0}";
+            string format = _localizer.Get("StatusConnectionFailed", "Connection failed: {0}");
             StatusMessage = string.Format(format, msg);
             UpdateDiscordPresence();
             HandleUnexpectedDisconnect("Audio Server");
@@ -978,42 +952,42 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             {
                 MicProximityMuted = !MicProximityMuted;
                 string msgKey = MicProximityMuted ? "MsgMicProximityMuted" : "MsgMicProximityUnmuted";
-                StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Microphone Proximity: {(MicProximityMuted ? "MUTED" : "UNMUTED")}";
+                StatusMessage = _localizer.Get(msgKey, $"Microphone Proximity: {(MicProximityMuted ? "MUTED" : "UNMUTED")}");
                 break;
             }
             case HotkeyAction.ToggleMicRadioMute:
             {
                 MicRadioMuted = !MicRadioMuted;
                 string msgKey = MicRadioMuted ? "MsgMicRadioMuted" : "MsgMicRadioUnmuted";
-                StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Microphone Radio: {(MicRadioMuted ? "MUTED" : "UNMUTED")}";
+                StatusMessage = _localizer.Get(msgKey, $"Microphone Radio: {(MicRadioMuted ? "MUTED" : "UNMUTED")}");
                 break;
             }
             case HotkeyAction.ToggleMicProfileMute:
             {
                 MicProfileMuted = !MicProfileMuted;
                 string msgKey = MicProfileMuted ? "MsgMicProfileMuted" : "MsgMicProfileUnmuted";
-                StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Microphone Profile: {(MicProfileMuted ? "MUTED" : "UNMUTED")}";
+                StatusMessage = _localizer.Get(msgKey, $"Microphone Profile: {(MicProfileMuted ? "MUTED" : "UNMUTED")}");
                 break;
             }
             case HotkeyAction.ToggleAudioProximityMute:
             {
                 AudioProximityMuted = !AudioProximityMuted;
                 string msgKey = AudioProximityMuted ? "MsgAudioProximityMuted" : "MsgAudioProximityUnmuted";
-                StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Proximity audio: {(AudioProximityMuted ? "MUTED" : "UNMUTED")}";
+                StatusMessage = _localizer.Get(msgKey, $"Proximity audio: {(AudioProximityMuted ? "MUTED" : "UNMUTED")}");
                 break;
             }
             case HotkeyAction.ToggleAudioRadioMute:
             {
                 AudioRadioMuted = !AudioRadioMuted;
                 string msgKey = AudioRadioMuted ? "MsgAudioRadioMuted" : "MsgAudioRadioUnmuted";
-                StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Radio audio: {(AudioRadioMuted ? "MUTED" : "UNMUTED")}";
+                StatusMessage = _localizer.Get(msgKey, $"Radio audio: {(AudioRadioMuted ? "MUTED" : "UNMUTED")}");
                 break;
             }
             case HotkeyAction.ToggleAudioProfileMute:
             {
                 AudioProfileMuted = !AudioProfileMuted;
                 string msgKey = AudioProfileMuted ? "MsgAudioProfileMuted" : "MsgAudioProfileUnmuted";
-                StatusMessage = Application.Current?.TryFindResource(msgKey) as string ?? $"Profile audio: {(AudioProfileMuted ? "MUTED" : "UNMUTED")}";
+                StatusMessage = _localizer.Get(msgKey, $"Profile audio: {(AudioProfileMuted ? "MUTED" : "UNMUTED")}");
                 break;
             }
         }
@@ -1153,7 +1127,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             {
                 double ratio = (double)_helmetScanVotes / _helmetScanTotal;
                 bool hasHelmet = ratio > 0.5;
-                Application.Current.Dispatcher.Invoke(() => SetHelmetOn(hasHelmet));
+                _ui.Invoke(() => SetHelmetOn(hasHelmet));
             }
         });
     }
@@ -1188,16 +1162,16 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     {
         if (Config.Config.UseGrtpr && string.IsNullOrWhiteSpace(Config.Config.CustomGameLogPath))
         {
-            string warnTitle = Application.Current.TryFindResource("TitleWarning") as string ?? "Warning";
-            string warnMsg = Application.Current.TryFindResource("WarningGrtprNoPath") as string ?? 
-                "Game.log Reader (GRTPR) is enabled, but the Game.log file path is not set.\nPlease fill in your Star Citizen Game.log path under the General settings tab before trying to connect to the server.";
+            string warnTitle = _localizer.Get("TitleWarning", "Warning");
+            string warnMsg = _localizer.Get("WarningGrtprNoPath",
+                "Game.log Reader (GRTPR) is enabled, but the Game.log file path is not set.\nPlease fill in your Star Citizen Game.log path under the General settings tab before trying to connect to the server.");
             System.Windows.MessageBox.Show(warnMsg, warnTitle, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
             return;
         }
 
         _isManualDisconnect = false;
         _reconnectCts?.Cancel();
-        StatusMessage = Application.Current.TryFindResource("StatusConnecting") as string ?? "Connecting...";
+        StatusMessage = _localizer.Get("StatusConnecting", "Connecting...");
         LogService.Info("ConnectAsync triggered. Connecting to Position Server...");
         var ok = await _posWs.ConnectAsync(Config.Config);
         if (!ok)
@@ -1220,8 +1194,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         var mismatch = _posWs.CertificateMismatch;
         if (mismatch != null)
         {
-            string statusFormat = Application.Current.TryFindResource("StatusConnectionFailed") as string ?? "Connection failed: {0}";
-            string certError = Application.Current.TryFindResource("ErrorCertificateNotTrusted") as string ?? "Server certificate not trusted";
+            string statusFormat = _localizer.Get("StatusConnectionFailed", "Connection failed: {0}");
+            string certError = _localizer.Get("ErrorCertificateNotTrusted", "Server certificate not trusted");
             StatusMessage = string.Format(statusFormat, certError);
             LogService.Error($"ConnectAsync: certificate mismatch for {mismatch.HostPort}");
 
@@ -1236,8 +1210,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         }
 
         string errorKey = ConnectionErrorMapper.GetResourceKey(_posWs.WelcomeErrorReason, _posWs.WelcomeError);
-        string localizedError = Application.Current.TryFindResource(errorKey) as string ?? _posWs.WelcomeError ?? "Unknown error";
-        string format = Application.Current.TryFindResource("StatusConnectionFailed") as string ?? "Connection failed: {0}";
+        string localizedError = _localizer.Get(errorKey, _posWs.WelcomeError ?? "Unknown error");
+        string format = _localizer.Get("StatusConnectionFailed", "Connection failed: {0}");
         StatusMessage = string.Format(format, localizedError);
         LogService.Error($"ConnectAsync: Position Server connection failed: {localizedError}");
 
@@ -1249,13 +1223,13 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     private bool PromptTrustNewCertificate(CertificateMismatch mismatch)
     {
-        string title = Application.Current.TryFindResource("TitleCertificateChanged") as string ?? "Server certificate changed";
-        string intro = Application.Current.TryFindResource("CertificateChangedMessage") as string ??
-            "The security certificate of server {0} has changed since your last connection. This is expected after a server reinstall, but it can also indicate an interception attempt.";
-        string expectedLabel = Application.Current.TryFindResource("CertificateExpectedFingerprint") as string ?? "Trusted fingerprint (SHA-256):";
-        string actualLabel = Application.Current.TryFindResource("CertificateActualFingerprint") as string ?? "Received fingerprint (SHA-256):";
-        string question = Application.Current.TryFindResource("CertificateTrustQuestion") as string ??
-            "Only trust the new certificate if the server administrator confirmed the change. Trust the new certificate and connect?";
+        string title = _localizer.Get("TitleCertificateChanged", "Server certificate changed");
+        string intro = _localizer.Get("CertificateChangedMessage",
+            "The security certificate of server {0} has changed since your last connection. This is expected after a server reinstall, but it can also indicate an interception attempt.");
+        string expectedLabel = _localizer.Get("CertificateExpectedFingerprint", "Trusted fingerprint (SHA-256):");
+        string actualLabel = _localizer.Get("CertificateActualFingerprint", "Received fingerprint (SHA-256):");
+        string question = _localizer.Get("CertificateTrustQuestion",
+            "Only trust the new certificate if the server administrator confirmed the change. Trust the new certificate and connect?");
 
         string message = string.Format(intro, mismatch.HostPort) + "\n\n" +
             expectedLabel + "\n" + mismatch.ExpectedFingerprint + "\n\n" +
@@ -1269,8 +1243,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     private void PromptClientUpdate(string localizedError)
     {
-        string title = Application.Current.TryFindResource("TitleUpdateRequired") as string ?? "Update required";
-        string question = Application.Current.TryFindResource("UpdateRequiredQuestion") as string ?? "Do you want to update XuruVoip now?";
+        string title = _localizer.Get("TitleUpdateRequired", "Update required");
+        string question = _localizer.Get("UpdateRequiredQuestion", "Do you want to update XuruVoip now?");
         var result = System.Windows.MessageBox.Show(localizedError + "\n\n" + question, title,
             System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning);
         if (result == System.Windows.MessageBoxResult.Yes)
@@ -1299,8 +1273,8 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
             string reason = ConnectionErrorMapper.GetVersionReason(Protocol.Version, reject.MinProtocol, reject.MaxProtocol);
             string errorKey = ConnectionErrorMapper.GetResourceKey(reason, null);
-            string localizedError = Application.Current.TryFindResource(errorKey) as string ?? reason;
-            string format = Application.Current.TryFindResource("StatusConnectionFailed") as string ?? "Connection failed: {0}";
+            string localizedError = _localizer.Get(errorKey, reason);
+            string format = _localizer.Get("StatusConnectionFailed", "Connection failed: {0}");
             StatusMessage = string.Format(format, localizedError);
             LogService.Error($"Audio Server rejected protocol {Protocol.Version} (accepted {reject.MinProtocol} to {reject.MaxProtocol}).");
 
@@ -1418,7 +1392,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _playback.Stop();
         PosConnected = false;
         AudioConnected = false;
-        StatusMessage = Application.Current.TryFindResource("StatusDisconnected") as string ?? "Disconnected";
+        StatusMessage = _localizer.Get("StatusDisconnected", "Disconnected");
         UpdateDiscordPresence();
     }
 
@@ -1435,7 +1409,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         LogService.Info($"Unexpected disconnect from {source}. Initiating full disconnect and auto-reconnect...");
 
         // Perform full clean up on the dispatcher thread
-        Application.Current.Dispatcher.Invoke(() =>
+        _ui.Invoke(() =>
         {
             // Disconnect both services cleanly
             _posWs.Disconnect();
@@ -1458,9 +1432,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 int delaySeconds = 3;
                 while (!token.IsCancellationRequested && !_isManualDisconnect)
                 {
-                    Application.Current.Dispatcher.Invoke(() =>
+                    _ui.Invoke(() =>
                     {
-                        string format = Application.Current.TryFindResource("StatusReconnectingIn") as string ?? "Reconnecting in {0}s...";
+                        string format = _localizer.Get("StatusReconnectingIn", "Reconnecting in {0}s...");
                         StatusMessage = string.Format(format, delaySeconds);
                     });
 
@@ -1471,9 +1445,9 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                     {
                         if (token.IsCancellationRequested || _isManualDisconnect) break;
 
-                        Application.Current.Dispatcher.Invoke(() =>
+                        _ui.Invoke(() =>
                         {
-                            StatusMessage = Application.Current.TryFindResource("StatusConnecting") as string ?? "Connecting...";
+                            StatusMessage = _localizer.Get("StatusConnecting", "Connecting...");
                         });
 
                         LogService.Info("Auto-reconnect: Attempting to reconnect to Position Server...");
@@ -1497,7 +1471,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                             {
                                 _isReconnecting = false;
                             }
-                            await Application.Current.Dispatcher.InvokeAsync(() => HandlePositionConnectFailureAsync(allowCertificateRetry: true)).Task.Unwrap();
+                            await _ui.InvokeAsync(() => HandlePositionConnectFailureAsync(allowCertificateRetry: true));
                             return;
                         }
                         else
@@ -1539,13 +1513,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         LogService.EnableGeneralLogs = Config.Config.EnableGeneralLogs;
         _hotkeys.ApplySettings();
 
-        if (Application.Current != null)
-        {
-            Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-            {
-                ThemeManager.ApplyTheme(Config.Config.HudTheme);
-            }));
-        }
+        _ui.BeginInvoke(() => ThemeManager.ApplyTheme(Config.Config.HudTheme));
         _gameDetector.CustomGameLogPath = Config.Config.CustomGameLogPath;
         _positionTracking.ApplyConfirmationSetting();
         RefreshShardText();
@@ -1594,7 +1562,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
             if (_companionApp == null)
             {
-                _companionApp = new CompanionAppService(this);
+                _companionApp = _createCompanionApp(this);
                 _companionApp.Start();
             }
         }
@@ -1619,7 +1587,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
             if (_telemetry == null)
             {
-                _telemetry = new TelemetryService(this);
+                _telemetry = _createTelemetry(this);
                 _telemetry.Start();
             }
         }
@@ -1651,15 +1619,15 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         // Update StatusMessage if it matches a localized state
         if (StatusMessage == "Disconnected" || StatusMessage == "Déconnecté" || StatusMessage == "Getrennt" || StatusMessage == "Desconectado")
         {
-            StatusMessage = Application.Current.TryFindResource("StatusDisconnected") as string ?? "Disconnected";
+            StatusMessage = _localizer.Get("StatusDisconnected", "Disconnected");
         }
         else if (StatusMessage == "Connecting..." || StatusMessage == "Connexion en cours..." || StatusMessage == "Verbinden..." || StatusMessage == "Conectando...")
         {
-            StatusMessage = Application.Current.TryFindResource("StatusConnecting") as string ?? "Connecting...";
+            StatusMessage = _localizer.Get("StatusConnecting", "Connecting...");
         }
         else if (StatusMessage == "Connected" || StatusMessage == "Connecté" || StatusMessage == "Verbunden" || StatusMessage == "Conectado")
         {
-            StatusMessage = Application.Current.TryFindResource("StatusConnected") as string ?? "Connected";
+            StatusMessage = _localizer.Get("StatusConnected", "Connected");
         }
 
         // Update CurrentZone if it is still the waiting message
@@ -1675,20 +1643,20 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             if (_hotkeys.IsPttProfileDown)
             {
                 return MicProfileMuted 
-                    ? (Application.Current?.TryFindResource("MicProfilePttMuted") as string ?? "Profile PTT (Muted)")
-                    : (Application.Current?.TryFindResource("MicProfilePttOn") as string ?? "Profile PTT (ON)");
+                    ? _localizer.Get("MicProfilePttMuted", "Profile PTT (Muted)")
+                    : _localizer.Get("MicProfilePttOn", "Profile PTT (ON)");
             }
             else if (_hotkeys.IsPttRadioDown)
             {
                 return MicRadioMuted 
-                    ? (Application.Current?.TryFindResource("MicRadioPttMuted") as string ?? "Radio Channel PTT (Muted)")
-                    : (Application.Current?.TryFindResource("MicRadioPttOn") as string ?? "Radio Channel PTT (ON)");
+                    ? _localizer.Get("MicRadioPttMuted", "Radio Channel PTT (Muted)")
+                    : _localizer.Get("MicRadioPttOn", "Radio Channel PTT (ON)");
             }
             else if (_hotkeys.IsPttProximityDown && cfg.AudioMode == AudioMode.PTT)
             {
                 return MicProximityMuted 
-                    ? (Application.Current?.TryFindResource("MicProximityPttMuted") as string ?? "Proximity PTT (Muted)")
-                    : (Application.Current?.TryFindResource("MicProximityPttOn") as string ?? "Proximity PTT (ON)");
+                    ? _localizer.Get("MicProximityPttMuted", "Proximity PTT (Muted)")
+                    : _localizer.Get("MicProximityPttOn", "Proximity PTT (ON)");
             }
             else
             {
@@ -1696,20 +1664,20 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 {
                     if (MicProximityMuted)
                     {
-                        return Application.Current?.TryFindResource("MicProximityVadMuted") as string ?? "Proximity VAD (Muted)";
+                        return _localizer.Get("MicProximityVadMuted", "Proximity VAD (Muted)");
                     }
                     else
                     {
                         return IsTalking 
-                            ? (Application.Current?.TryFindResource("MicProximityVadOn") as string ?? "Proximity VAD (ON)")
-                            : (Application.Current?.TryFindResource("MicProximityVadOff") as string ?? "Proximity VAD (OFF)");
+                            ? _localizer.Get("MicProximityVadOn", "Proximity VAD (ON)")
+                            : _localizer.Get("MicProximityVadOff", "Proximity VAD (OFF)");
                     }
                 }
                 else
                 {
                     return MicProximityMuted 
-                        ? (Application.Current?.TryFindResource("MicProximityPttMuted") as string ?? "Proximity PTT (Muted)")
-                        : (Application.Current?.TryFindResource("MicProximityPttOff") as string ?? "Proximity PTT (OFF)");
+                        ? _localizer.Get("MicProximityPttMuted", "Proximity PTT (Muted)")
+                        : _localizer.Get("MicProximityPttOff", "Proximity PTT (OFF)");
                 }
             }
         }
@@ -1770,12 +1738,16 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         await _audioWs.DisposeAsync();
     }
 
+    // ─── IAudioCaptureContext ───────────────────────────────────────────────
+    AppConfig? IAudioCaptureContext.CaptureConfig => Config.Config;
+    bool IAudioCaptureContext.IsHailConnected => CurrentHailState == HailState.Connected;
+
     public double CalculateEffectiveRadioDistance(string senderName, PlayerPosition senderPos) =>
         _radio.CalculateEffectiveRadioDistance(senderName, senderPos);
 
     public void SetMockPttPaState(bool isDown)
     {
-        Application.Current?.Dispatcher.Invoke(() =>
+        _ui.Invoke(() =>
         {
             _hotkeys.IsPttPaDown = isDown;
             UpdatePttState();
@@ -1820,7 +1792,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             ShowVoiceCommandPanel = true;
             IsVoiceListening = true;
             VoiceCommandStatusColor = "Cyan";
-            VoiceCommandStatusText = Application.Current?.TryFindResource("TxtVoiceListening") as string ?? "🎙️ AEGIS LISTENING...";
+            VoiceCommandStatusText = _localizer.Get("TxtVoiceListening", "🎙️ AEGIS LISTENING...");
 
             // Start capture recording
             _capture.StartCommandRecording();
@@ -1854,37 +1826,37 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         
         if (IsCalibrationActive)
         {
-            Application.Current?.Dispatcher.Invoke(() =>
+            _ui.Invoke(() =>
             {
                 CalibrationDetectedText = text;
                 CalibrationConfidence = result.Similarity;
                 if (result.Action != VoiceCommandAction.None)
                 {
-                    string actionLabel = GetVoiceCommandActionLabel(result, result.Action.ToString());
+                    string actionLabel = GetVoiceCommandActionLabel(result, result.Action.ToString(), _localizer.TryGet);
                     CalibrationMatchedAction = actionLabel;
                 }
                 else
                 {
-                    CalibrationMatchedAction = Application.Current?.TryFindResource("TxtVoiceError") as string ?? "❌ CMD NOT RECOGNIZED";
+                    CalibrationMatchedAction = _localizer.Get("TxtVoiceError", "❌ CMD NOT RECOGNIZED");
                 }
             });
             return;
         }
 
-        Application.Current?.Dispatcher.Invoke(() =>
+        _ui.Invoke(() =>
         {
             if (result.Action != VoiceCommandAction.None)
             {
-                string actionLabel = GetVoiceCommandActionLabel(result, "Command");
+                string actionLabel = GetVoiceCommandActionLabel(result, "Command", _localizer.TryGet);
 
-                string successFormat = Application.Current?.TryFindResource("TxtVoiceSuccess") as string ?? "✔️ CMD: {0}";
+                string successFormat = _localizer.Get("TxtVoiceSuccess", "✔️ CMD: {0}");
                 VoiceCommandStatusText = string.Format(successFormat, actionLabel);
                 VoiceCommandStatusColor = "Green";
                 AddEventLog("VOICE", $"Executed command: {actionLabel} (transcribed: '{text}')");
             }
             else
             {
-                VoiceCommandStatusText = Application.Current?.TryFindResource("TxtVoiceError") as string ?? "❌ CMD NOT RECOGNIZED";
+                VoiceCommandStatusText = _localizer.Get("TxtVoiceError", "❌ CMD NOT RECOGNIZED");
                 VoiceCommandStatusColor = "Red";
                 AddEventLog("VOICE", $"Command unrecognized: '{text}'");
             }
@@ -1943,11 +1915,10 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     /// </summary>
     /// <param name="result">The parsed voice command.</param>
     /// <param name="fallback">Label used for actions without a dedicated label.</param>
-    /// <param name="findResource">Resolves a UI string resource by key; defaults to the application resources.</param>
+    /// <param name="findResource">Resolves a UI string resource by key (see <see cref="ILocalizer.TryGet"/>).</param>
     internal static string GetVoiceCommandActionLabel(
-        VoiceCommandResult result, string fallback, Func<string, string?>? findResource = null)
+        VoiceCommandResult result, string fallback, Func<string, string?> findResource)
     {
-        findResource ??= key => Application.Current?.TryFindResource(key) as string;
         switch (result.Action)
         {
             case VoiceCommandAction.VisorToggle:
@@ -2037,7 +2008,7 @@ public class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 RunOnUi(() =>
                 {
                     ShowVoiceCommandPanel = true;
-                    VoiceCommandStatusText = Application.Current?.TryFindResource("TxtVoiceListening") as string ?? "🎙️ AEGIS LISTENING...";
+                    VoiceCommandStatusText = _localizer.Get("TxtVoiceListening", "🎙️ AEGIS LISTENING...");
                     VoiceCommandStatusColor = "Cyan";
 
                     RestartVoiceCommandResetTimer(TimeSpan.FromSeconds(3));
