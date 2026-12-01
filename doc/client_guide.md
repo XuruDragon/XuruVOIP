@@ -342,6 +342,18 @@ For players with custom cockpit simulator setups (sim-pits) or external displays
 * The OCR reads the `Zone: ... Pos: ...` lines of the in-game debug overlay (`r_DisplayInfo`), so the overlay must be visible on screen.
 * By default the capture region is the top-right corner of the game window, where the overlay is drawn. If your overlay is elsewhere (other resolution or UI scale), pick the region again with the region picker in the **Position** tab.
 * The location panel title shows the active source: **Location (OCR)** or **Location (Game.log)**.
+* The location goes back to the waiting text 10 seconds after you leave the game world (disconnect, quit) or join another server, unless a new position is read in the meantime. This comes from the Game.log confirmation described below.
+
+### Game.log confirmation (shard and leaving the game)
+* Setting: **Confirm the position with Game.log** (Settings -> **Position**, under the source selector). Enabled by default.
+* It only works when a `Game.log` is available (the path set in **General**, or the one detected next to the running game). Positional audio never requires it: OCR alone is enough.
+* **Shard:** the client reads the game server shard from `Game.log` (also when it is started after you joined, by scanning the end of the existing log) and sends it with your position. Players on different shards do not hear each other in proximity and cannot hail each other, even at the same coordinates. When either side has no shard (setting disabled, no `Game.log`, older client), nothing is filtered. The shard is shown under the coordinates in the location panel when it is known.
+* **Leaving the game:** when `Game.log` shows that you left the game world (server disconnect, quit) or joined another server, your position is cleared if no new position is read within 10 seconds: you leave proximity on the server (radio is unaffected) and the location panel shows its waiting text. The next position restores everything.
+* With the setting disabled, no shard is sent and the position is never cleared from `Game.log`.
+
+### Players in neighbouring zones
+* The 4.10 overlay shows several zone lines (local zone, planet or object container, solar system, root). The client sends the local position and, in addition, the position in the enclosing frame (the planet or object container line, else the solar system line).
+* Players in the same zone are compared with their local coordinates. Players in different zones of the same planet or container are compared with their positions in that enclosing frame, so they can hear each other across a zone boundary. In that case the distance is exact but the direction of the voice is approximate. Players without a shared frame are not in proximity.
 
 ### My hotkeys do nothing
 * Hotkeys other than push-to-talk only work while Star Citizen is the active window. Uncheck **Hotkeys only when Star Citizen is focused** in Settings -> **Hotkeys** to use them everywhere.
