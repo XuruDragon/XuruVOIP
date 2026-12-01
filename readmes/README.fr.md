@@ -390,7 +390,7 @@ Le [Guide détaillé des fonctionnalités](../doc/functionnalities.md) décrit c
 * **Ambiances sonores des constructeurs :** sonneries d'appel synthétisées dans le style d'Aegis, Anvil, Drake, Origin et RSI.
 
 ### 38. Assistant interactif de calibration audio
-* **Test du microphone de 5 secondes :** dans **Périphériques & Niveaux**, **Tester le micro (5 s)** enregistre votre microphone (gain et noise gate appliqués, rien n'est transmis) puis le rejoue localement avec votre modificateur de voix. Nécessite une connexion au serveur.
+* **Test du microphone de 5 secondes :** dans **Périphériques & Niveaux**, **Tester le micro (5 s)** enregistre votre microphone (gain et noise gate appliqués, rien n'est transmis) puis le rejoue localement avec votre modificateur de voix, au choix en proximité, radio ou annonce. Nécessite une connexion au serveur.
 
 ### 39. Graphique réseau de l'application Companion
 * **Diagnostic réseau :** trace la latence, la gigue, la perte de paquets et une estimation de la force du signal à partir du dernier diagnostic, avec un bouton pour en lancer un nouveau.

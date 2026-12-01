@@ -390,7 +390,7 @@ O [Guia detalhado de funcionalidades](../doc/functionnalities.md) descreve cada 
 * **Ambientes sonoros corporativos:** toques de chamada sintetizados no estilo de Aegis, Anvil, Drake, Origin e RSI.
 
 ### 38. Assistente interativo de calibração de áudio
-* **Teste de microfone de 5 segundos:** em **Dispositivos e Níveis**, **Testar microfone (5 s)** grava o seu microfone (com ganho e noise gate aplicados, nada é transmitido) e reproduz localmente com o seu modulador de voz. Requer conexão com o servidor.
+* **Teste de microfone de 5 segundos:** em **Dispositivos e Níveis**, **Testar microfone (5 s)** grava o seu microfone (com ganho e noise gate aplicados, nada é transmitido) e reproduz localmente com o seu modulador de voz, como proximidade, rádio ou anúncio. Requer conexão com o servidor.
 
 ### 39. Gráfico de rede do Companion App
 * **Diagnóstico de rede:** traça a latência, o jitter, a perda de pacotes e uma intensidade de sinal estimada do último diagnóstico, com um botão para iniciar um novo.

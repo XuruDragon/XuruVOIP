@@ -390,7 +390,7 @@ The [Detailed Features Guide](doc/functionnalities.md) describes each feature; t
 * **Corporate Audioscapes:** Synthesized hailing ringtones in the style of Aegis, Anvil, Drake, Origin and RSI.
 
 ### 38. Interactive Audio Calibration Wizard
-* **5-Second Microphone Test:** In **Devices & Levels**, **Test microphone (5 s)** records your microphone (gain and noise gate applied, nothing transmitted) and plays it back locally through your voice changer. Requires a server connection.
+* **5-Second Microphone Test:** In **Devices & Levels**, **Test microphone (5 s)** records your microphone (gain and noise gate applied, nothing transmitted) and plays it back locally through your voice changer, as proximity, radio or PA. Requires a server connection.
 
 ### 39. Companion App Network Graph
 * **Network Diagnostics:** Plots latency, jitter, packet loss and an estimated signal strength from the last diagnostics run, with a button to start a new run.
