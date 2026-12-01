@@ -1132,7 +1132,8 @@ public class AudioPlaybackService : IDisposable
         }
     }
 
-    public void PlayCalibrationAudio(short[] pcmData, AppConfig config)
+    public void PlayCalibrationAudio(short[] pcmData, AppConfig config,
+        XuruVoipClient.ViewModels.MicTestPreview preview = XuruVoipClient.ViewModels.MicTestPreview.Proximity)
     {
         if (pcmData == null || pcmData.Length == 0) return;
 
@@ -1169,12 +1170,11 @@ public class AudioPlaybackService : IDisposable
             localModulator.Process(floatBuf, sampleCount, config.VoiceChangerType, config.VoicePitchFactor);
         }
 
-        byte audioType = config.AudioType;
-        if (audioType == 0x03)
+        if (preview == XuruVoipClient.ViewModels.MicTestPreview.PublicAddress)
         {
             track.MegaphoneFilter.Process(floatBuf, sampleCount);
         }
-        else if (audioType == 0x01 || audioType == 0x02)
+        else if (preview == XuruVoipClient.ViewModels.MicTestPreview.Radio)
         {
             var localRadioFilter = new RadioDspFilter
             {

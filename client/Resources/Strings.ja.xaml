@@ -253,6 +253,10 @@
     <sys:String x:Key="LblMicTestDesc">現在の入力ゲインとノイズゲートでマイクから5秒間録音し、ボイスチェンジャーを通してローカルで再生します。何も送信されません。サーバー接続が必要です。テスト前にゲインの変更を保存してください。</sys:String>
     <sys:String x:Key="BtnMicTest">マイクをテスト (5秒)</sys:String>
     <sys:String x:Key="TipMicTest">声を5秒間録音してローカルで再生します</sys:String>
+    <sys:String x:Key="LblMicTestPreview">再生モード:</sys:String>
+    <sys:String x:Key="OptMicTestProximity">近接</sys:String>
+    <sys:String x:Key="OptMicTestRadio">無線</sys:String>
+    <sys:String x:Key="OptMicTestPa">艦内放送 (メガホン)</sys:String>
     <sys:String x:Key="TxtMicTestRecording">5秒間録音中です。話してください...</sys:String>
     <sys:String x:Key="TxtMicTestPlaying">録音を再生しています。</sys:String>
     <sys:String x:Key="TxtMicTestNotRunning">先にサーバーに接続してください。マイクは接続中のみ開いています。</sys:String>

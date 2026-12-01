@@ -253,6 +253,10 @@
     <sys:String x:Key="LblMicTestDesc">Grava 5 segundos do seu microfone com o ganho de entrada e o noise gate atuais e reproduz localmente com o seu modulador de voz. Nada é transmitido. Requer ligação ao servidor; guarde as alterações de ganho antes do teste.</sys:String>
     <sys:String x:Key="BtnMicTest">Testar microfone (5 s)</sys:String>
     <sys:String x:Key="TipMicTest">Gravar 5 segundos da sua voz e reproduzir localmente</sys:String>
+    <sys:String x:Key="LblMicTestPreview">Reproduzir como:</sys:String>
+    <sys:String x:Key="OptMicTestProximity">Proximidade</sys:String>
+    <sys:String x:Key="OptMicTestRadio">Rádio</sys:String>
+    <sys:String x:Key="OptMicTestPa">Anúncio (megafone)</sys:String>
     <sys:String x:Key="TxtMicTestRecording">A gravar 5 segundos, fale agora...</sys:String>
     <sys:String x:Key="TxtMicTestPlaying">A reproduzir a sua gravação.</sys:String>
     <sys:String x:Key="TxtMicTestNotRunning">Ligue-se primeiro a um servidor: o microfone só está aberto durante a ligação.</sys:String>

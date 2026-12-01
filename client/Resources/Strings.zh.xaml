@@ -253,6 +253,10 @@
     <sys:String x:Key="LblMicTestDesc">使用当前的输入增益和噪声门从麦克风录制 5 秒，然后通过变声器在本地回放。不会发送任何内容。需要连接服务器；测试前请先保存增益更改。</sys:String>
     <sys:String x:Key="BtnMicTest">测试麦克风 (5 秒)</sys:String>
     <sys:String x:Key="TipMicTest">录制 5 秒语音并在本地回放</sys:String>
+    <sys:String x:Key="LblMicTestPreview">播放方式：</sys:String>
+    <sys:String x:Key="OptMicTestProximity">近距离</sys:String>
+    <sys:String x:Key="OptMicTestRadio">无线电</sys:String>
+    <sys:String x:Key="OptMicTestPa">广播 (扩音器)</sys:String>
     <sys:String x:Key="TxtMicTestRecording">正在录制 5 秒，请说话...</sys:String>
     <sys:String x:Key="TxtMicTestPlaying">正在回放您的录音。</sys:String>
     <sys:String x:Key="TxtMicTestNotRunning">请先连接服务器：麦克风仅在连接时打开。</sys:String>

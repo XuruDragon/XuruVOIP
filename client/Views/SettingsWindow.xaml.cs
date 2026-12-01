@@ -1401,7 +1401,13 @@ public partial class SettingsWindow : Window
         TxtMicTestStatus.Text = TryFindResource("TxtMicTestRecording") as string ?? "Recording 5 seconds, speak now...";
         try
         {
-            MicTestResult result = await _vm.RunMicTestAsync();
+            var preview = CbMicTestPreview.SelectedIndex switch
+            {
+                1 => MicTestPreview.Radio,
+                2 => MicTestPreview.PublicAddress,
+                _ => MicTestPreview.Proximity
+            };
+            MicTestResult result = await _vm.RunMicTestAsync(preview);
             string key = result switch
             {
                 MicTestResult.Played => "TxtMicTestPlaying",

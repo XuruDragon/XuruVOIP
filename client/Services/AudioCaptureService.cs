@@ -108,6 +108,9 @@ public class AudioCaptureService : IDisposable
     public bool ProfileMuted { get; set; } = false;
 
     // PTT state (called from key hook)
+    /// <summary>Audio type of the current or next transmission (0x00 proximity, 0x01 radio, 0x02 profile, 0x03 PA).</summary>
+    public byte CurrentTransmissionType => _currentTxType;
+
     public void SetPttState(bool active, byte txType)
     {
         _isPttActive = active;

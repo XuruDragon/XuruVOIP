@@ -530,6 +530,14 @@
                                        Foreground="{StaticResource TextSecondary}"
                                        FontSize="10" TextWrapping="Wrap" Margin="0,0,0,6"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <TextBlock Text="{DynamicResource LblMicTestPreview}" Foreground="{StaticResource TextSecondary}"
+                                           FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ComboBox x:Name="CbMicTestPreview" Style="{StaticResource ComboStyle}"
+                                          Width="140" Margin="0,0,10,0" SelectedIndex="0">
+                                    <ComboBoxItem Content="{DynamicResource OptMicTestProximity}"/>
+                                    <ComboBoxItem Content="{DynamicResource OptMicTestRadio}"/>
+                                    <ComboBoxItem Content="{DynamicResource OptMicTestPa}"/>
+                                </ComboBox>
                                 <Button x:Name="BtnMicTest" Content="{DynamicResource BtnMicTest}"
                                         ToolTip="{DynamicResource TipMicTest}"
                                         Style="{StaticResource GhostButton}"
