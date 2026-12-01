@@ -428,7 +428,12 @@ export class BeaconRepeaterAction extends SingletonAction {
 export class VoiceCommandAction extends SingletonAction {
   async onKeyDown(ev: KeyDownEvent): Promise<void> {
     const settings = await ev.action.getSettings<{ port?: number; command?: string }>();
-    const command = settings.command || "status report";
+    // The text goes through the client voice command matcher, so an empty command would do nothing
+    const command = (settings.command || "").trim();
+    if (!command) {
+      await ev.action.showAlert();
+      return;
+    }
     await postAction(settings.port || 8891, "simulate_voice_command", { command }, ev.action);
   }
 }

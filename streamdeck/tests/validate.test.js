@@ -124,4 +124,27 @@ test('Stream Deck Layout Profiles Validation', async (t) => {
             });
         }
     }
+
+    // Voice Command Macro keys send their text to the client voice command matcher.
+    // Client test StreamDeckProfileCommandTests checks that each text matches a command.
+    await t.test('voice command macro keys use the commands listed in the generator', () => {
+        const generator = fs.readFileSync(path.resolve(__dirname, '../generate_profiles.ps1'), 'utf8');
+        const generatorCommands = new Set([...generator.matchAll(/action\.voice-command";[^\r\n]*command = "([^"]+)"/g)].map(m => m[1]));
+        assert.ok(generatorCommands.size > 0, 'generate_profiles.ps1 defines no voice command keys');
+
+        const profileCommands = new Set();
+        for (const device of Object.keys(DEVICE_TYPES)) {
+            for (const layout of ['pilot', 'infantry', 'captain']) {
+                const profilePath = path.join(PROFILES_DIR, device, `${layout}.sdProfile`, 'manifest.json');
+                const profile = JSON.parse(fs.readFileSync(profilePath, 'utf8').replace(/^﻿/, ''));
+                for (const key of Object.values(profile.Rooms['0'].Keys)) {
+                    if (key.Action !== 'com.xurudragon.xuruvoip.action.voice-command') continue;
+                    const command = (key.Settings?.command || '').trim();
+                    assert.ok(command, `${device}/${layout} has a voice command key without command text`);
+                    profileCommands.add(command);
+                }
+            }
+        }
+        assert.deepStrictEqual([...profileCommands].sort(), [...generatorCommands].sort(), 'profiles and generate_profiles.ps1 disagree on voice command texts');
+    });
 });
