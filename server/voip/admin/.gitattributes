@@ -1,0 +1,4 @@
+# The embedded admin pages and the golden hash file must keep LF line endings on
+# every platform: the SHA-256 of the rendered pages is compared with testdata/golden.sha256.
+web/** text eol=lf
+testdata/** text eol=lf

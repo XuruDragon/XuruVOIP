@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XuruVoip Admin - {{index .T "Login"}}</title>
+    <link rel="icon" type="image/png" href="/admin/logo.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: radial-gradient(circle at center, #111827 0%, #030712 100%);
+        }
+        .glass {
+            background: rgba(17, 24, 39, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+        .glow {
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.2);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen text-slate-100 overflow-hidden">
+    <div class="absolute inset-0 z-0 opacity-30">
+        <div class="absolute top-10 left-10 w-96 h-96 bg-emerald-500 rounded-full filter blur-[100px] animate-pulse"></div>
+        <div class="absolute bottom-10 right-10 w-96 h-96 bg-indigo-600 rounded-full filter blur-[100px] animate-pulse" style="animation-delay: 2s;"></div>
+    </div>
+    
+    <div class="w-full max-w-md p-8 rounded-2xl glass glow z-10 relative">
+        <div class="text-center mb-8">
+            <div class="inline-flex mb-3">
+                <img src="/admin/logo.png" alt="XuruVoip Logo" class="w-24 h-24 rounded-2xl border border-emerald-500/30 shadow-lg shadow-emerald-500/10">
+            </div>
+            <h1 class="text-3xl font-bold tracking-tight text-white flex items-center justify-center gap-2">XuruVoip Admin</h1>
+            <p class="text-slate-400 mt-2 text-sm">{{index .T "SecurePortal"}}</p>
+        </div>
+
+        {{if .Error}}
+        <div class="p-3 mb-6 rounded-lg bg-red-500/15 border border-red-500/30 text-red-200 text-sm text-center">
+            {{.Error}}
+        </div>
+        {{end}}
+
+        <form action="/admin/login?lang={{.Lang}}" method="POST" class="space-y-6">
+            <div>
+                <label for="username" class="block text-sm font-medium text-slate-300 mb-2">{{index .T "Username"}}</label>
+                <input type="text" name="username" id="username" required autofocus placeholder="admin"
+                    class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-700 text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition">
+            </div>
+            <div>
+                <label for="password" class="block text-sm font-medium text-slate-300 mb-2">{{index .T "AdminPassword"}}</label>
+                <input type="password" name="password" id="password" required placeholder="••••••••"
+                    class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-700 text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition">
+            </div>
+            <div>
+                <label for="server_password" class="block text-sm font-medium text-slate-300 mb-2">{{index .T "ServerPassword"}} {{if not .ServerPasswordRequired}}({{index .T "Optional"}}){{end}}</label>
+                <input type="password" name="server_password" id="server_password" {{if .ServerPasswordRequired}}required{{end}} placeholder="••••••••"
+                    class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-700 text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition">
+            </div>
+            <button type="submit"
+                class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-semibold transition transform hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 focus:ring-emerald-500">
+                {{index .T "Login"}}
+            </button>
+        </form>
+
+        <div class="mt-6 pt-6 border-t border-slate-800 flex justify-center">
+            <select onchange="location.href='?lang='+this.value" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-emerald-500">
+                <option value="en" {{if eq .Lang "en"}}selected{{end}}>English</option>
+                <option value="fr" {{if eq .Lang "fr"}}selected{{end}}>Français</option>
+                <option value="de" {{if eq .Lang "de"}}selected{{end}}>Deutsch</option>
+                <option value="es" {{if eq .Lang "es"}}selected{{end}}>Español</option>
+                <option value="pt-BR" {{if eq .Lang "pt-BR"}}selected{{end}}>Português (BR)</option>
+                <option value="pt-PT" {{if eq .Lang "pt-PT"}}selected{{end}}>Português (PT)</option>
+                <option value="zh" {{if eq .Lang "zh"}}selected{{end}}>简体中文</option>
+                <option value="ja" {{if eq .Lang "ja"}}selected{{end}}>日本語</option>
+            </select>
+        </div>
+    </div>
+</body>
+</html>
