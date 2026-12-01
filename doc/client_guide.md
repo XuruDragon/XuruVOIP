@@ -116,7 +116,7 @@ XuruVOIP includes special features that make voice communication match your game
 * **How to configure it:**
   * Go to **Settings** -> **General** tab.
   * Check **Enable Voice Commands (Hands-Free PTT)** (disabled by default).
-  * *Notice: Enabling this for the first time will automatically download the required Whisper speech-to-text model (~140MB) in the background.*
+  * *Notice: Enabling this for the first time will automatically download the required Whisper speech-to-text model (~75MB) in the background. The download is checked (size and SHA-256) before use; a partial or corrupt file is downloaded again.*
   * Go to the **Hotkeys** tab.
   * Assign a hotkey in the **Voice Command Key (PTT)** box (default is `V`).
   * Hold the key to speak (e.g. *"Computer, toggle visor"*, French: *"Ordinateur, basculer le casque"*, German: *"Kanal auf Alpha"*), and release it to execute.
@@ -148,7 +148,7 @@ XuruVOIP includes special features that make voice communication match your game
 * **What it does:** Dynamically scales your proximity voice range and muffles outgoing audio based on the atmospheric density of the planet or moon you are currently on. Thin atmospheres like Cellin result in quick voice decay and muffling, while pressurized ship cabins or space stations bypass this simulation automatically.
 * **How to configure it:**
   1. This system works automatically in the background by reading coordinate and environmental logs.
-  2. Ensure your Star Citizen installation path is set correctly in settings so `Game.log` can be parsed (you can use the **Auto-Detect** button next to the path box to find it automatically).
+  2. Ensure your Star Citizen installation path is set correctly in settings so `Game.log` can be parsed (you can use the **Auto-Detect** button next to the path box to find it automatically; it checks LIVE first, then PTU and EPTU).
 
 ### 🎧 11. Binaural HRTF Spatial Audio
 * **What it does:** Simulates the physical shape of human ears and head shadow effects (ITD/ILD low-pass attenuation) to provide rich, immersive 3D spatial cues over ordinary stereo headphones.
@@ -258,6 +258,11 @@ XuruVOIP includes special features that make voice communication match your game
   * Go to Settings -> **General** or **Hotkeys** tab and check **Enable PTT Latch Mode**.
   * Press your Proximity or Radio PTT hotkey once to lock the channel open, and press it again to close it.
 
+### ⌨️ Hotkey Behavior
+* **Game focus:** With **Hotkeys only when Star Citizen is focused** (Settings -> **Hotkeys**, on by default), hotkeys such as mutes, helmet, radio cycling, calls, Whisper Mode and voice commands are ignored while another application is in the foreground. Push-to-talk always works.
+* **Key repeat:** Holding a toggle key triggers it once, not in a loop.
+* **Macro and joystick tools:** Keys sent by tools such as AutoHotkey, Joystick Gremlin or VoiceAttack trigger hotkeys. To ignore them, set `"AllowInjectedHotkeys": false` in `config.json`. Keys sent by XuruVOIP itself (voice commands) never trigger its own hotkeys.
+
 ### 🗣️ 27. Text-To-Speech (TTS) Accessibility Relay
 * **What it does:** Plays incoming text captions, subtitles, notifications, and game chat exchanges locally to only the player using Windows Speech Synthesis.
 * **How to configure it:**
@@ -331,6 +336,13 @@ For players with custom cockpit simulator setups (sim-pits) or external displays
 
 ### The space suit helmet mode does not toggle automatically.
 * Verify that your game directory path is set correctly in settings. You can click **Auto-Detect** to find it automatically. The app needs access to Star Citizen's `Game.log` file to detect helmet actions automatically.
+
+### My hotkeys do nothing
+* Hotkeys other than push-to-talk only work while Star Citizen is the active window. Uncheck **Hotkeys only when Star Citizen is focused** in Settings -> **Hotkeys** to use them everywhere.
+
+### My settings were reset or my passwords are empty
+* If `config.json` cannot be read, the client keeps a copy named `config.json.corrupt-<date>` next to it and starts with default settings.
+* Server password, player password and the Companion token are encrypted for your Windows account (DPAPI). A `config.json` copied from another computer or account loses these values: enter the passwords again (the Companion token is regenerated).
 
 ### "Client version not supported" when connecting
 * The server requires a newer version of XuruVOIP. Update the client (the app offers to open the update for you), then connect again.

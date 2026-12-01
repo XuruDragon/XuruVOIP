@@ -247,7 +247,7 @@ graph TB
   * **Comandos compatibles:** Alternar visor/casco, silenciar/activar micrófono (proximidad/radio/perfil/todo), selección de canal de radio activo y preajustes del modulador de voz.
   * **Coincidencia de palabras clave multilingüe:** Compatible con 8 idiomas (inglés, francés, alemán, español, portugués, japonés y chino).
   * **Filtro de umbral de confianza:** Un control deslizante configurable filtra coincidencias de baja confianza o habla irrelevante.
-  * *Desactivado por defecto; habilitarlo descargará el modelo de transcripción Whisper fuera de línea (~140 MB) si aún no está presente.*
+  * *Desactivado por defecto; habilitarlo descargará el modelo de transcripción Whisper fuera de línea (~75 MB) si aún no está presente.*
   * **Lista de referencia de comandos de voz:**
     A continuación se muestra la lista de todos los comandos de voz PTT manos libres compatibles, divididos en controles de la aplicación XuruVOIP y asignaciones de teclas de Star Citizen:
     

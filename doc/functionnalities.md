@@ -218,7 +218,7 @@ Allows players to control client and ship states by speaking commands directly i
 
 ### How to Use
 1. In General Settings, check **Enable Voice Commands (Hands-Free PTT)**.
-   *(Note: This downloads the 140MB Whisper model on first activation).*
+   *(Note: This downloads the 75MB Whisper model on first activation).*
 2. Bind a key to **Voice Command Key (PTT)** in Hotkeys (default is `V`).
 3. Hold the key and speak a command (e.g., *"Computer, toggle visor"*, German: *"Kanal auf Alpha"*), then release the key.
 

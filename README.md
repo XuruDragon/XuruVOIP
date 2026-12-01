@@ -253,7 +253,7 @@ graph TB
   * **Supported Commands:** Visor/Helmet Toggle, Microphone Mute/Unmute (proximity/radio/profile/all), active Radio Channel selection, and Voice Changer presets.
   * **Multi-Language Keyword Matching:** Supported across 8 languages (English, French, German, Spanish, Portuguese, Japanese, and Chinese).
   * **Confidence Threshold Filter:** A configurable slider filters out low-confidence matches or extraneous speech.
-  * *Disabled by default; enabling it downloads the offline Whisper transcription model (~140MB) if not already present.*
+  * *Disabled by default; enabling it downloads the offline Whisper transcription model (~75MB) if not already present.*
   * **Voice Commands Reference List:**
     Below is the list of all supported hands-free PTT voice commands, split by XuruVOIP application controls and Star Citizen game key bindings:
     

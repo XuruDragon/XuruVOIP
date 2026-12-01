@@ -249,7 +249,7 @@ graph TB
   * **Unterstützte Befehle:** Visier-/Helm-Umschaltung, Mikrofon-Stummschaltung (Proximity/Radio/Profil/Alle), Auswahl des aktiven Funkkanals und Stimmenverzerrer-Voreinstellungen.
   * **Mehrsprachige Schlüsselwort-Erkennung:** Unterstützt in 8 Sprachen (Englisch, Französisch, Deutsch, Spanisch, Portugiesisch, Japanisch und Chinesisch).
   * **Konfidenzschwellenwert-Filter:** Ein konfigurierbarer Schieberegler filtert Erkennungen mit geringer Zuverlässigkeit oder Nebengeräusche heraus.
-  * *Standardmäßig deaktiviert; die Aktivierung lädt das Offline-Whisper-Transkriptionsmodell (~140 MB) herunter, falls es noch nicht vorhanden ist.*
+  * *Standardmäßig deaktiviert; die Aktivierung lädt das Offline-Whisper-Transkriptionsmodell (~75 MB) herunter, falls es noch nicht vorhanden ist.*
   * **Referenzliste für Sprachbefehle:**
     Nachfolgend finden Sie die Liste aller unterstützten freihändigen PTT-Sprachbefehle, unterteilt in XuruVOIP-Anwendungssteuerungen und Star Citizen-Tastenbelegungen:
     
