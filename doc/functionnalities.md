@@ -254,7 +254,7 @@ Enables secondary screens (tablets or smartphones) to serve as physical ship MFD
 Integrates physical Stream Deck buttons to display status, cycle radio frequencies, trigger voice command macros, broadcast on ship PA, toggle beacon relays, cycle intercom simulation states, and display live GPS telemetry.
 
 ### How It Works
-* Connects via WebSockets to the client's Companion App REST API.
+* Polls the client's local Companion App HTTP API every second (`GET /api/status`) and sends key presses as `POST /api/action` requests.
 * **Dynamic Multi-State Actions:**
   * **Mute Buttons:** Toggles update icons in real-time (cyan glow for active, red strike-through for muted).
   * **PA Broadcast:** Functions as a Push-to-Talk (PTT) key. Holding it triggers `/api/action` with `start_pa`, and releasing it triggers `stop_pa`. The icon glows active cyan during broadcast.
@@ -272,7 +272,7 @@ Integrates physical Stream Deck buttons to display status, cycle radio frequenci
 
 ### How to Use
 1. Install the `com.xurudragon.xuruvoip.sdPlugin` in the Stream Deck app.
-2. Drag and drop any of the 13 available actions onto your Stream Deck keys.
+2. Drag and drop any of the 32 available actions (28 keys and 4 Stream Deck + dials) onto your Stream Deck keys.
 3. Configure the **Companion Port** (default: `8891`) in the key settings to match your client.
 4. For the **Voice Command Macro** action, enter the custom text command you want to trigger (e.g., `"open hangar"`).
 
