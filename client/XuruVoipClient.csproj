@@ -40,6 +40,13 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <!-- Companion dashboard page served on "/" by CompanionAppService -->
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\Companion\dashboard.html">
+      <LogicalName>companion/dashboard.html</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
   <ItemGroup>
     <Resource Include="Resources\app.ico" />
     <Resource Include="Resources\logo.png" />
