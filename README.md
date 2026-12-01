@@ -192,7 +192,7 @@ graph TB
 
     subgraph EXT ["External Interfaces"]
         DISC["Discord Voice Channel"] <-->|Bidirectional Voice Bridge| DISC_BRIDGE
-        SD["Stream Deck App"] <-->|WebSocket Actions / Port Setting| HTTP_SRV
+        SD["Stream Deck App"] <-->|HTTP Polling / Port Setting| HTTP_SRV
         MOB["Mobile Controller"] <-->|REST API Status & Toggles| HTTP_SRV
     end
 
@@ -314,8 +314,8 @@ graph TB
 * **REST API:** Exposes endpoints `GET /api/status` and `POST /api/action` for external integrations (including intercom state status and simulation overrides).
 
 ### 10. Stream Deck Plugin
-* **Stream Deck Action Pack:** Exposes 22 actions to control microphone mutes, audio mutes, helmet visors, and radio frequency cycles.
-* **Dynamic Key Icons:** Continuous WebSockets update button graphics (active cyan vs muted amber) to reflect current client state.
+* **Stream Deck Action Pack:** Exposes 32 actions to control microphone mutes, audio mutes, helmet visors, and radio frequency cycles.
+* **Dynamic Key Icons:** The plugin polls the client's local Companion HTTP API (`/api/status`) every second and updates button graphics (active cyan vs muted amber) to reflect the current client state.
 * **Live Frequency Title:** Displays active radio channel names directly on physical Stream Deck buttons.
 
 ### 11. Discord Voice Bridge
@@ -779,15 +779,15 @@ By default, the Companion App local HTTP server and the Tactical Map mode are di
 
 ### 2. Stream Deck Plugin Installation
 The release package includes the pre-packaged `.streamDeckPlugin` file.
-1. Download `com.xuru.voip.streamDeckPlugin` from the [releases page](https://github.com/XuruDragon/XuruVOIP/releases).
+1. Download `com.xurudragon.xuruvoip.streamDeckPlugin` from the [releases page](https://github.com/XuruDragon/XuruVOIP/releases).
 2. Double-click the file to install it directly to your Elgato Stream Deck software. 
-   *(Alternatively, you can manually extract and copy the `com.xuru.voip.sdPlugin` folder to `%appdata%\Elgato\StreamDeck\Plugins\`)*
+   *(Alternatively, you can manually extract and copy the `com.xurudragon.xuruvoip.sdPlugin` folder to `%appdata%\Elgato\StreamDeck\Plugins\`)*
 3. Once installed, a new action category called **XuruVOIP** will appear in the right-side list of your Stream Deck desktop app.
 
 ---
 
 ### 3. Adding and Configuring Actions
-You can drag and drop any of the following 22 actions onto your Stream Deck keys:
+You can drag and drop any of the following 32 actions onto your Stream Deck keys:
 * 🎤 **Proximity Mute**: Toggles outgoing proximity microphone muting.
 * 📻 **Radio Mute**: Toggles outgoing radio microphone muting.
 * 👤 **Profile Mute**: Toggles outgoing profile microphone muting.
@@ -810,6 +810,16 @@ You can drag and drop any of the following 22 actions onto your Stream Deck keys
 * 🔤 **Toggle Translation**: Toggles real-time HUD translation subtitles.
 * 🎧 **Toggle HRTF**: Toggles real-time HRTF spatial audio rendering.
 * 📊 **Toggle Spectrogram**: Toggles real-time visor HUD 3D spectrogram.
+* **Toggle Voice Commands**: Toggles the offline voice commands listening state.
+* **Cycle HUD Theme**: Cycles through the manufacturer accent themes (Aegis, Anvil, Drake, RSI, Origin).
+* **Toggle Noise Gate**: Toggles the microphone noise gate.
+* **Toggle PTT Latch**: Toggles Push-to-Talk latch mode.
+* **Toggle TTS Relay**: Toggles the Text-To-Speech accessibility relay.
+* **Toggle Wake Word**: Toggles the offline voice wake-word engine.
+* **Radio Channel Dial** (Stream Deck + dial): Rotate to cycle radio channels, press to mute the radio microphone.
+* **Adjust Exertion/G-Force** (Stream Deck + dial): Rotate to change the mock G-Force or exertion values.
+* **Voice Changer Dial** (Stream Deck + dial): Rotate to change the voice changer profile, press to toggle it.
+* **Theme Selector Dial** (Stream Deck + dial): Rotate to change the HUD accent theme, press to cycle to the next one.
 
 #### Configuration (Property Inspector):
 For each action you drag onto a key, click on it and configure the settings in the **Property Inspector** panel at the bottom:

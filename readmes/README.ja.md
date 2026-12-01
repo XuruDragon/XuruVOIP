@@ -189,7 +189,7 @@ graph TB
 
     subgraph EXT ["外部インターフェース"]
         DISC["Discord ボイスチャンネル"] <-->|Bidirectional Voice Bridge| DISC_BRIDGE
-        SD["ストリームデッキアプリ"] <-->|WebSocket Actions / Port Setting| HTTP_SRV
+        SD["ストリームデッキアプリ"] <-->|HTTP Polling / Port Setting| HTTP_SRV
         MOB["モバイルコントローラー"] <-->|REST API Status & Toggles| HTTP_SRV
     end
 
@@ -310,8 +310,8 @@ graph TB
 * **REST API:** 外部統合用のエンドポイント `GET /api/status` および `POST /api/action` を公開します（インターホン状態の取得とシミュレーションの上書きを含みます）。
 
 ### 10. ストリームデッキプラグイン
-* **ストリーム デッキ アクション パック:** マイクのミュート、オーディオのミュート、ヘルメット バイザー、無線周波数サイクルを制御する 26 のアクションを公開します。
-* **動的キー アイコン:** WebSocket は継続的にボタンのグラフィック (アクティブなシアン色とミュートされたオレンジ色) を更新して、現在のクライアントの状態を反映します。
+* **ストリーム デッキ アクション パック:** マイクのミュート、オーディオのミュート、ヘルメット バイザー、無線周波数サイクルを制御する 32 のアクションを公開します。
+* **動的キー アイコン:** プラグインはクライアントのローカル Companion HTTP API (`/api/status`) を毎秒ポーリングし、ボタンのグラフィック (アクティブなシアン色とミュートされたオレンジ色) を更新して、現在のクライアントの状態を反映します。
 * **ライブ周波数タイトル:** アクティブなラジオ チャンネル名を物理的なストリーム デッキ ボタンに直接表示します。
 
 ### 11. Discord ボイスブリッジ
@@ -744,15 +744,15 @@ XuruVOIP には、組み込みの Companion App Web サービスと公式 Stream
 
 ### 2. Stream Deck プラグインのインストール
 リリース パッケージには、事前にパッケージ化された `.streamDeckPlugin` ファイルが含まれています。
-1. [リリース ページ](https://github.com/XuruDragon/XuruVOIP/releases) から `com.xuru.voip.streamDeckPlugin` をダウンロードします。
+1. [リリース ページ](https://github.com/XuruDragon/XuruVOIP/releases) から `com.xurudragon.xuruvoip.streamDeckPlugin` をダウンロードします。
 2. ファイルをダブルクリックして、Elgato Stream Deck ソフトウェアに直接インストールします。 
-   *(あるいは、`com.xuru.voip.sdPlugin` フォルダーを手動で抽出して `%appdata%\Elgato\StreamDeck\Plugins\` にコピーすることもできます)*
+   *(あるいは、`com.xurudragon.xuruvoip.sdPlugin` フォルダーを手動で抽出して `%appdata%\Elgato\StreamDeck\Plugins\` にコピーすることもできます)*
 3. インストールすると、**XuruVOIP** という新しいアクション カテゴリが Stream Deck デスクトップ アプリの右側のリストに表示されます。
 
 ---
 
 ### 3. アクションの追加と構成
-次の 22 のアクションのいずれかを Stream Deck キーにドラッグ アンド ドロップできます。
+次の 32 のアクションのいずれかを Stream Deck キーにドラッグ アンド ドロップできます。
 * 🎤 **近接ミュート**: 発信近接マイクのミュートを切り替えます。
 * 📻 **ラジオ ミュート**: 送信ラジオ マイクのミュートを切り替えます。
 * 👤 **プロファイル ミュート**: 送信プロファイル マイクのミュートを切り替えます。
@@ -775,6 +775,16 @@ XuruVOIP には、組み込みの Companion App Web サービスと公式 Stream
 * 🔤 **Toggle Translation**: HUDのリアルタイム翻訳字幕のオン/オフを切り替えます。
 * 🎧 **Toggle HRTF**: リアルタイム HRTF 空間オーディオレンダリングのオン/オフを切り替えます。
 * 📊 **Toggle Spectrogram**: リアルタイムバイザー HUD 3D スペクトログラムのオン/オフを切り替えます。
+* **Toggle Voice Commands**: オフライン音声コマンドの待ち受け状態を切り替えます。
+* **Cycle HUD Theme**: メーカーのアクセント テーマ (Aegis、Anvil、Drake、RSI、Origin) を順に切り替えます。
+* **Toggle Noise Gate**: マイクのノイズ ゲートを切り替えます。
+* **Toggle PTT Latch**: プッシュトゥトーク (PTT) ラッチ モードを切り替えます。
+* **Toggle TTS Relay**: テキスト読み上げ (TTS) アクセシビリティ リレーを切り替えます。
+* **Toggle Wake Word**: オフラインのウェイクワード エンジンを切り替えます。
+* **Radio Channel Dial** (Stream Deck + ダイヤル): 回すと無線チャンネルを切り替え、押すと無線マイクをミュートします。
+* **Adjust Exertion/G-Force** (Stream Deck + ダイヤル): 回すと模擬 G フォースまたは疲労度の値を変更します。
+* **Voice Changer Dial** (Stream Deck + ダイヤル): 回すとボイスチェンジャーのプロファイルを変更し、押すとオン/オフを切り替えます。
+* **Theme Selector Dial** (Stream Deck + ダイヤル): 回すと HUD のアクセント テーマを変更し、押すと次のテーマに切り替えます。
 
 #### 構成 (プロパティ インスペクター):
 キーにドラッグするアクションごとに、それをクリックし、下部にある **プロパティ インスペクター** パネルで構成します。

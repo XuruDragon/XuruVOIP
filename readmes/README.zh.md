@@ -189,7 +189,7 @@ graph TB
 
     subgraph EXT ["外部接口"]
         DISC["Discord 语音频道"] <-->|Bidirectional Voice Bridge| DISC_BRIDGE
-        SD["流甲板应用程序"] <-->|WebSocket Actions / Port Setting| HTTP_SRV
+        SD["流甲板应用程序"] <-->|HTTP Polling / Port Setting| HTTP_SRV
         MOB["移动控制器"] <-->|REST API Status & Toggles| HTTP_SRV
     end
 
@@ -311,8 +311,8 @@ graph TB
 * **REST API：** 公开端点“GET /api/status”和“POST /api/action”以进行外部集成（包括对讲状态获取和模拟状态覆盖）。
 
 ### 10. Stream Deck 插件
-* **Stream Deck Action Pack：** 提供 26 个操作来控制麦克风静音、音频静音、头盔面罩和射频周期。
-* **动态按键图标：** 连续 WebSocket 更新按钮图形（活跃青色与静音琥珀色）以反映当前客户端状态。
+* **Stream Deck Action Pack：** 提供 32 个操作来控制麦克风静音、音频静音、头盔面罩和射频周期。
+* **动态按键图标：** 插件每秒轮询客户端本地 Companion HTTP API（`/api/status`），更新按钮图形（活跃青色与静音琥珀色）以反映当前客户端状态。
 * **直播频率标题：** 直接在物理 Stream Deck 按钮上显示活动无线电频道名称。
 
 ### 11. Discord 语音桥
@@ -745,15 +745,15 @@ XuruVOIP 包括内置的 Companion App Web 服务和官方 Stream Deck 插件，
 
 ### 2. Stream Deck 插件安装
 发布包中包含预打包的“.streamDeckPlugin”文件。
-1. 从 [发布页面](https://github.com/XuruDragon/XuruVOIP/releases) 下载 `com.xuru.voip.streamDeckPlugin`。
+1. 从 [发布页面](https://github.com/XuruDragon/XuruVOIP/releases) 下载 `com.xurudragon.xuruvoip.streamDeckPlugin`。
 2. 双击该文件将其直接安装到您的 Elgato Stream Deck 软件中。 
-   *（或者，您可以手动提取`com.xuru.voip.sdPlugin`文件夹并将其复制到`%appdata%\Elgato\StreamDeck\Plugins\`）*
+   *（或者，您可以手动提取`com.xurudragon.xuruvoip.sdPlugin`文件夹并将其复制到`%appdata%\Elgato\StreamDeck\Plugins\`）*
 3. 安装后，一个名为 **XuruVOIP** 的新操作类别将出现在 Stream Deck 桌面应用程序的右侧列表中。
 
 ---
 
 ### 3. 添加和配置操作
-您可以将以下 26 个操作中的任意一个拖放到 Stream Deck 键上：
+您可以将以下 32 个操作中的任意一个拖放到 Stream Deck 键上：
 * 🎤 **接近静音**：切换传出接近麦克风静音。
 * 📻 **无线电静音**：切换传出无线电麦克风静音。
 * 👤 **配置文件静音**：切换传出配置文件麦克风静音。
@@ -776,6 +776,16 @@ XuruVOIP 包括内置的 Companion App Web 服务和官方 Stream Deck 插件，
 * 🔤 **Toggle Translation**：切换 HUD 实时翻译字幕的开启/关闭。
 * 🎧 **Toggle HRTF**：切换实时 HRTF 双耳空间音频定位的开启/关闭。
 * 📊 **Toggle Spectrogram**：切换护目镜 HUD 实时 3D 频谱图的开启/关闭。
+* **Toggle Voice Commands**：切换离线语音命令的监听状态。
+* **Cycle HUD Theme**：循环切换制造商强调色主题（Aegis、Anvil、Drake、RSI、Origin）。
+* **Toggle Noise Gate**：切换麦克风噪声门。
+* **Toggle PTT Latch**：切换按键通话（PTT）锁定模式。
+* **Toggle TTS Relay**：切换文本转语音（TTS）辅助功能中继。
+* **Toggle Wake Word**：切换离线语音唤醒词引擎。
+* **Radio Channel Dial**（Stream Deck + 旋钮）：旋转切换无线电频道，按下静音无线电麦克风。
+* **Adjust Exertion/G-Force**（Stream Deck + 旋钮）：旋转调整模拟 G 力或体力消耗数值。
+* **Voice Changer Dial**（Stream Deck + 旋钮）：旋转切换变声器配置，按下开启或关闭变声器。
+* **Theme Selector Dial**（Stream Deck + 旋钮）：旋转更改 HUD 强调色主题，按下切换到下一个。
 
 #### 配置（属性检查器）：
 对于拖到键上的每个操作，单击它并在底部的 **Property Inspector** 面板中配置参数：

@@ -189,7 +189,7 @@ graph TB
 
     subgraph EXT ["Externe Schnittstellen"]
         DISC["Discord-Sprachkanal"] <-->|Bidirectional Voice Bridge| DISC_BRIDGE
-        SD["Stream Deck App"] <-->|WebSocket Actions / Port Setting| HTTP_SRV
+        SD["Stream Deck App"] <-->|HTTP Polling / Port Setting| HTTP_SRV
         MOB["Mobiler Controller"] <-->|REST API Status & Toggles| HTTP_SRV
     end
 
@@ -310,8 +310,8 @@ graph TB
 * **REST API:** Macht die Endpunkte „GET /api/status“ und „POST /api/action“ für externe Integrationen verfügbar (einschließlich Intercom-Status und Simulationsbefehlen).
 
 ### 10. Stream Deck Plugin
-* **Stream Deck Action Pack:** Stellt 26 Aktionen zur Steuerung von Mikrofon-Stummschaltungen, Audio-Stummschaltungen, Helmvisieren und Radiofrequenzzyklen bereit.
-* **Dynamische Schlüsselsymbole:** Kontinuierliche WebSockets-Update-Schaltflächengrafiken (aktives Cyan vs. gedämpftes Gelb), um den aktuellen Client-Status widerzuspiegeln.
+* **Stream Deck Action Pack:** Stellt 32 Aktionen zur Steuerung von Mikrofon-Stummschaltungen, Audio-Stummschaltungen, Helmvisieren und Radiofrequenzzyklen bereit.
+* **Dynamische Schlüsselsymbole:** Das Plugin fragt jede Sekunde die lokale Companion-HTTP-API des Clients (`/api/status`) ab und aktualisiert die Schaltflächengrafiken (aktives Cyan vs. gedämpftes Gelb), um den aktuellen Client-Status widerzuspiegeln.
 * **Live-Frequenztitel:** Zeigt die Namen aktiver Radiosender direkt auf den physischen Stream-Deck-Schaltflächen an.
 
 ### 11. Discord Voice Bridge
@@ -741,15 +741,15 @@ Standardmäßig sind der lokale HTTP-Server der Companion App und der Modus für
 
 ### 2. Installation des Stream Deck Plugins
 Das Release-Paket enthält die vorgefertigte Datei „.streamDeckPlugin“.
-1. Laden Sie „com.xuru.voip.streamDeckPlugin“ von der [Release-Seite](https://github.com/XuruDragon/XuruVOIP/releases) herunter.
+1. Laden Sie „com.xurudragon.xuruvoip.streamDeckPlugin“ von der [Release-Seite](https://github.com/XuruDragon/XuruVOIP/releases) herunter.
 2. Doppelklicken Sie auf die Datei, um sie direkt in Ihrer Elgato Stream Deck-Software zu installieren. 
-   *(Alternativ können Sie den Ordner „com.xuru.voip.sdPlugin“ manuell extrahieren und nach „%appdata%\Elgato\StreamDeck\Plugins\“ kopieren)*
+   *(Alternativ können Sie den Ordner „com.xurudragon.xuruvoip.sdPlugin“ manuell extrahieren und nach „%appdata%\Elgato\StreamDeck\Plugins\“ kopieren)*
 3. Nach der Installation erscheint eine neue Aktionskategorie namens **XuruVOIP** in der rechten Liste Ihrer Stream Deck-Desktop-App.
 
 ---
 
 ### 3. Aktionen hinzufügen und konfigurieren
-Sie können jede der folgenden 26 Aktionen per Drag & Drop auf Ihre Stream Deck-Tasten ziehen:
+Sie können jede der folgenden 32 Aktionen per Drag & Drop auf Ihre Stream Deck-Tasten ziehen:
 * 🎤 **Proximity Mute**: Schaltet die Stummschaltung des ausgehenden Näherungsmikrofons um.
 * 📻 **Radio-Stummschaltung**: Schaltet die Stummschaltung des ausgehenden Funkmikrofons um.
 * 👤 **Profil-Stummschaltung**: Schaltet die Stummschaltung des ausgehenden Profilmikrofons um.
@@ -772,6 +772,16 @@ Sie können jede der folgenden 26 Aktionen per Drag & Drop auf Ihre Stream Deck-
 * 🔤 **Toggle Translation**: Schaltet die Echtzeit-HUD-Übersetzungsuntertitel ein oder aus.
 * 🎧 **Toggle HRTF**: Schaltet die Echtzeit-HRTF-Räumliche Audio-Wiedergabe um.
 * 📊 **Toggle Spectrogram**: Schaltet das Echtzeit-Visier-HUD-3D-Spektrogramm um.
+* **Toggle Voice Commands**: Schaltet den Hörzustand der Offline-Sprachbefehle um.
+* **Cycle HUD Theme**: Wechselt zwischen den Herstellerakzent-Themes (Aegis, Anvil, Drake, RSI, Origin).
+* **Toggle Noise Gate**: Schaltet das Mikrofon-Noise-Gate um.
+* **Toggle PTT Latch**: Schaltet den Push-to-Talk-Latch-Modus um.
+* **Toggle TTS Relay**: Schaltet das Text-to-Speech-Barrierefreiheitsrelais um.
+* **Toggle Wake Word**: Schaltet die Offline-Wake-Word-Erkennung um.
+* **Radio Channel Dial** (Stream Deck + Drehregler): Drehen wechselt den Funkkanal, Drücken schaltet das Funkmikrofon stumm.
+* **Adjust Exertion/G-Force** (Stream Deck + Drehregler): Drehen ändert die simulierten G-Kraft- oder Anstrengungswerte.
+* **Voice Changer Dial** (Stream Deck + Drehregler): Drehen wechselt das Stimmverzerrer-Profil, Drücken schaltet ihn ein oder aus.
+* **Theme Selector Dial** (Stream Deck + Drehregler): Drehen wechselt das HUD-Akzent-Theme, Drücken wechselt zum nächsten.
 
 #### Konfiguration (Eigenschaftsinspektor):
 Klicken Sie für jede Aktion, die Sie auf eine Taste ziehen, darauf und konfigurieren Sie die Einstellungen im Bedienfeld **Eigenschafteninspektor** unten:
