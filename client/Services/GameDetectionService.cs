@@ -51,8 +51,13 @@ public class GameDetectionService : IDisposable
     private FileStream? _logStream;
     private StreamReader? _logReader;
     private long _lastLogSize = 0;
+    private readonly LogLineAssembler _lineAssembler = new();
+    private readonly char[] _readBuffer = new char[8192];
     private Task? _watcherTask;
     private CancellationTokenSource? _cts;
+
+    /// <summary>Process id of the detected game, or 0. Read without locking by the keyboard hook.</summary>
+    private volatile int _gamePid;
 
     private readonly object _lock = new();
 
@@ -67,7 +72,7 @@ public class GameDetectionService : IDisposable
         {
             if (_gameProcess == null || _gameProcess.HasExited)
             {
-                _gameProcess = GetGameProcess();
+                AssignGameProcess(GetGameProcess());
             }
             if (_gameProcess == null) return null;
 
@@ -145,10 +150,45 @@ public class GameDetectionService : IDisposable
     public bool IsGameFocused { get; private set; }
     public string? CustomGameLogPath { get; set; }
 
+    /// <summary>
+    /// Starts the watcher on the thread pool. The loop performs process enumeration and file I/O, which must
+    /// never run on the UI thread: that thread also services the low-level keyboard hook, and Windows silently
+    /// removes a hook whose callback is delayed. Events are therefore raised on a background thread.
+    /// </summary>
     public void Start()
     {
+        if (_watcherTask != null) return;
         _cts = new CancellationTokenSource();
-        _watcherTask = WatchLoopAsync(_cts.Token);
+        var token = _cts.Token;
+        _watcherTask = Task.Run(() => WatchLoopAsync(token));
+    }
+
+    /// <summary>
+    /// Cheap check (two user32 calls, no process enumeration) telling whether the game window is in the foreground.
+    /// Safe to call from the keyboard hook callback.
+    /// </summary>
+    public bool IsGameWindowForeground()
+    {
+        int pid = _gamePid;
+        if (pid == 0) return false;
+        IntPtr fgWindow = GetForegroundWindow();
+        if (fgWindow == IntPtr.Zero) return false;
+        GetWindowThreadProcessId(fgWindow, out uint fgPid);
+        return fgPid == (uint)pid;
+    }
+
+    /// <summary>Replaces the tracked game process. Must hold <see cref="_lock"/>.</summary>
+    private void AssignGameProcess(Process? process)
+    {
+        _gameProcess = process;
+        try
+        {
+            _gamePid = process != null && !process.HasExited ? process.Id : 0;
+        }
+        catch
+        {
+            _gamePid = 0;
+        }
     }
 
     public bool CheckIfGameFocused()
@@ -157,7 +197,7 @@ public class GameDetectionService : IDisposable
         {
             if (_gameProcess == null || _gameProcess.HasExited)
             {
-                _gameProcess = GetGameProcess();
+                AssignGameProcess(GetGameProcess());
                 if (_gameProcess == null)
                 {
                     if (IsGameFocused)
@@ -194,6 +234,10 @@ public class GameDetectionService : IDisposable
     private Process? GetGameProcess()
     {
         var processes = Process.GetProcessesByName("StarCitizen");
+        for (int i = 1; i < processes.Length; i++)
+        {
+            processes[i].Dispose();
+        }
         if (processes.Length > 0)
         {
             return processes[0];
@@ -216,7 +260,7 @@ public class GameDetectionService : IDisposable
                 {
                     if (_gameProcess == null || _gameProcess.HasExited)
                     {
-                        _gameProcess = GetGameProcess();
+                        AssignGameProcess(GetGameProcess());
                     }
                     currentlyRunning = _gameProcess != null && !_gameProcess.HasExited;
                 }
@@ -258,9 +302,14 @@ public class GameDetectionService : IDisposable
                 await Task.Delay(1000, ct);
             }
             catch (OperationCanceledException) { break; }
-            catch (Exception)
+            catch (Exception ex)
             {
-                await Task.Delay(2000, ct);
+                LogService.Error("Game watcher loop error", ex);
+                try
+                {
+                    await Task.Delay(2000, ct);
+                }
+                catch (OperationCanceledException) { break; }
             }
         }
     }
@@ -300,12 +349,19 @@ public class GameDetectionService : IDisposable
         CloseLogFile();
         try
         {
-            _logStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            // Delete sharing lets the game rotate or recreate Game.log while it is open here.
+            _logStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             _logReader = new StreamReader(_logStream, System.Text.Encoding.UTF8);
             _logStream.Seek(0, SeekOrigin.End); // Start from the end of the log to capture only live entries
+            _logReader.DiscardBufferedData();
+            _lineAssembler.Reset();
             _lastLogSize = _logStream.Length;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            LogService.Info($"Could not open Game.log '{path}': {ex.Message}");
+            CloseLogFile();
+        }
     }
 
     private void CloseLogFile()
@@ -314,6 +370,7 @@ public class GameDetectionService : IDisposable
         _logReader = null;
         _logStream?.Dispose();
         _logStream = null;
+        _lineAssembler.Reset();
     }
 
     private void ReadLogChanges()
@@ -324,20 +381,29 @@ public class GameDetectionService : IDisposable
             long currentSize = _logStream.Length;
             if (currentSize < _lastLogSize)
             {
-                // File was recreated or truncated
+                // File was recreated or truncated: restart from the beginning and drop any partial line.
                 _logStream.Seek(0, SeekOrigin.Begin);
-                _lastLogSize = currentSize;
+                _logReader.DiscardBufferedData();
+                _lineAssembler.Reset();
+                _lastLogSize = 0;
             }
 
-            string? line;
-            while ((line = _logReader.ReadLine()) != null)
+            int read;
+            while ((read = _logReader.Read(_readBuffer, 0, _readBuffer.Length)) > 0)
             {
-                ProcessLogLine(line);
+                // A line still being written by the game stays buffered until its '\n' arrives.
+                foreach (var line in _lineAssembler.Append(_readBuffer.AsSpan(0, read)))
+                {
+                    ProcessLogLine(line);
+                }
             }
 
             _lastLogSize = _logStream.Position;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            LogService.Info($"Game.log read failed: {ex.Message}");
+        }
     }
 
     private void ProcessLogLine(string line)
@@ -501,6 +567,12 @@ public class GameDetectionService : IDisposable
     public void Dispose()
     {
         _cts?.Cancel();
+        try
+        {
+            // Let the background loop leave ReadLogChanges before the reader is disposed.
+            _watcherTask?.Wait(TimeSpan.FromSeconds(2));
+        }
+        catch { }
         CloseLogFile();
         _gameProcess?.Dispose();
     }

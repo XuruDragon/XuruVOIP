@@ -267,7 +267,10 @@ public partial class App : Application
         Environment.Exit(1);
     }
 
-    protected override async void OnExit(ExitEventArgs e)
+    /// <summary>Upper bound for disposing the view model when the application exits.</summary>
+    private static readonly TimeSpan ExitDisposeTimeout = TimeSpan.FromSeconds(3);
+
+    protected override void OnExit(ExitEventArgs e)
     {
         try
         {
@@ -276,13 +279,49 @@ public partial class App : Application
             {
                 ViewModel.Disconnect();
                 ViewModel.SaveConfig();
-                await ViewModel.DisposeAsync();
+                DisposeViewModelBounded(ViewModel, ExitDisposeTimeout);
             }
         }
         catch (Exception ex)
         {
             LogService.Error("Error during application exit", ex);
         }
+        LogService.Flush(TimeSpan.FromSeconds(1));
         base.OnExit(e);
+    }
+
+    /// <summary>
+    /// Disposes the view model synchronously with an upper bound. OnExit cannot be async: the process may end
+    /// before any continuation runs. The synchronous part of DisposeAsync (timers, keyboard hook) still runs on the
+    /// UI thread, while continuations are forced onto the thread pool (no synchronization context) so waiting here
+    /// cannot deadlock against the blocked dispatcher.
+    /// </summary>
+    internal static bool DisposeViewModelBounded(IAsyncDisposable disposable, TimeSpan timeout)
+    {
+        var previousContext = SynchronizationContext.Current;
+        Task task;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(null);
+            task = disposable.DisposeAsync().AsTask();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+        }
+
+        try
+        {
+            if (task.Wait(timeout))
+            {
+                return true;
+            }
+            LogService.Error($"View model disposal did not complete within {timeout.TotalSeconds:F0} s; exiting anyway.");
+        }
+        catch (Exception ex)
+        {
+            LogService.Error("Error while disposing the view model on exit", ex);
+        }
+        return false;
     }
 }

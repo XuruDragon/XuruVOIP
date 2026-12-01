@@ -36,6 +36,15 @@ public static class StarCitizenDetector
         );
     }
 
+    /// <summary>
+    /// Runs <see cref="DetectGameLogPath"/> on a background thread so registry and drive probing
+    /// (which can block on slow or disconnected drives) never stalls the UI thread.
+    /// </summary>
+    public static Task<string?> DetectGameLogPathAsync() => Task.Run(DetectGameLogPath);
+
+    /// <summary>Game channels to probe, in order of preference.</summary>
+    internal static readonly string[] Channels = { "LIVE", "PTU", "EPTU" };
+
     public static string? DetectGameLogPathInternal(
         Func<string, bool> fileExists,
         Func<DriveInfo[]> getDrives,
@@ -53,17 +62,24 @@ public static class StarCitizenDetector
             foreach (var relPath in registryPaths)
             {
                 string? installLocation = getRegistryValue(relPath);
-                if (!string.IsNullOrEmpty(installLocation))
+                if (!string.IsNullOrWhiteSpace(installLocation))
                 {
-                    // InstallLocation is typically C:\Program Files\Roberts Space Industries\RSI Launcher
-                    // We want C:\Program Files\Roberts Space Industries\StarCitizen\LIVE\Game.log
-                    var parentDir = Directory.GetParent(installLocation)?.FullName;
+                    // InstallLocation is typically C:\Program Files\Roberts Space Industries\RSI Launcher (possibly with
+                    // a trailing separator, which would make GetParent return the launcher folder itself).
+                    // We want C:\Program Files\Roberts Space Industries\StarCitizen\<CHANNEL>\Game.log
+                    string trimmed = installLocation.Trim().Trim('"')
+                        .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    if (trimmed.Length == 0) continue;
+                    var parentDir = Directory.GetParent(trimmed)?.FullName;
                     if (!string.IsNullOrEmpty(parentDir))
                     {
-                        var gameLogPath = Path.Combine(parentDir, "StarCitizen", "LIVE", "Game.log");
-                        if (fileExists(gameLogPath))
+                        foreach (var channel in Channels)
                         {
-                            return gameLogPath;
+                            var gameLogPath = Path.Combine(parentDir, "StarCitizen", channel, "Game.log");
+                            if (fileExists(gameLogPath))
+                            {
+                                return gameLogPath;
+                            }
                         }
                     }
                 }
@@ -78,33 +94,47 @@ public static class StarCitizenDetector
         try
         {
             var drives = getDrives();
-            string[] relativeCandidates = new[]
+            string[] relativeBases = new[]
             {
-                @"Program Files\Roberts Space Industries\StarCitizen\LIVE\Game.log",
-                @"Roberts Space Industries\StarCitizen\LIVE\Game.log",
-                @"StarCitizen\LIVE\Game.log",
-                @"Program Files (x86)\Roberts Space Industries\StarCitizen\LIVE\Game.log"
+                @"Program Files\Roberts Space Industries\StarCitizen",
+                @"Roberts Space Industries\StarCitizen",
+                @"StarCitizen",
+                @"Program Files (x86)\Roberts Space Industries\StarCitizen"
             };
 
+            var readyDrives = new System.Collections.Generic.List<DriveInfo>();
             foreach (var drive in drives)
             {
                 try
                 {
-                    if (drive.IsReady)
+                    if (drive.IsReady) readyDrives.Add(drive);
+                }
+                catch
+                {
+                    // Ignore inaccessible or unready drives
+                }
+            }
+
+            // LIVE is preferred on every drive before falling back to PTU, then EPTU.
+            foreach (var channel in Channels)
+            {
+                foreach (var drive in readyDrives)
+                {
+                    try
                     {
-                        foreach (var candidate in relativeCandidates)
+                        foreach (var relativeBase in relativeBases)
                         {
-                            var fullPath = Path.Combine(drive.Name, candidate);
+                            var fullPath = Path.Combine(drive.Name, relativeBase, channel, "Game.log");
                             if (fileExists(fullPath))
                             {
                                 return fullPath;
                             }
                         }
                     }
-                }
-                catch
-                {
-                    // Ignore inaccessible or unready drives during iteration
+                    catch
+                    {
+                        // Ignore inaccessible drives during iteration
+                    }
                 }
             }
         }
